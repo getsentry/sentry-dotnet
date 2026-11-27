@@ -462,6 +462,10 @@ jobs:
       - name: Create NuGet Packages
         run: dotnet pack ${{ matrix.slnf }} -c Release --no-build --nologo
 
+      - name: Configure WER
+        if: runner.os == 'Windows'
+        run: modules/sentry-native/scripts/configure-wer.ps1
+
       - name: Integration test
         uses: getsentry/github-workflows/sentry-cli/integration-test@81aaeda66dce00e85113047badc5581f5a8f5540 # 3.6.0
         env:
