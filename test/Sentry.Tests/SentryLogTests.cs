@@ -445,6 +445,25 @@ public class SentryLogTests
         _output.Entries.Should().BeEmpty();
     }
 
+    [Theory]
+    [InlineData(double.NaN, "NaN")]
+    [InlineData(double.PositiveInfinity, "Infinity")]
+    [InlineData(double.NegativeInfinity, "-Infinity")]
+    [InlineData(float.NaN, "NaN")]
+    [InlineData(float.PositiveInfinity, "Infinity")]
+    [InlineData(float.NegativeInfinity, "-Infinity")]
+    public void WriteTo_NonFiniteAttribute_AsString(object value, string expected)
+    {
+        var log = new SentryLog(Timestamp, TraceId, SentryLogLevel.Info, "message");
+        log.SetAttribute("non-finite", value);
+
+        var document = log.ToJsonDocument(static (obj, writer, logger) => obj.WriteTo(writer, logger), _output);
+
+        var attribute = document.RootElement.GetProperty("attributes").GetProperty("non-finite");
+        attribute.GetProperty("value").GetString().Should().Be(expected);
+        attribute.GetProperty("type").GetString().Should().Be("string");
+    }
+
     [Fact]
     public void WriteTo_MessageParameters_AsAttributes()
     {

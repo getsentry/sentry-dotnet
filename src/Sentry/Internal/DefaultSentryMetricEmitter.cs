@@ -85,6 +85,14 @@ internal sealed class DefaultSentryMetricEmitter : SentryMetricEmitter, IDisposa
         Debug.Assert(SentryMetric.IsSupported(typeof(T)));
         Debug.Assert(!string.IsNullOrEmpty(metric.Name));
 
+        if ((metric.TryGetValue<double>(out var d) && (double.IsNaN(d) || double.IsInfinity(d))) ||
+            (metric.TryGetValue<float>(out var f) && (float.IsNaN(f) || float.IsInfinity(f))))
+        {
+            _options.ClientReportRecorder.RecordDiscardedEvent(DiscardReason.Invalid, DataCategory.TraceMetric);
+            _options.DiagnosticLogger?.LogWarning("Metric '{0}' has a non-finite value and will be dropped.", metric.Name);
+            return;
+        }
+
         SentryMetric? configuredMetric = metric;
 
         if (_options.BeforeSendMetricInternal is { } beforeSendMetric)

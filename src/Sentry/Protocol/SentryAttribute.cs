@@ -164,13 +164,33 @@ internal static class SentryAttributeSerializer
         }
         else if (value is float single)
         {
-            writer.WriteNumber("value", single);
-            writer.WriteString("type", "double");
+            if (float.IsNaN(single) || float.IsInfinity(single))
+            {
+                writer.WriteString("value", single.ToString(NumberFormatInfo.InvariantInfo));
+                writer.WriteString("type", "string");
+
+                logger?.LogWarning("Non-finite values are not supported by Sentry-Attributes of type double. Using 'ToString' and type=string.");
+            }
+            else
+            {
+                writer.WriteNumber("value", single);
+                writer.WriteString("type", "double");
+            }
         }
         else if (value is double @double)
         {
-            writer.WriteNumber("value", @double);
-            writer.WriteString("type", "double");
+            if (double.IsNaN(@double) || double.IsInfinity(@double))
+            {
+                writer.WriteString("value", @double.ToString(NumberFormatInfo.InvariantInfo));
+                writer.WriteString("type", "string");
+
+                logger?.LogWarning("Non-finite values are not supported by Sentry-Attributes of type double. Using 'ToString' and type=string.");
+            }
+            else
+            {
+                writer.WriteNumber("value", @double);
+                writer.WriteString("type", "double");
+            }
         }
         else if (value is decimal @decimal)
         {

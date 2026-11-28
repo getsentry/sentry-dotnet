@@ -165,6 +165,43 @@ public partial class SentryMetricEmitterTests : IDisposable
         _fixture.ClientReportRecorder.Received(1).RecordDiscardedEvent(DiscardReason.CallbackError, DataCategory.TraceMetric);
     }
 
+    [Theory]
+    [InlineData(double.NaN)]
+    [InlineData(double.PositiveInfinity)]
+    [InlineData(double.NegativeInfinity)]
+    public void Emit_NonFiniteDoubleValue_DropsMetric(double value)
+    {
+        var metrics = _fixture.GetSut();
+
+        metrics.EmitGauge("sentry_tests.sentry_trace_metrics_tests.gauge", value);
+        metrics.Flush();
+
+        AssertDroppedAsNonFinite();
+    }
+
+    [Theory]
+    [InlineData(float.NaN)]
+    [InlineData(float.PositiveInfinity)]
+    [InlineData(float.NegativeInfinity)]
+    public void Emit_NonFiniteSingleValue_DropsMetric(float value)
+    {
+        var metrics = _fixture.GetSut();
+
+        metrics.EmitDistribution("sentry_tests.sentry_trace_metrics_tests.distribution", value);
+        metrics.Flush();
+
+        AssertDroppedAsNonFinite();
+    }
+
+    private void AssertDroppedAsNonFinite()
+    {
+        _fixture.Hub.Received(0).CaptureEnvelope(Arg.Any<Envelope>());
+        var entry = _fixture.DiagnosticLogger.Dequeue();
+        entry.Level.Should().Be(SentryLevel.Warning);
+        entry.Message.Should().Be("Metric '{0}' has a non-finite value and will be dropped.");
+        _fixture.ClientReportRecorder.Received(1).RecordDiscardedEvent(DiscardReason.Invalid, DataCategory.TraceMetric);
+    }
+
     [Fact]
     public void Flush_AfterEmit_CapturesEnvelope()
     {
