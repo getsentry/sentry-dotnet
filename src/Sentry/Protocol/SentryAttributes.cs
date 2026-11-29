@@ -160,21 +160,13 @@ internal class SentryAttributes : Dictionary<string, SentryAttribute>, ISentryJs
 #pragma warning disable RCS1242
     internal void SetAttributes(in TagList attributes)
     {
-        if (attributes.Count == 0)
-        {
-            return;
-        }
-
         _ = EnsureCapacity(Count + attributes.Count);
 
         // Not foreach: TagList only exposes its enumerator boxed as an interface
         for (var i = 0; i < attributes.Count; i++)
         {
             var attribute = attributes[i];
-            if (attribute.Value is not null)
-            {
-                this[attribute.Key] = new SentryAttribute(attribute.Value);
-            }
+            this[attribute.Key] = new SentryAttribute(attribute.Value!);
         }
     }
 #pragma warning restore RCS1242

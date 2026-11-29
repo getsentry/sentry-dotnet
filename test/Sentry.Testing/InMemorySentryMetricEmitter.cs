@@ -26,10 +26,8 @@ public sealed class InMemorySentryMetricEmitter : SentryMetricEmitter
         var entries = new List<KeyValuePair<string, object>>(attributes.Count);
         for (var i = 0; i < attributes.Count; i++)
         {
-            if (attributes[i] is { Value: not null } attribute)
-            {
-                entries.Add(new KeyValuePair<string, object>(attribute.Key, attribute.Value));
-            }
+            var attribute = attributes[i];
+            entries.Add(new KeyValuePair<string, object>(attribute.Key, attribute.Value!));
         }
 
         Entries.Add(MetricEntry.Create(type, name, value, unit, entries, scope));
