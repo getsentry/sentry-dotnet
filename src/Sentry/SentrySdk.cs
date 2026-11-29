@@ -665,13 +665,14 @@ static partial class SentrySdk
     /// </remarks>
     /// <param name="monitorSlug">
     /// The slug of the monitor. When you create a monitor in Sentry, its slug is derived from the monitor name.
-    /// If no monitor has this slug and <paramref name="configureMonitorOptions"/> is provided, Sentry creates one.
     /// </param>
     /// <param name="status">The status of the check-in.</param>
     /// <param name="sentryId">The <see cref="SentryId"/> associated with the check-in.</param>
     /// <param name="duration">The duration of the check-in.</param>
     /// <param name="scope">The scope of the check-in.</param>
-    /// <param name="configureMonitorOptions">The optional monitor config used to create a Check-In programmatically.</param>
+    /// <param name="configureMonitorOptions">
+    /// Optional monitor config, sent with the check-in. Sentry creates or updates the monitor from it.
+    /// </param>
     /// <returns>The ID of the check-in.</returns>
     [DebuggerStepThrough]
     public static SentryId CaptureCheckIn(string monitorSlug,
@@ -706,7 +707,9 @@ static partial class SentrySdk
     /// });
     /// </code>
     /// </example>
-    /// <param name="monitorSlug">The slug of the monitor.</param>
+    /// <param name="monitorSlug">
+    /// The slug of the monitor. When you create a monitor in Sentry, its slug is derived from the monitor name.
+    /// </param>
     /// <param name="job">The job to run.</param>
     /// <param name="configureMonitorOptions">
     /// Optional monitor config, sent with the in-progress check-in. Sentry creates or updates the monitor from it.
@@ -751,7 +754,9 @@ static partial class SentrySdk
     /// });
     /// </code>
     /// </example>
-    /// <param name="monitorSlug">The slug of the monitor.</param>
+    /// <param name="monitorSlug">
+    /// The slug of the monitor. When you create a monitor in Sentry, its slug is derived from the monitor name.
+    /// </param>
     /// <param name="job">The job to run.</param>
     /// <param name="configureMonitorOptions">
     /// Optional monitor config, sent with the in-progress check-in. Sentry creates or updates the monitor from it.

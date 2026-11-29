@@ -6,7 +6,9 @@ namespace Sentry.Hangfire;
 /// <summary>
 /// Sentry Monitor Slug Attribute
 /// </summary>
-/// <param name="monitorSlug"></param>
+/// <param name="monitorSlug">
+/// The slug of the monitor. When you create a monitor in Sentry, its slug is derived from the monitor name.
+/// </param>
 public class SentryMonitorSlugAttribute(string monitorSlug) : JobFilterAttribute, IClientFilter
 {
     private readonly string? _monitorSlug = monitorSlug;
