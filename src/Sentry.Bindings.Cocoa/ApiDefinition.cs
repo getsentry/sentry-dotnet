@@ -1293,6 +1293,10 @@ interface SentryObjCExperimentalOptions
     // @property (nonatomic) BOOL enableUIViewControllerInitSwizzling;
     [Export("enableUIViewControllerInitSwizzling")]
     bool EnableUIViewControllerInitSwizzling { get; set; }
+
+    // @property (nonatomic) BOOL enableUIUpdateLinkFramesTracking;
+    [Export("enableUIUpdateLinkFramesTracking")]
+    bool EnableUIUpdateLinkFramesTracking { get; set; }
 }
 
 // @interface SentryObjCOptions : NSObject
@@ -1746,6 +1750,10 @@ interface SentryObjCInternalDebugApi
 [Internal]
 interface SentryObjCInternalProfilingApi
 {
+    // @property (readonly, copy, nonatomic) NSString * _Nullable currentProfilerId;
+    [NullAllowed, Export("currentProfilerId")]
+    string CurrentProfilerId { get; }
+
     // -(uint64_t)startFor:(SentryObjCId * _Nonnull)traceId;
     [Export("startFor:")]
     ulong StartFor(SentryObjCId traceId);
