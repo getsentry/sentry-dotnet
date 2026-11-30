@@ -67,6 +67,8 @@ public class BatchProcessorBenchmarks
 
 file sealed class NullClientReportRecorder : IClientReportRecorder
 {
+    public bool IsEnabled => false;
+
     public void RecordDiscardedEvent(DiscardReason reason, DataCategory category, int quantity = 1)
     {
         // no-op
