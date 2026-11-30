@@ -125,19 +125,4 @@
     <Touch Files="$(SentryCocoaBindingsStamp)" AlwaysCreate="true" />
   </Target>
 
-  <!-- Workaround for https://github.com/xamarin/xamarin-macios/issues/15299. -->
-  <Target Name="_SetGeneratedSupportDelegatesInternal" BeforeTargets="CoreCompile"
-    Condition="$([MSBuild]::IsOSPlatform('OSX')) And Exists('$(GeneratedSourcesDir)SupportDelegates.g.cs')"
-    Inputs="$(GeneratedSourcesDir)SupportDelegates.g.cs" Outputs="$(GeneratedSourcesDir)SupportDelegates.g.cs.stamp">
-    <PropertyGroup>
-      <GeneratedSupportDelegatesFile>$(GeneratedSourcesDir)SupportDelegates.g.cs</GeneratedSupportDelegatesFile>
-    </PropertyGroup>
-    <Message Text="Patching $(MSBuildThisFileDirectory)$(GeneratedSupportDelegatesFile)" Importance="High" />
-    <WriteLinesToFile
-      File="$(GeneratedSupportDelegatesFile)"
-      Lines="$([System.IO.File]::ReadAllText($(GeneratedSupportDelegatesFile)).Replace('public delegate','internal delegate'))"
-      Overwrite="true" />
-    <Touch Files="$(GeneratedSupportDelegatesFile).stamp" AlwaysCreate="true" />
-  </Target>
-
 </Project>

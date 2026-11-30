@@ -42,8 +42,6 @@ var nodes = tree.GetCompilationUnitRoot()
     // Make enums, interfaces, and delegates internal
     .AsInternal("Sentry*", "internal")
     .WithAttribute("*Sentry*", "Internal")
-    // Remove INSCopying due to https://github.com/xamarin/xamarin-macios/issues/17130
-    .RemoveBaseType("INSCopying")
     // Unused, and gated out of the public API for Cocoa v10 (getsentry/sentry-cocoa#9403).
     .RemoveProperty("SentryObjCScope", "Serialize")
     // Fix property-to-method conversions
@@ -241,15 +239,6 @@ internal static class FilterExtensions
             node.Parent?.Parent is MethodDeclarationSyntax method &&
             method.Identifier.Matches(name) &&
             method.HasParent(type));
-    }
-
-    public static CompilationUnitSyntax RemoveBaseType(
-        this CompilationUnitSyntax root,
-        string name)
-    {
-        return root
-            .RemoveByPredicate<BaseTypeSyntax>(node => node.Type.Matches(name))
-            .RemoveByPredicate<BaseListSyntax>(node => node.Types.Count == 0);
     }
 
     public static CompilationUnitSyntax RemoveMethod(

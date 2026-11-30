@@ -69,8 +69,7 @@ public static partial class SentrySdk
                     result = null;
                 }
 
-                // Note: Nullable result is allowed but delegate is generated incorrectly
-                // See https://github.com/xamarin/xamarin-macios/issues/15299#issuecomment-1201863294
+                // bgen drops the nullability of Func<> return types, see https://github.com/getsentry/sentry-dotnet/issues/6050
                 return result!;
             };
         }
@@ -96,13 +95,13 @@ public static partial class SentrySdk
                         result = null;
                     }
 
-                    // Note: Nullable result is allowed but delegate is generated incorrectly
-                    // See https://github.com/xamarin/xamarin-macios/issues/15299#issuecomment-1201863294
+                    // bgen drops the nullability of Func<> return types, see https://github.com/getsentry/sentry-dotnet/issues/6050
                     return result!;
                 };
             }
         }
 
+        // bgen drops the nullability of Func<> return types, see https://github.com/getsentry/sentry-dotnet/issues/6050
         nativeOptions.BeforeSend = evt => ProcessOnBeforeSend(options, evt)!;
 
         if (options.OnCrashedLastRun is { } onCrashedLastRun)
