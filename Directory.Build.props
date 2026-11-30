@@ -88,6 +88,7 @@
     <SupportedOSPlatformVersion Condition="'$(TargetPlatformIdentifier)' == 'android' And $([MSBuild]::VersionGreaterThanOrEquals($([MSBuild]::GetTargetFrameworkVersion('$(TargetFramework)')), '11.0'))">24.0</SupportedOSPlatformVersion>
     <SupportedOSPlatformVersion Condition="'$(TargetPlatformIdentifier)' == 'windows'">10.0.17763.0</SupportedOSPlatformVersion>
     <TargetPlatformMinVersion Condition="'$(TargetPlatformIdentifier)' == 'windows'">10.0.17763.0</TargetPlatformMinVersion>
+    <WindowsSdkPackageVersion Condition="'$(TargetPlatformIdentifier)' == 'windows' And $([MSBuild]::GetTargetPlatformVersion('$(TargetFramework)', 4)) == '10.0.19041.0'">10.0.19041.57</WindowsSdkPackageVersion>
   </PropertyGroup>
 
   <!-- This is helpful in code to distinguish neutral targets. -->

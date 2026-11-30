@@ -197,3 +197,38 @@ Describe 'MAUI (<framework>)' -ForEach @(
         UploadedPdbsNotInAppBundle $result "$framework-maccatalyst$iosTpv" | Should -BeNullOrEmpty
     }
 }
+
+# Apps built with the .NET 10 SDK deploy WinRT.Runtime 2.2.0.0, and can't load a newer version that Sentry.Maui asks for
+Describe 'MAUI Windows assets' -Skip:($IsLinux -or $env:NO_MOBILE -eq "true" -or $env:SKIP_MAUI_TESTS -eq "true" -or -not (Test-Path env:CI)) {
+    BeforeAll {
+        function GetAssemblyReference([string] $assemblyPath, [string] $name)
+        {
+            $peReader = [System.Reflection.PortableExecutable.PEReader]::new([System.IO.File]::OpenRead($assemblyPath))
+            try
+            {
+                $metadata = [System.Reflection.Metadata.PEReaderExtensions]::GetMetadataReader($peReader)
+                $metadata.AssemblyReferences |
+                    ForEach-Object { $metadata.GetAssemblyReference($_).GetAssemblyName() } |
+                    Where-Object Name -EQ $name
+            }
+            finally
+            {
+                $peReader.Dispose()
+            }
+        }
+    }
+
+    It 'reference WinRT.Runtime 2.2.0.0 or older' {
+        $package = "$PSScriptRoot/../src/Sentry.Maui/bin/Release/Sentry.Maui.$(GetSentryPackageVersion).nupkg"
+        [System.IO.Compression.ZipFile]::ExtractToDirectory($package, "$TestDrive/package")
+        $assemblies = Get-ChildItem "$TestDrive/package/lib/*-windows*/Sentry.Maui.dll"
+        $assemblies | Should -Not -BeNullOrEmpty
+
+        foreach ($assembly in $assemblies)
+        {
+            $winRT = GetAssemblyReference $assembly.FullName 'WinRT.Runtime'
+            $winRT | Should -Not -BeNullOrEmpty -Because $assembly.Directory.Name
+            $winRT.Version | Should -BeLessOrEqual ([version]'2.2.0.0') -Because $assembly.Directory.Name
+        }
+    }
+}
