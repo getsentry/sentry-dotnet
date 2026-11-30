@@ -84,12 +84,17 @@ public interface ISentryClient
     /// <summary>
     /// Captures a Checkin.
     /// </summary>
-    /// <param name="monitorSlug"></param>
+    /// <param name="monitorSlug">
+    /// The slug of the monitor. When you create a monitor in Sentry, its slug is derived from the monitor name.
+    /// Copy it from the monitor's details page.
+    /// </param>
     /// <param name="status"></param>
     /// <param name="sentryId"></param>
     /// <param name="duration"></param>
     /// <param name="scope"></param>
-    /// <param name="configureMonitorOptions">The optional monitor config used to create a Check-In programmatically.</param>
+    /// <param name="configureMonitorOptions">
+    /// Optional monitor config, sent with the check-in. Sentry creates or updates the monitor from it.
+    /// </param>
     public SentryId CaptureCheckIn(string monitorSlug,
         CheckInStatus status,
         SentryId? sentryId = null,

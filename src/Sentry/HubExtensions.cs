@@ -399,7 +399,10 @@ public static class HubExtensions
     /// </code>
     /// </example>
     /// <param name="hub">The Sentry hub.</param>
-    /// <param name="monitorSlug">The slug of the monitor.</param>
+    /// <param name="monitorSlug">
+    /// The slug of the monitor. When you create a monitor in Sentry, its slug is derived from the monitor name.
+    /// Copy it from the monitor's details page.
+    /// </param>
     /// <param name="job">The job to run.</param>
     /// <param name="configureMonitorOptions">
     /// Optional monitor config, sent with the in-progress check-in. Sentry creates or updates the monitor from it.
@@ -488,7 +491,10 @@ public static class HubExtensions
     /// </code>
     /// </example>
     /// <param name="hub">The Sentry hub.</param>
-    /// <param name="monitorSlug">The slug of the monitor.</param>
+    /// <param name="monitorSlug">
+    /// The slug of the monitor. When you create a monitor in Sentry, its slug is derived from the monitor name.
+    /// Copy it from the monitor's details page.
+    /// </param>
     /// <param name="job">The job to run.</param>
     /// <param name="configureMonitorOptions">
     /// Optional monitor config, sent with the in-progress check-in. Sentry creates or updates the monitor from it.
