@@ -48,7 +48,7 @@ Open http://localhost:5001 and try the pages below. Each one sends something you
 
 | Page or route | What happens | What you'll see in Sentry |
 | --- | --- | --- |
-| **Home** form or AJAX button (`POST /Home/PostIndex`) | Two tasks throw in parallel, and the app wraps the resulting `AggregateException` in an `InvalidOperationException` that it doesn't handle. | An error with both inner exceptions, the request body, and extra data attached through `Exception.Data`. |
+| **Home** form or AJAX button (`POST /Home/PostIndex`) | Neither sends a `params` value, so a `Param is null!` warning is logged. Then two tasks throw in parallel, and the app wraps the resulting `AggregateException` in an `InvalidOperationException` that it doesn't handle. | An error with both inner exceptions, the request body, and extra data attached through `Exception.Data`, plus a warning event for `Param is null!`. |
 | **Razor Exception** (`/Home/Razor`) | A warning is logged, then the view throws a `SpecialException` while it renders. | An error tagged `IsSpecial` by `SpecialExceptionProcessor`, and a warning event that has a stack trace because of `AttachStackTrace`. |
 | **Explicit Capture** (`/Home/Capture`) | The action catches an exception and sends it with `IHub.CaptureException`. | A handled error with the tag and extra data set on the scope just before it. The page shows the event ID. |
 | **Action Throws** (`/Home/Action`) | The controller action throws. | An unhandled error with the request details. |
@@ -59,5 +59,5 @@ Open http://localhost:5001 and try the pages below. Each one sends something you
 
 Every other request is sent as a transaction too, so you can follow each one in Sentry's tracing views.
 
-`Debug` is turned on in `appsettings.json`, so the SDK prints its own diagnostic messages to the console. Turn it
-off once you've seen how the SDK behaves.
+`Debug` is turned on in `appsettings.json` with `DiagnosticLevel` set to `Error`, so the SDK prints its own errors to
+the console. Set `DiagnosticLevel` to `Debug` to see everything the SDK does.
