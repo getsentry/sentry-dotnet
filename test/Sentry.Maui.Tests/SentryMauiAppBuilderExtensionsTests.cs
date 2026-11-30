@@ -507,4 +507,30 @@ public partial class SentryMauiAppBuilderExtensionsTests
         two.LogLevel.Should().Be(LogLevel.None);
         two.Filter.Should().BeNull();
     }
+
+#if ANDROID || __IOS__
+    [Fact]
+    public void UseSentry_NativeSdk_AddsDeviceAttributesToLogs()
+    {
+        SentryLog captured = null;
+        var builder = _fixture.Builder.UseSentry(options =>
+        {
+            options.InitNativeSdks = true;
+            options.SetBeforeSendLog(log =>
+            {
+                captured = log;
+                return null;
+            });
+        });
+        using var app = builder.Build();
+
+        app.Services.GetRequiredService<IHub>().Logger.LogInfo("message");
+
+        captured.Should().NotBeNull();
+        foreach (var key in new[] { "os.name", "os.version", "device.brand", "device.model", "device.family" })
+        {
+            captured.TryGetAttribute(key, out _).Should().BeTrue(key);
+        }
+    }
+#endif
 }

@@ -9,18 +9,18 @@ internal static class CocoaDeviceLogAttributes
     {
         try
         {
-            return CocoaEventProcessor.GetNativeContexts() is { } contexts ? Create(contexts) : [];
+            if (CocoaEventProcessor.GetNativeContexts() is not { } contexts)
+            {
+                return [];
+            }
+
+            contexts.Device.Brand = "Apple";
+            return DeviceLogAttributes.Create(contexts.OperatingSystem, contexts.Device);
         }
         catch (Exception ex)
         {
             logger?.LogError(ex, "Error getting Cocoa device attributes for logs.");
             return [];
         }
-    }
-
-    internal static IReadOnlyList<KeyValuePair<string, string>> Create(SentryContexts contexts)
-    {
-        contexts.Device.Brand = "Apple";
-        return DeviceLogAttributes.Create(contexts.OperatingSystem, contexts.Device);
     }
 }

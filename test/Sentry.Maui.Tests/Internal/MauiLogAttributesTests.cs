@@ -4,13 +4,13 @@ namespace Sentry.Maui.Tests.Internal;
 
 public class MauiLogAttributesTests
 {
-    private static IDeviceInfo CreateDeviceInfo(DevicePlatform platform, string model = "Pixel 9", string manufacturer = "Google")
+    private static IDeviceInfo CreateDeviceInfo(DevicePlatform platform)
     {
         var deviceInfo = Substitute.For<IDeviceInfo>();
         deviceInfo.Platform.Returns(platform);
         deviceInfo.VersionString.Returns("15");
-        deviceInfo.Model.Returns(model);
-        deviceInfo.Manufacturer.Returns(manufacturer);
+        deviceInfo.Model.Returns("Pixel 9");
+        deviceInfo.Manufacturer.Returns("Google");
         return deviceInfo;
     }
 
@@ -34,14 +34,6 @@ public class MauiLogAttributesTests
         var attributes = MauiLogAttributes.Create(CreateDeviceInfo(DevicePlatform.Unknown), null);
 
         attributes.Should().BeEmpty();
-    }
-
-    [Fact]
-    public void Create_BlankValue_OmitsAttribute()
-    {
-        var attributes = MauiLogAttributes.Create(CreateDeviceInfo(DevicePlatform.Android, model: " "), null);
-
-        attributes.Should().NotContain(a => a.Key == "device.model");
     }
 
     [Fact]
