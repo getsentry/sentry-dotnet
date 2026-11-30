@@ -1,7 +1,6 @@
 using Sentry.Extensibility;
 using Sentry.Internal;
 using Sentry.Internal.Extensions;
-using Sentry.Reflection;
 
 namespace Sentry;
 
@@ -11,14 +10,11 @@ namespace Sentry;
 /// <remarks>Requires Sentry version 8.4 or higher.</remarks>
 public sealed class SdkVersion : ISentryJsonSerializable
 {
-    private static readonly Lazy<SdkVersion> InstanceLazy = new(
-        () => new SdkVersion
-        {
-            Name = "sentry.dotnet",
-            Version = typeof(ISentryClient).Assembly.GetVersion()
-        });
-
-    internal static SdkVersion Instance => InstanceLazy.Value;
+    internal static SdkVersion Instance { get; } = new()
+    {
+        Name = "sentry.dotnet",
+        Version = SentryBuildInfo.InformationalVersion
+    };
 
     internal ConcurrentBagLite<SentryPackage> InternalPackages { get; set; } = new();
     internal ConcurrentBagLite<string> Integrations { get; set; } = new();

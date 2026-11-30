@@ -219,6 +219,20 @@
                       PrivateAssets="all" />
   </ItemGroup>
 
+  <Target Name="GenerateSentryBuildInfo" BeforeTargets="CoreCompile" DependsOnTargets="GetAssemblyAttributes">
+    <PropertyGroup>
+      <_SentryBuildInfoFile>$(IntermediateOutputPath)SentryBuildInfo.g.cs</_SentryBuildInfoFile>
+    </PropertyGroup>
+    <WriteLinesToFile File="$(_SentryBuildInfoFile)"
+                      Lines="namespace Sentry.Internal%3B;internal static class SentryBuildInfo { internal const string InformationalVersion = &quot;$(InformationalVersion)&quot;%3B }"
+                      Overwrite="true"
+                      WriteOnlyWhenDifferent="true" />
+    <ItemGroup>
+      <Compile Include="$(_SentryBuildInfoFile)" />
+      <FileWrites Include="$(_SentryBuildInfoFile)" />
+    </ItemGroup>
+  </Target>
+
   <PropertyGroup>
     <BeforePack>$(BeforePack);PackSentryCompilerExtensions</BeforePack>
   </PropertyGroup>
