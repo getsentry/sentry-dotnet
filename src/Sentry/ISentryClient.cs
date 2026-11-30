@@ -86,6 +86,7 @@ public interface ISentryClient
     /// </summary>
     /// <param name="monitorSlug">
     /// The slug of the monitor. When you create a monitor in Sentry, its slug is derived from the monitor name.
+    /// Copy it from the monitor's details page.
     /// </param>
     /// <param name="status"></param>
     /// <param name="sentryId"></param>
