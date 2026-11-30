@@ -3,6 +3,11 @@ namespace Sentry.Internal;
 internal interface IClientReportRecorder
 {
     /// <summary>
+    /// Whether discarded events are being recorded at all.
+    /// </summary>
+    public bool IsEnabled { get; }
+
+    /// <summary>
     /// Records one count of a discarded event, with the given <paramref name="reason"/> and <paramref name="category"/>.
     /// </summary>
     /// <param name="reason">The reason for the event being discarded.</param>

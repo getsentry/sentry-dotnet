@@ -1011,6 +1011,7 @@ public partial class HttpTransportTests
             SendClientReports = true,
             ClientReportRecorder = Substitute.For<IClientReportRecorder>()
         };
+        options.ClientReportRecorder.IsEnabled.Returns(true);
 
         var httpTransport = Substitute.For<HttpTransportBase>(options, null, null);
         httpTransport.CategoryLimitResets.Extend(new RateLimitCategory(rateLimitCategory), DateTimeOffset.UtcNow.AddMonths(1));
@@ -1042,6 +1043,7 @@ public partial class HttpTransportTests
             SendClientReports = true,
             ClientReportRecorder = Substitute.For<IClientReportRecorder>()
         };
+        options.ClientReportRecorder.IsEnabled.Returns(true);
 
         var httpTransport = Substitute.For<HttpTransportBase>(options, null, null);
         httpTransport.CategoryLimitResets.Extend(new RateLimitCategory(rateLimitCategory), DateTimeOffset.UtcNow.AddMonths(1));

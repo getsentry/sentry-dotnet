@@ -14,6 +14,7 @@ public partial class SentryMetricEmitterTests : IDisposable
             DiagnosticLogger = new InMemoryDiagnosticLogger();
             Hub = Substitute.For<IHub>();
             ClientReportRecorder = Substitute.For<IClientReportRecorder>();
+            ClientReportRecorder.IsEnabled.Returns(true);
             Options = new SentryOptions
             {
                 Debug = true,

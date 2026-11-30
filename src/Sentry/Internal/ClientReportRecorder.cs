@@ -18,10 +18,12 @@ internal class ClientReportRecorder : IClientReportRecorder
         _clock = clock ?? SystemClock.Clock;
     }
 
+    public bool IsEnabled => _options.SendClientReports;
+
     public void RecordDiscardedEvent(DiscardReason reason, DataCategory category, int quantity = 1)
     {
         // Don't count discarded events if we're not going to be sending them.
-        if (!_options.SendClientReports)
+        if (!IsEnabled)
         {
             return;
         }

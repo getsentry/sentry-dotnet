@@ -1,5 +1,4 @@
 using Sentry.Extensibility;
-using Sentry.Protocol;
 using Sentry.Protocol.Envelopes;
 
 namespace Sentry.Internal.Extensions;
@@ -16,16 +15,15 @@ internal static class ClientReportExtensions
 
     public static void RecordDiscardedEnvelopeItem(this IClientReportRecorder recorder, DiscardReason reason, EnvelopeItem item)
     {
-        switch (item.Payload)
+        if (item.ByteDataCategory is { } byteCategory)
         {
-            case JsonSerializable { Source: StructuredLog logs }:
-                recorder.RecordDiscardedEvent(reason, DataCategory.LogItem, logs.Length);
-                recorder.RecordDiscardedEvent(reason, DataCategory.LogByte, logs.GetSerializedSize());
-                return;
-            case JsonSerializable { Source: TraceMetric metrics }:
-                recorder.RecordDiscardedEvent(reason, DataCategory.TraceMetric, metrics.Length);
-                recorder.RecordDiscardedEvent(reason, DataCategory.TraceMetricByte, metrics.GetSerializedSize());
-                return;
+            recorder.RecordDiscardedEvent(reason, item.DataCategory, item.TryGetItemCount() ?? 1);
+            recorder.RecordDiscardedBytes(reason, byteCategory, () => item.Payload switch
+            {
+                JsonSerializable json => GetSerializedSize(json.Source.WriteTo),
+                _ => (int?)item.TryGetOrRecalculateLength()
+            });
+            return;
         }
 
         recorder.RecordDiscardedEvent(reason, item.DataCategory);
@@ -42,55 +40,44 @@ internal static class ClientReportExtensions
     public static void RecordDiscardedLog(this IClientReportRecorder recorder, DiscardReason reason, SentryLog log)
     {
         recorder.RecordDiscardedEvent(reason, DataCategory.LogItem);
-        recorder.RecordDiscardedEvent(reason, DataCategory.LogByte, GetSerializedSize(log.WriteTo));
+        recorder.RecordDiscardedBytes(reason, DataCategory.LogByte, () => GetSerializedSize(log.WriteTo));
     }
 
     public static void RecordDiscardedMetric(this IClientReportRecorder recorder, DiscardReason reason, SentryMetric metric)
     {
         recorder.RecordDiscardedEvent(reason, DataCategory.TraceMetric);
-        recorder.RecordDiscardedEvent(reason, DataCategory.TraceMetricByte, GetSerializedSize(metric.WriteTo));
+        recorder.RecordDiscardedBytes(reason, DataCategory.TraceMetricByte, () => GetSerializedSize(metric.WriteTo));
     }
 
-    private static int GetSerializedSize(this ISentryJsonSerializable serializable) => GetSerializedSize(serializable.WriteTo);
+    private static void RecordDiscardedBytes(this IClientReportRecorder recorder, DiscardReason reason, DataCategory category, Func<int?> getSize)
+    {
+        if (!recorder.IsEnabled)
+        {
+            return;
+        }
+
+        int? size;
+        try
+        {
+            size = getSize();
+        }
+        catch (Exception)
+        {
+            // Serializing can run user code (ToString on attribute values), which mustn't break the drop path
+            return;
+        }
+
+        if (size is { } bytes)
+        {
+            recorder.RecordDiscardedEvent(reason, category, bytes);
+        }
+    }
 
     private static int GetSerializedSize(Action<Utf8JsonWriter, IDiagnosticLogger?> write)
     {
-        using var stream = new ByteCountingStream();
-        using (var writer = new Utf8JsonWriter(stream))
-        {
-            write(writer, null);
-        }
-
-        return (int)stream.Length;
-    }
-
-    private sealed class ByteCountingStream : Stream
-    {
-        private long _length;
-
-        public override bool CanRead => false;
-        public override bool CanSeek => false;
-        public override bool CanWrite => true;
-        public override long Length => _length;
-
-        public override long Position
-        {
-            get => _length;
-            set => throw new NotSupportedException();
-        }
-
-        public override void Write(byte[] buffer, int offset, int count) => _length += count;
-
-#if NETCOREAPP2_1_OR_GREATER || NETSTANDARD2_1
-        public override void Write(ReadOnlySpan<byte> buffer) => _length += buffer.Length;
-#endif
-
-        public override void Flush()
-        {
-        }
-
-        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
-        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
-        public override void SetLength(long value) => throw new NotSupportedException();
+        using var writer = new Utf8JsonWriter(Stream.Null);
+        write(writer, null);
+        writer.Flush();
+        return (int)writer.BytesCommitted;
     }
 }

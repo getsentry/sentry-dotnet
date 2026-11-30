@@ -27,6 +27,7 @@ public sealed class EnvelopeItem : ISerializable, IDisposable
 
     private const string LengthKey = "length";
     private const string FileNameKey = "filename";
+    private const string ItemCountKey = "item_count";
 
     /// <summary>
     /// An item header is a single short JSON object.
@@ -102,6 +103,13 @@ public sealed class EnvelopeItem : ISerializable, IDisposable
         {
             null => null,
             var value => Convert.ToInt64(value) // can be int, long, or another numeric type
+        };
+
+    internal int? TryGetItemCount() =>
+        Header.GetValueOrDefault(ItemCountKey) switch
+        {
+            null => null,
+            var value => Convert.ToInt32(value)
         };
 
     internal long? TryGetOrRecalculateLength()
@@ -421,7 +429,7 @@ public sealed class EnvelopeItem : ISerializable, IDisposable
         var header = new Dictionary<string, object?>(3, StringComparer.Ordinal)
         {
             [TypeKey] = TypeValueLog,
-            ["item_count"] = log.Length,
+            [ItemCountKey] = log.Length,
             ["content_type"] = "application/vnd.sentry.items.log+json",
         };
 
@@ -433,7 +441,7 @@ public sealed class EnvelopeItem : ISerializable, IDisposable
         var header = new Dictionary<string, object?>(3, StringComparer.Ordinal)
         {
             [TypeKey] = TypeValueTraceMetric,
-            ["item_count"] = metric.Length,
+            [ItemCountKey] = metric.Length,
             ["content_type"] = "application/vnd.sentry.items.trace-metric+json",
         };
 
