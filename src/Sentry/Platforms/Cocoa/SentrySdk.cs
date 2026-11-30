@@ -69,7 +69,7 @@ public static partial class SentrySdk
                     result = null;
                 }
 
-                // bgen drops nullable Func type arguments, fixed by https://github.com/dotnet/macios/pull/25541
+                // bgen drops nullable Func return types, see https://github.com/dotnet/macios/pull/25541
                 return result!;
             };
         }
@@ -95,12 +95,13 @@ public static partial class SentrySdk
                         result = null;
                     }
 
-                    // bgen drops nullable Func type arguments, fixed by https://github.com/dotnet/macios/pull/25541
+                    // bgen drops nullable Func return types, see https://github.com/dotnet/macios/pull/25541
                     return result!;
                 };
             }
         }
 
+        // bgen drops nullable Func return types, see https://github.com/dotnet/macios/pull/25541
         nativeOptions.BeforeSend = evt => ProcessOnBeforeSend(options, evt)!;
 
         if (options.OnCrashedLastRun is { } onCrashedLastRun)
