@@ -6,7 +6,15 @@ namespace Sentry;
 public enum CaptureFeedbackResult
 {
     /// <summary>
-    /// Feedback captured successfully.
+    /// <para>
+    /// The feedback passed validation, was not dropped by an event processor or the <c>BeforeSendFeedback</c>
+    /// callback, and was queued for sending by the background worker.
+    /// </para>
+    /// <para>
+    /// This does not mean the feedback has been sent to or received by Sentry. Sending happens asynchronously
+    /// and can still fail, for example due to network errors, rate limiting or the application exiting
+    /// before the queue is flushed. Call <see cref="SentrySdk.FlushAsync()"/> to wait for queued items to be sent.
+    /// </para>
     /// </summary>
     Success,
     /// <summary>
@@ -20,7 +28,7 @@ public enum CaptureFeedbackResult
     ///     <description>An exception from the configureScope callback</description>
     ///   </item>
     ///   <item>
-    ///     <description>An error when sending the envelope</description>
+    ///     <description>The background worker's queue was full, so the envelope could not be queued for sending</description>
     ///   </item>
     ///   <item>
     ///     <description>An attempt to send feedback while the application is shutting down</description>
