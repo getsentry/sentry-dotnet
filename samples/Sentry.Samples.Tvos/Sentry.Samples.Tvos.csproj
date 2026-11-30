@@ -1,0 +1,40 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net11.0-tvos</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>true</ImplicitUsings>
+    <SupportedOSPlatformVersion>15.0</SupportedOSPlatformVersion>
+    <SelfContained>true</SelfContained>
+    <PublishAot>true</PublishAot>
+    <!-- TODO: Remove once this issue has been addressed: https://github.com/dotnet/runtime/pull/109186 -->
+    <WarningsNotAsErrors>IL3050;IL3053</WarningsNotAsErrors>
+  </PropertyGroup>
+
+  <!--
+    For this demo app, let's upload sources and symbols to Sentry on every build, regardless of configuration.
+    In a real app, you probably only want to do this on Release builds.
+  -->
+  <PropertyGroup>
+    <SentryOrg>sentry-sdks</SentryOrg>
+    <SentryProject>sentry-dotnet</SentryProject>
+    <SentryUploadSymbols>true</SentryUploadSymbols>
+    <SentryUploadSources>true</SentryUploadSources>
+  </PropertyGroup>
+
+  <!-- To run on a device, you need to set the CodesignEntitlements property. -->
+  <PropertyGroup Condition=" '$(Configuration)' == 'Debug' ">
+    <CodesignKey>Apple Development</CodesignKey>
+  </PropertyGroup>
+
+  <!--
+    In a real project, use the PackageReference and set the version to the latest release.
+    Use that instead of the ProjectReference.
+  -->
+  <ItemGroup>
+    <!-- <PackageReference Include="Sentry" Version="..." /> -->
+    <ProjectReference Include="..\..\src\Sentry\Sentry.csproj" />
+  </ItemGroup>
+
+</Project>

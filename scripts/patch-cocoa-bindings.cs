@@ -137,13 +137,68 @@ var nodes = tree.GetCompilationUnitRoot()
         "SentryObjCUser"
     )
     // error CS0311: The type 'SentryXxx' cannot be used as type parameter 'TValue' in the generic type or method 'NSDictionary<TKey, TValue>'.
-    .ChangeGenericTypeArgument("NSDictionary", "Sentry*", "NSObject");
+    .ChangeGenericTypeArgument("NSDictionary", "Sentry*", "NSObject")
+    // tvOS has no WebKit, and no bound type uses it
+    .RemoveUsings("WebKit");
 
-var formatted = CodeFormatter.Format(nodes, new AdhocWorkspace());
-File.WriteAllText(args[0], formatted.ToFullString() + "\n");
+var formatted = CodeFormatter.Format(nodes, new AdhocWorkspace()).ToFullString();
+
+// The bindings are generated from the iOS headers but compiled for every Apple platform. Classes the
+// Cocoa SDK doesn't build for a platform have to be compiled out there, or the app fails to link.
+if (Path.GetFileName(args[0]) == "ApiDefinition.cs")
+{
+    formatted = formatted
+        .ExcludeInterfaceOn("SentryObjCInternalProfilingApi", "__TVOS__")
+        .ExcludeMembersOn("__TVOS__", "profiling", "enableMetricKit", "enableMetricKitRawPayload");
+}
+
+File.WriteAllText(args[0], formatted + "\n");
+
+internal static class PlatformGuardExtensions
+{
+    public static string ExcludeInterfaceOn(this string code, string name, params string[] platforms)
+    {
+        var pattern = $@"^// @interface {Regex.Escape(name)}\b(?:.*\n)*?}}\n";
+        return code.Guard(pattern, $"interface {name}", platforms);
+    }
+
+    /// <summary>
+    /// Excludes the members bound to the given selectors: the Objective-C declaration comment, the attributes and the
+    /// member itself.
+    /// </summary>
+    public static string ExcludeMembersOn(this string code, string platform, params string[] selectors)
+    {
+        foreach (var selector in selectors)
+        {
+            var pattern = $@"^[ \t]*// .*\n(?:[ \t]*\[.*\n)*?[ \t]*\[.*\bExport\(""{Regex.Escape(selector)}"".*\n(?:[ \t]*\[.*\n)*[ \t]*[^\s\[/#].*\n";
+            code = code.Guard(pattern, $"member bound to {selector}", [platform]);
+        }
+        return code;
+    }
+
+    private static string Guard(this string code, string pattern, string description, string[] platforms)
+    {
+        var regex = new Regex(pattern, RegexOptions.Multiline);
+        if (regex.Matches(code).Count != 1)
+        {
+            throw new InvalidOperationException($"Expected exactly one {description} to exclude on {string.Join(", ", platforms)}.");
+        }
+
+        var condition = string.Join(" && ", platforms.Select(platform => $"!{platform}"));
+        return regex.Replace(code, match => $"#if {condition}\n{match.Value}#endif\n");
+    }
+}
 
 internal static class FilterExtensions
 {
+    public static CompilationUnitSyntax RemoveUsings(
+        this CompilationUnitSyntax root,
+        params string[] names)
+    {
+        var nodes = root.Usings.Where(node => names.Contains(node.Name?.ToString()));
+        return root.RemoveNodes(nodes, SyntaxRemoveOptions.KeepNoTrivia)!;
+    }
+
     public static CompilationUnitSyntax KeepInterfaces(
         this CompilationUnitSyntax root,
         params string[] names)
