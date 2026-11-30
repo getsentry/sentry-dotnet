@@ -161,11 +161,13 @@ public static class SentryMauiAppBuilderExtensions
                 lifecycle.OnLaunching((application, _) => (application as IPlatformApplication)?.HandleMauiEvents());
                 lifecycle.OnClosed((application, _) => (application as IPlatformApplication)?.HandleMauiEvents(bind: false));
             });
+#elif PLATFORM_NEUTRAL
+            events.AddGtk();
 #endif
         });
     }
 
-    private static void HandleMauiEvents(this IPlatformApplication platformApplication, bool bind = true)
+    internal static void HandleMauiEvents(this IPlatformApplication platformApplication, bool bind = true)
     {
         // We need to resolve the application manually, because it's not necessarily
         // set on platformApplication.Application at this point in the lifecycle.
