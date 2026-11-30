@@ -158,11 +158,13 @@ public class BatchProcessorTests : IDisposable
 
         if (_fixture.ClientReportRecorder.GenerateClientReport() is { } clientReport)
         {
-            var discardedEvent = Assert.Single(clientReport.DiscardedEvents);
-            Assert.Equal(new DiscardReasonWithCategory(DiscardReason.Backpressure, DataCategory.LogItem), discardedEvent.Key);
+            Assert.Equal(2, clientReport.DiscardedEvents.Count);
+            var droppedLogItems = clientReport.DiscardedEvents[new DiscardReasonWithCategory(DiscardReason.Backpressure, DataCategory.LogItem)];
+            var droppedLogBytes = clientReport.DiscardedEvents[new DiscardReasonWithCategory(DiscardReason.Backpressure, DataCategory.LogByte)];
+            Assert.True(droppedLogBytes > droppedLogItems);
 
-            droppedLogs = discardedEvent.Value;
-            _fixture.ExpectedDiagnosticLogs = discardedEvent.Value;
+            droppedLogs = droppedLogItems;
+            _fixture.ExpectedDiagnosticLogs = droppedLogItems;
         }
 
         var actualInvocations = maxDegreeOfParallelism * logsPerTask;

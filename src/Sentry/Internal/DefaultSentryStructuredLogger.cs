@@ -1,5 +1,6 @@
 using Sentry.Extensibility;
 using Sentry.Infrastructure;
+using Sentry.Internal.Extensions;
 
 namespace Sentry.Internal;
 
@@ -71,7 +72,7 @@ internal sealed class DefaultSentryStructuredLogger : SentryStructuredLogger, ID
         }
         catch (Exception e)
         {
-            _options.ClientReportRecorder.RecordDiscardedEvent(DiscardReason.CallbackError, DataCategory.LogItem);
+            _options.ClientReportRecorder.RecordDiscardedLog(DiscardReason.CallbackError, log);
             _options.DiagnosticLogger?.LogError(e, "The configureLog callback threw an exception. The Log will be dropped.");
             return;
         }
@@ -95,7 +96,7 @@ internal sealed class DefaultSentryStructuredLogger : SentryStructuredLogger, ID
             }
             catch (Exception e)
             {
-                _options.ClientReportRecorder.RecordDiscardedEvent(DiscardReason.CallbackError, DataCategory.LogItem);
+                _options.ClientReportRecorder.RecordDiscardedLog(DiscardReason.CallbackError, log);
                 _options.DiagnosticLogger?.LogError(e, "The BeforeSendLog callback threw an exception. The Log will be dropped.");
                 return;
             }
@@ -103,7 +104,7 @@ internal sealed class DefaultSentryStructuredLogger : SentryStructuredLogger, ID
 
         if (configuredLog is null)
         {
-            _options.ClientReportRecorder.RecordDiscardedEvent(DiscardReason.BeforeSend, DataCategory.LogItem);
+            _options.ClientReportRecorder.RecordDiscardedLog(DiscardReason.BeforeSend, log);
             _options.DiagnosticLogger?.LogInfo("Log dropped by BeforeSendLog callback.");
             return;
         }

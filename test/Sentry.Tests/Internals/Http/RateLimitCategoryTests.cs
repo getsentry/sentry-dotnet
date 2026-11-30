@@ -9,7 +9,9 @@ public class RateLimitCategoryTests
     [InlineData("error", EnvelopeItem.TypeValueEvent)]
     [InlineData("monitor", EnvelopeItem.TypeValueCheckIn)]
     [InlineData("log_item", EnvelopeItem.TypeValueLog)]
+    [InlineData("log_byte", EnvelopeItem.TypeValueLog)]
     [InlineData("trace_metric", EnvelopeItem.TypeValueTraceMetric)]
+    [InlineData("trace_metric_byte", EnvelopeItem.TypeValueTraceMetric)]
     [InlineData("metric_bucket", EnvelopeItem.TypeValueMetric)]
     [InlineData("feedback", EnvelopeItem.TypeValueFeedback)]
     [InlineData("session", EnvelopeItem.TypeValueSession)]
@@ -46,6 +48,9 @@ public class RateLimitCategoryTests
     [InlineData("error", EnvelopeItem.TypeValueAttachment)]
     [InlineData("session", EnvelopeItem.TypeValueEvent)]
     [InlineData("metric_bucket", EnvelopeItem.TypeValueSession)]
+    [InlineData("log_byte", EnvelopeItem.TypeValueTraceMetric)]
+    [InlineData("trace_metric_byte", EnvelopeItem.TypeValueLog)]
+    [InlineData("log_byte", EnvelopeItem.TypeValueEvent)]
     public void Matches_NotIncludedItemType_ShouldNotMatch(string categoryName, string itemType)
     {
         // Arrange

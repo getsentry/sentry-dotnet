@@ -73,6 +73,13 @@ public sealed class EnvelopeItem : ISerializable, IDisposable
         _ => DataCategory.Default
     };
 
+    internal DataCategory? ByteDataCategory => TryGetType() switch
+    {
+        TypeValueLog => DataCategory.LogByte,
+        TypeValueTraceMetric => DataCategory.TraceMetricByte,
+        _ => null
+    };
+
     /// <summary>
     /// Initializes an instance of <see cref="EnvelopeItem"/>.
     /// </summary>

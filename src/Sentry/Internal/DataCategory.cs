@@ -8,6 +8,7 @@ internal readonly struct DataCategory : IEnumeration<DataCategory>
     public static DataCategory Error = new("error");
     public static DataCategory Feedback = new("feedback");
     public static DataCategory Internal = new("internal");
+    public static DataCategory LogByte = new("log_byte");
     public static DataCategory LogItem = new("log_item");
     public static DataCategory MetricBucket = new("metric_bucket");
     public static DataCategory Monitor = new("monitor");
@@ -15,6 +16,7 @@ internal readonly struct DataCategory : IEnumeration<DataCategory>
     public static DataCategory Session = new("session");
     public static DataCategory Span = new("span");
     public static DataCategory TraceMetric = new("trace_metric");
+    public static DataCategory TraceMetricByte = new("trace_metric_byte");
     public static DataCategory Transaction = new("transaction");
     public static DataCategory Profile = new("profile");
 

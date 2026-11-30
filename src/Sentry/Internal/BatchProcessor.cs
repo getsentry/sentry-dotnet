@@ -1,4 +1,5 @@
 using Sentry.Extensibility;
+using Sentry.Internal.Extensions;
 using Sentry.Protocol;
 using Sentry.Protocol.Envelopes;
 
@@ -67,7 +68,7 @@ internal abstract class BatchProcessor<TItem> : IDisposable where TItem : notnul
             activeBuffer = ReferenceEquals(activeBuffer, _buffer1) ? _buffer2 : _buffer1;
             if (!TryEnqueue(activeBuffer, item))
             {
-                _clientReportRecorder.RecordDiscardedEvent(DiscardReason.Backpressure, DiscardCategory, 1);
+                RecordDiscarded(_clientReportRecorder, DiscardReason.Backpressure, item);
                 _diagnosticLogger?.LogInfo("{0}-Buffer full ... dropping {0}", item.GetType().Name);
             }
         }
@@ -131,10 +132,7 @@ internal abstract class BatchProcessor<TItem> : IDisposable where TItem : notnul
 
     protected abstract void CaptureEnvelope(IHub hub, TItem[] items);
 
-    /// <summary>
-    /// The data category used when recording dropped items as client reports.
-    /// </summary>
-    protected abstract DataCategory DiscardCategory { get; }
+    protected abstract void RecordDiscarded(IClientReportRecorder recorder, DiscardReason reason, TItem item);
 
     private void OnTimeoutExceeded(BatchBuffer<TItem> buffer)
     {
@@ -164,7 +162,8 @@ internal sealed class SentryLogBatchProcessor : BatchProcessor<SentryLog>
         _ = hub.CaptureEnvelope(Envelope.FromLog(new StructuredLog(items)));
     }
 
-    protected override DataCategory DiscardCategory => DataCategory.LogItem;
+    protected override void RecordDiscarded(IClientReportRecorder recorder, DiscardReason reason, SentryLog item) =>
+        recorder.RecordDiscardedLog(reason, item);
 }
 
 internal sealed class SentryMetricBatchProcessor : BatchProcessor<SentryMetric>
@@ -179,5 +178,6 @@ internal sealed class SentryMetricBatchProcessor : BatchProcessor<SentryMetric>
         _ = hub.CaptureEnvelope(Envelope.FromMetric(new TraceMetric(items)));
     }
 
-    protected override DataCategory DiscardCategory => DataCategory.TraceMetric;
+    protected override void RecordDiscarded(IClientReportRecorder recorder, DiscardReason reason, SentryMetric item) =>
+        recorder.RecordDiscardedMetric(reason, item);
 }

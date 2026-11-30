@@ -1,5 +1,6 @@
 using Sentry.Extensibility;
 using Sentry.Infrastructure;
+using Sentry.Internal.Extensions;
 
 namespace Sentry.Internal;
 
@@ -95,7 +96,7 @@ internal sealed class DefaultSentryMetricEmitter : SentryMetricEmitter, IDisposa
             }
             catch (Exception e)
             {
-                _options.ClientReportRecorder.RecordDiscardedEvent(DiscardReason.CallbackError, DataCategory.TraceMetric);
+                _options.ClientReportRecorder.RecordDiscardedMetric(DiscardReason.CallbackError, metric);
                 _options.DiagnosticLogger?.LogError(e, "The BeforeSendMetric callback threw an exception. The Metric will be dropped.");
                 return;
             }
@@ -103,7 +104,7 @@ internal sealed class DefaultSentryMetricEmitter : SentryMetricEmitter, IDisposa
 
         if (configuredMetric is null)
         {
-            _options.ClientReportRecorder.RecordDiscardedEvent(DiscardReason.BeforeSend, DataCategory.TraceMetric);
+            _options.ClientReportRecorder.RecordDiscardedMetric(DiscardReason.BeforeSend, metric);
             _options.DiagnosticLogger?.LogInfo("Metric dropped by BeforeSendMetric callback.");
             return;
         }

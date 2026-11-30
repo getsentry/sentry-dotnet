@@ -1001,6 +1001,76 @@ public partial class HttpTransportTests
     }
 
     [Theory]
+    [InlineData("log_item")]
+    [InlineData("log_byte")]
+    public void ProcessEnvelope_LogsRateLimited_ShouldReportLogItemsAndBytes(string rateLimitCategory)
+    {
+        // Arrange
+        var options = new SentryOptions
+        {
+            SendClientReports = true,
+            ClientReportRecorder = Substitute.For<IClientReportRecorder>()
+        };
+
+        var httpTransport = Substitute.For<HttpTransportBase>(options, null, null);
+        httpTransport.CategoryLimitResets.Extend(new RateLimitCategory(rateLimitCategory), DateTimeOffset.UtcNow.AddMonths(1));
+
+        var logs = new StructuredLog(
+        [
+            new SentryLog(DateTimeOffset.MinValue, SentryId.Empty, SentryLogLevel.Info, "first"),
+            new SentryLog(DateTimeOffset.MinValue, SentryId.Empty, SentryLogLevel.Info, "second"),
+        ]);
+        var envelope = Envelope.FromLog(logs);
+
+        // Act
+        var processedEnvelope = httpTransport.ProcessEnvelope(envelope);
+
+        // Assert
+        processedEnvelope.Items.Should().BeEmpty();
+        options.ClientReportRecorder.Received(1).RecordDiscardedEvent(DiscardReason.RateLimitBackoff, DataCategory.LogItem, 2);
+        options.ClientReportRecorder.Received(1).RecordDiscardedEvent(DiscardReason.RateLimitBackoff, DataCategory.LogByte, GetSerializedSize(logs));
+    }
+
+    [Theory]
+    [InlineData("trace_metric")]
+    [InlineData("trace_metric_byte")]
+    public void ProcessEnvelope_MetricsRateLimited_ShouldReportMetricsAndBytes(string rateLimitCategory)
+    {
+        // Arrange
+        var options = new SentryOptions
+        {
+            SendClientReports = true,
+            ClientReportRecorder = Substitute.For<IClientReportRecorder>()
+        };
+
+        var httpTransport = Substitute.For<HttpTransportBase>(options, null, null);
+        httpTransport.CategoryLimitResets.Extend(new RateLimitCategory(rateLimitCategory), DateTimeOffset.UtcNow.AddMonths(1));
+
+        var metrics = new TraceMetric(
+        [
+            new SentryMetric<int>(DateTimeOffset.MinValue, SentryId.Empty, SentryMetricType.Counter, "counter", 1),
+            new SentryMetric<int>(DateTimeOffset.MinValue, SentryId.Empty, SentryMetricType.Counter, "counter", 2),
+            new SentryMetric<int>(DateTimeOffset.MinValue, SentryId.Empty, SentryMetricType.Counter, "counter", 3),
+        ]);
+        var envelope = Envelope.FromMetric(metrics);
+
+        // Act
+        var processedEnvelope = httpTransport.ProcessEnvelope(envelope);
+
+        // Assert
+        processedEnvelope.Items.Should().BeEmpty();
+        options.ClientReportRecorder.Received(1).RecordDiscardedEvent(DiscardReason.RateLimitBackoff, DataCategory.TraceMetric, 3);
+        options.ClientReportRecorder.Received(1).RecordDiscardedEvent(DiscardReason.RateLimitBackoff, DataCategory.TraceMetricByte, GetSerializedSize(metrics));
+    }
+
+    private static int GetSerializedSize(ISentryJsonSerializable payload)
+    {
+        using var stream = new MemoryStream();
+        new JsonSerializable(payload).Serialize(stream, null);
+        return (int)stream.Length;
+    }
+
+    [Theory]
     [InlineData("60:error", "10:error")]
     [InlineData("10:error", "60:error")]
     public async Task SendEnvelopeAsync_RateLimitsInSuccessiveResponses_KeepsLongerRateLimit(string firstRateLimit, string secondRateLimit)

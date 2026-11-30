@@ -12,7 +12,10 @@ internal class RateLimitCategory : IEquatable<RateLimitCategory>
 
     public bool Matches(EnvelopeItem item) =>
         // Rate limits are keyed by data category (e.g. "error", "monitor", "metric_bucket"), not envelope item type.
-        IsMatchAll || string.Equals(Name, item.DataCategory.ToString(), StringComparison.OrdinalIgnoreCase);
+        IsMatchAll || Matches(item.DataCategory) || (item.ByteDataCategory is { } byteCategory && Matches(byteCategory));
+
+    private bool Matches(DataCategory category) =>
+        string.Equals(Name, category.ToString(), StringComparison.OrdinalIgnoreCase);
 
     public bool Equals(RateLimitCategory? other)
     {
