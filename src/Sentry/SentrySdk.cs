@@ -891,6 +891,7 @@ static partial class SentrySdk
     /// The trace is stored in the scope's propagation context, so subsequent events carry the same trace ID and
     /// outgoing requests propagate it, even when tracing is disabled. This method does not start a transaction:
     /// to record one, pass the returned context to <see cref="StartTransaction(ITransactionContext)"/>.
+    /// Also pass a <paramref name="name"/> and <paramref name="operation"/>, or the transaction is discarded when it finishes.
     /// </para>
     /// <para>
     /// A new trace with a random trace ID and span ID is started if no "sentry-trace" header is provided, or if the
@@ -913,6 +914,7 @@ static partial class SentrySdk
     /// The trace is stored in the scope's propagation context, so subsequent events carry the same trace ID and
     /// outgoing requests propagate it, even when tracing is disabled. This method does not start a transaction:
     /// to record one, pass the returned context to <see cref="StartTransaction(ITransactionContext)"/>.
+    /// Also pass a <paramref name="name"/> and <paramref name="operation"/>, or the transaction is discarded when it finishes.
     /// </para>
     /// <para>
     /// A new trace with a random trace ID and span ID is started if no "sentry-trace" header is provided, or if the
