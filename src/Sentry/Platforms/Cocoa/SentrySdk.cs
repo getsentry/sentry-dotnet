@@ -69,8 +69,7 @@ public static partial class SentrySdk
                     result = null;
                 }
 
-                // Note: Nullable result is allowed but delegate is generated incorrectly
-                // See https://github.com/xamarin/xamarin-macios/issues/15299#issuecomment-1201863294
+                // bgen drops nullable Func type arguments, fixed by https://github.com/dotnet/macios/pull/25541
                 return result!;
             };
         }
@@ -96,8 +95,7 @@ public static partial class SentrySdk
                         result = null;
                     }
 
-                    // Note: Nullable result is allowed but delegate is generated incorrectly
-                    // See https://github.com/xamarin/xamarin-macios/issues/15299#issuecomment-1201863294
+                    // bgen drops nullable Func type arguments, fixed by https://github.com/dotnet/macios/pull/25541
                     return result!;
                 };
             }
