@@ -180,9 +180,9 @@ internal sealed class MemoryMonitor : IDisposable
         {
             _monitorTask?.Wait(500); // This should complete very quickly (possibly before we even wait)
         }
-        catch (OperationCanceledException)
+        catch (AggregateException ex) when (ex.InnerExceptions.All(e => e is OperationCanceledException))
         {
-            // Ignore
+            // Ignore expected cancellation during shutdown.
         }
         catch (Exception e)
         {
