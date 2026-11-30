@@ -28,7 +28,7 @@ namespace Sentry;
 /// <summary>
 /// Sentry SDK options
 /// </summary>
-#if __MOBILE__
+#if __MOBILE__ || MACOS
 public partial class SentryOptions
 #else
 public class SentryOptions
@@ -49,7 +49,7 @@ public class SentryOptions
     private readonly Lazy<string?> _lazyInstallationId;
     internal string? InstallationId => _lazyInstallationId.Value;
 
-#if __MOBILE__
+#if __MOBILE__ || MACOS
     private bool _isGlobalModeEnabled = true;
     /// <summary>
     /// Specifies whether to use global scope management mode.
@@ -1261,7 +1261,7 @@ public class SentryOptions
     /// </remarks>
     public TimeSpan AutoSessionTrackingInterval { get; set; } = TimeSpan.FromSeconds(30);
 
-#if __MOBILE__
+#if __MOBILE__ || MACOS
     /// <summary>
     /// Whether the SDK should start a session automatically when the app comes to the foreground,
     /// and end it once the app has been in the background for longer than <see cref="AutoSessionTrackingInterval"/>.
@@ -1414,7 +1414,7 @@ public class SentryOptions
     /// <remarks>
     /// This is for Sentry use only, and can change without a major version bump.
     /// </remarks>
-#if !__MOBILE__
+#if PLATFORM_NEUTRAL
     [CLSCompliant(false)]
 #endif
     [EditorBrowsable(EditorBrowsableState.Never)]

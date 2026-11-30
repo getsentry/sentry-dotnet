@@ -9,7 +9,6 @@
 using System;
 using Foundation;
 using ObjCRuntime;
-using UIKit;
 
 namespace Sentry.CocoaSdk;
 
@@ -1293,9 +1292,11 @@ interface SentryObjCExperimentalOptions
     [Export("enableUIViewControllerInitSwizzling")]
     bool EnableUIViewControllerInitSwizzling { get; set; }
 
+#if !__MACOS__
     // @property (nonatomic) BOOL enableUIUpdateLinkFramesTracking;
     [Export("enableUIUpdateLinkFramesTracking")]
     bool EnableUIUpdateLinkFramesTracking { get; set; }
+#endif
 }
 
 // @interface SentryObjCOptions : NSObject
@@ -1571,45 +1572,65 @@ interface SentryObjCOptions
     [Export("enableMetrics")]
     bool EnableMetrics { get; set; }
 
+#if !__MACOS__
     // @property (nonatomic) BOOL enableUIViewControllerTracing;
     [Export("enableUIViewControllerTracing")]
     bool EnableUIViewControllerTracing { get; set; }
+#endif
 
+#if !__MACOS__
     // @property (nonatomic) BOOL attachScreenshot;
     [Export("attachScreenshot")]
     bool AttachScreenshot { get; set; }
+#endif
 
+#if !__MACOS__
     // @property (nonatomic) BOOL attachViewHierarchy;
     [Export("attachViewHierarchy")]
     bool AttachViewHierarchy { get; set; }
+#endif
 
+#if !__MACOS__
     // @property (nonatomic) BOOL reportAccessibilityIdentifier;
     [Export("reportAccessibilityIdentifier")]
     bool ReportAccessibilityIdentifier { get; set; }
+#endif
 
+#if !__MACOS__
     // @property (nonatomic) BOOL enableUserInteractionTracing;
     [Export("enableUserInteractionTracing")]
     bool EnableUserInteractionTracing { get; set; }
+#endif
 
+#if !__MACOS__
     // @property (nonatomic) NSTimeInterval idleTimeout;
     [Export("idleTimeout")]
     double IdleTimeout { get; set; }
+#endif
 
+#if !__MACOS__
     // @property (nonatomic) BOOL enablePreWarmedAppStartTracing;
     [Export("enablePreWarmedAppStartTracing")]
     bool EnablePreWarmedAppStartTracing { get; set; }
+#endif
 
+#if !__MACOS__
     // @property (nonatomic) BOOL enableStandaloneAppStartTracing;
     [Export("enableStandaloneAppStartTracing")]
     bool EnableStandaloneAppStartTracing { get; set; }
+#endif
 
+#if !__MACOS__
     // @property (nonatomic) BOOL enableReportNonFullyBlockingAppHangs __attribute__((deprecated("App Hang tracking is deprecated and will be removed in v10 because it can produce less relevant stack traces and false positives. Enable the MetricKit integration using ``SentrySDKOptions/enableMetricKit`` for system-provided hang diagnostics.", "enableMetricKit")));
     [Export("enableReportNonFullyBlockingAppHangs")]
     bool EnableReportNonFullyBlockingAppHangs { get; set; }
+#endif
 
+#if !__MACOS__
     // @property (nonatomic, strong) SentryObjCReplayOptions * _Nonnull sessionReplay;
     [Export("sessionReplay", ArgumentSemantic.Strong)]
     SentryObjCReplayOptions SessionReplay { get; set; }
+#endif
 
     // @property (nonatomic) BOOL enableSigtermReporting __attribute__((deprecated("This property will be removed in v10. KSCrash always catches SIGTERM, records a clean exit, and never writes a crash report for it.")));
     [Export("enableSigtermReporting")]
@@ -1716,9 +1737,11 @@ interface SentryObjCInternalApi
     [Export("serializer")]
     SentryObjCInternalSerializerApi Serializer { get; }
 
+#if !__MACOS__
     // @property (readonly, nonatomic) SentryObjCInternalReplayApi * _Nonnull replay;
     [Export("replay")]
     SentryObjCInternalReplayApi Replay { get; }
+#endif
 
 #if !__TVOS__
     // @property (readonly, nonatomic) SentryObjCInternalProfilingApi * _Nonnull profiling;
@@ -1775,6 +1798,7 @@ interface SentryObjCInternalProfilingApi
 }
 #endif
 
+#if !__MACOS__
 // @interface SentryObjCInternalReplayApi : NSObject
 [BaseType(typeof(NSObject))]
 [DisableDefaultCtor]
@@ -1790,6 +1814,7 @@ interface SentryObjCInternalReplayApi
     [NullAllowed, Export("replayId")]
     string ReplayId { get; }
 }
+#endif
 
 // @interface SentryObjCInternalScopeApi : NSObject
 [BaseType(typeof(NSObject))]

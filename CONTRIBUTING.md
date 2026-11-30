@@ -59,13 +59,13 @@ See https://docs.microsoft.com/dotnet/maui/ for details. JetBrains also have a g
 
 Basically, if you can build and run the `MyMauiApp` example you should also be able to build and run the Sentry MAUI sample app.
 
-### Targeting Android, iOS, Mac Catalyst and tvOS
+### Targeting Android, iOS, Mac Catalyst, tvOS and macOS
 
 * Targeting the mobile platforms requires aditional dependencies. 
   - `Java` is required for building the Android bindings. If you're building Sentry using an IDE you provide the path to your Java installation via the IDE settings (open the settings for Visual Studio or Rider and search for "android"). Building Sentry from the command line (using `dotnet build`) requires `JAVA_HOME` to be available on the environment.
-  - Compiling for iOS, Mac Catalyst and tvOS happens on macOS only.
+  - Compiling for iOS, Mac Catalyst, tvOS and macOS happens on macOS only.
 
-Although the files in `/src/Sentry/Platforms/` are part of the `Sentry` project, they are [conditionally targeted](https://github.com/getsentry/sentry-dotnet/blob/b1bfe1efc04eb4c911a85f1cf4cd2e5a176d7c8a/src/Sentry/Sentry.csproj#L19-L21) when the platform is Android, iOS, Mac Catalyst or tvOS. We build for Android on all platforms.
+Although the files in `/src/Sentry/Platforms/` are part of the `Sentry` project, they are [conditionally targeted](https://github.com/getsentry/sentry-dotnet/blob/b1bfe1efc04eb4c911a85f1cf4cd2e5a176d7c8a/src/Sentry/Sentry.csproj#L19-L21) when the platform is Android, iOS, Mac Catalyst, tvOS or macOS. We build for Android on all platforms.
 
 ```xml
 <!-- Platform-specific props included here -->
@@ -192,7 +192,7 @@ time, in the integration tests, or in projects that aren't in any filter.
 Mobile and non-mobile follow different rules, because mobile workloads are far more expensive to
 keep working across versions:
 
-- **Mobile** (`-android`, `-ios`, `-maccatalyst`, `-tvos`, `-windows`): every .NET version still supported
+- **Mobile** (`-android`, `-ios`, `-maccatalyst`, `-tvos`, `-macos`, `-windows`): every .NET version still supported
   by Microsoft — in practice the latest two.
 - **Non-mobile**: the latest two LTS releases, plus every STS release after the older of them.
 

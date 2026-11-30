@@ -138,8 +138,8 @@ var nodes = tree.GetCompilationUnitRoot()
     )
     // error CS0311: The type 'SentryXxx' cannot be used as type parameter 'TValue' in the generic type or method 'NSDictionary<TKey, TValue>'.
     .ChangeGenericTypeArgument("NSDictionary", "Sentry*", "NSObject")
-    // tvOS has no WebKit, and no bound type uses it
-    .RemoveUsings("WebKit");
+    // macOS has no UIKit and tvOS has no WebKit, and no bound type uses either
+    .RemoveUsings("UIKit", "WebKit");
 
 var formatted = CodeFormatter.Format(nodes, new AdhocWorkspace()).ToFullString();
 
@@ -149,7 +149,21 @@ if (Path.GetFileName(args[0]) == "ApiDefinition.cs")
 {
     formatted = formatted
         .ExcludeInterfaceOn("SentryObjCInternalProfilingApi", "__TVOS__")
-        .ExcludeMembersOn("__TVOS__", "profiling", "enableMetricKit", "enableMetricKitRawPayload");
+        .ExcludeMembersOn("__TVOS__", "profiling", "enableMetricKit", "enableMetricKitRawPayload")
+        .ExcludeInterfaceOn("SentryObjCInternalReplayApi", "__MACOS__")
+        .ExcludeMembersOn("__MACOS__",
+            "replay",
+            "sessionReplay",
+            "attachScreenshot",
+            "attachViewHierarchy",
+            "enableUIViewControllerTracing",
+            "enableUserInteractionTracing",
+            "idleTimeout",
+            "enablePreWarmedAppStartTracing",
+            "enableStandaloneAppStartTracing",
+            "enableReportNonFullyBlockingAppHangs",
+            "reportAccessibilityIdentifier",
+            "enableUIUpdateLinkFramesTracking");
 }
 
 File.WriteAllText(args[0], formatted + "\n");

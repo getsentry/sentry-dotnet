@@ -9,6 +9,15 @@ namespace Sentry.Maui.Internal;
 
 internal class SentryMauiOptionsSetup : IConfigureOptions<SentryMauiOptions>
 {
+#if MACOS
+    private readonly IConnectivity? _connectivity;
+
+    // The AppKit platform from maui-labs registers its Essentials implementations in the container, but only sets up
+    // the static Essentials APIs (like Connectivity.Current) after Sentry has been configured
+    public SentryMauiOptionsSetup(IServiceProvider services) =>
+        _connectivity = services.GetService<IConnectivity>();
+#endif
+
     public void Configure(SentryMauiOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
@@ -37,7 +46,12 @@ internal class SentryMauiOptionsSetup : IConfigureOptions<SentryMauiOptions>
             options.AddEventProcessor(new SentryMauiScreenshotProcessor(options));
         }
 
-#if !PLATFORM_NEUTRAL
+#if MACOS
+        if (_connectivity is not null)
+        {
+            options.NetworkStatusListener = new MauiNetworkStatusListener(_connectivity, options);
+        }
+#elif !PLATFORM_NEUTRAL
         // We can use MAUI's network connectivity information to inform the CachingTransport when we're offline.
         options.NetworkStatusListener = new MauiNetworkStatusListener(Connectivity.Current, options);
 #endif

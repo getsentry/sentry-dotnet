@@ -4,6 +4,7 @@
     <TargetFrameworks Condition="'$(NO_IOS)' == ''">$(TargetFrameworks);$(PreviousIosTfm)</TargetFrameworks>
     <TargetFrameworks Condition="'$(NO_MACCATALYST)' == ''">$(TargetFrameworks);$(PreviousMacCatalystTfm)</TargetFrameworks>
     <TargetFrameworks Condition="'$(NO_TVOS)' == ''">$(TargetFrameworks);$(PreviousTvosTfm)</TargetFrameworks>
+    <TargetFrameworks Condition="'$(NO_MACOS)' == ''">$(TargetFrameworks);$(PreviousMacOSTfm)</TargetFrameworks>
     <IsBindingProject>true</IsBindingProject>
     <!-- The iOS SDK only rewrites our block trampolines for NativeAOT when the assembly is trimmable. See https://github.com/getsentry/sentry-dotnet/issues/5855 -->
     <IsTrimmable>true</IsTrimmable>

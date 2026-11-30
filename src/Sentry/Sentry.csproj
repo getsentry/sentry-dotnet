@@ -12,6 +12,7 @@
     <TargetFrameworks Condition="'$(NO_IOS)' == '' And $([MSBuild]::IsOSPlatform('OSX'))">$(TargetFrameworks);$(LatestIosTfm);$(PreviousIosTfm)</TargetFrameworks>
     <TargetFrameworks Condition="'$(NO_MACCATALYST)' == '' And $([MSBuild]::IsOSPlatform('OSX'))">$(TargetFrameworks);$(LatestMacCatalystTfm);$(PreviousMacCatalystTfm)</TargetFrameworks>
     <TargetFrameworks Condition="'$(NO_TVOS)' == '' And $([MSBuild]::IsOSPlatform('OSX'))">$(TargetFrameworks);$(LatestTvosTfm);$(PreviousTvosTfm)</TargetFrameworks>
+    <TargetFrameworks Condition="'$(NO_MACOS)' == '' And $([MSBuild]::IsOSPlatform('OSX'))">$(TargetFrameworks);$(LatestMacOSTfm);$(PreviousMacOSTfm)</TargetFrameworks>
   </PropertyGroup>
 
   <!-- Platform-specific props included here -->

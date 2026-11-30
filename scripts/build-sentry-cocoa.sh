@@ -3,12 +3,12 @@ set -euo pipefail
 
 # Builds the self-contained SentryObjC-Dynamic.xcframework from the modules/sentry-cocoa submodule
 # using sentry-cocoa's own packaging pipeline, re-slices it to the platforms the .NET SDK ships
-# (per-platform xcframeworks under Carthage/Build-{ios,maccatalyst,tvos}), and stages the SentryObjC
+# (per-platform xcframeworks under Carthage/Build-{ios,maccatalyst,tvos,macos}), and stages the SentryObjC
 # headers under Carthage/Headers for binding generation. Built from source so we can compile with
 # SENTRY_CRASH_MANAGED_RUNTIME=1
 
 FRAMEWORK="SentryObjC-Dynamic"
-SDKS="iphoneos,iphonesimulator,maccatalyst,appletvos,appletvsimulator"
+SDKS="iphoneos,iphonesimulator,maccatalyst,appletvos,appletvsimulator,macosx"
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 
@@ -64,7 +64,7 @@ xcf="$FRAMEWORK.xcframework"
 [ -d "$xcf" ] || { echo "Expected $PWD/$xcf was not produced" >&2; exit 1; }
 
 # Re-slice into just the platforms the .NET SDK ships, matching the download layout:
-#   Build-ios (device + simulator), Build-maccatalyst, Build-tvos (device + simulator).
+#   Build-ios (device + simulator), Build-maccatalyst, Build-tvos (device + simulator), Build-macos.
 xcodebuild -create-xcframework \
     -framework "$xcf/ios-arm64/SentryObjC.framework" \
     -framework "$xcf/ios-arm64_x86_64-simulator/SentryObjC.framework" \
@@ -76,6 +76,9 @@ xcodebuild -create-xcframework \
     -framework "$xcf/tvos-arm64/SentryObjC.framework" \
     -framework "$xcf/tvos-arm64_x86_64-simulator/SentryObjC.framework" \
     -output "Carthage/Build-tvos/$FRAMEWORK.xcframework"
+xcodebuild -create-xcframework \
+    -framework "$xcf/macos-arm64_x86_64/SentryObjC.framework" \
+    -output "Carthage/Build-macos/$FRAMEWORK.xcframework"
 
 # Copy headers (used to generate bindings) before we strip them from bundle
 mkdir -p Carthage/Headers
