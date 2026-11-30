@@ -63,7 +63,7 @@ public class SentryAppenderConfigurationBindingTests
     public void LoadConfiguration_WithAppenderSettings_ReportsNoErrors()
     {
         var (exception, appenderCount, errors) = LoadConfiguration(
-            """<SendIdentity value="true" /><MinimumEventLevel value="ERROR" />""");
+            """<SendIdentity value="true" /><MinimumEventLevel value="ERROR" /><MinimumLogLevel value="OFF" />""");
 
         Assert.Null(exception);
         Assert.Equal(1, appenderCount);
