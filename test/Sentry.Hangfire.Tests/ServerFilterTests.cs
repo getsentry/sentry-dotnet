@@ -1,6 +1,7 @@
 using Hangfire;
 using Hangfire.Common;
 using Hangfire.Server;
+using Hangfire.States;
 using Hangfire.Storage;
 using Sentry.Infrastructure;
 
@@ -48,6 +49,49 @@ public class ServerFilterTests
         // Assert
         performContext.Items.ContainsKey(SentryServerFilter.SentryCheckInIdKey).Should().BeTrue();
         performingContext.Items[SentryServerFilter.SentryCheckInIdKey].Should().NotBe(firstKey);
+    }
+
+    [Theory]
+    [InlineData("Processing", true, true)]
+    [InlineData("Enqueued", true, false)]
+    [InlineData("Processing", false, false)]
+    public void OnStateApplied_JobLeavesProcessing_DisposesJobScope(string oldStateName, bool sameJob, bool disposed)
+    {
+        // Arrange
+        var fixture = new RecurringJobFixture();
+        var jobScope = Substitute.For<IDisposable>();
+        fixture.Hub.PushScope().Returns(jobScope);
+        var filter = fixture.GetSut();
+        filter.OnPerforming(fixture.PerformingContext);
+        var jobId = sameJob ? fixture.PerformingContext.BackgroundJob.Id : "other-job";
+        var transaction = Substitute.For<IWriteOnlyTransaction>();
+        var context = new ApplyStateContext(Substitute.For<JobStorage>(), fixture.Connection, transaction,
+            new BackgroundJob(jobId, null, DateTime.Now), new SucceededState(null, 0, 0), oldStateName);
+
+        // Act
+        filter.OnStateApplied(context, transaction);
+
+        // Assert
+        jobScope.Received(disposed ? 1 : 0).Dispose();
+    }
+
+    [Fact]
+    public void OnPerforming_PreviousJobScopeNotDisposed_DisposesItBeforePushingNext()
+    {
+        // Arrange
+        var fixture = new RecurringJobFixture();
+        var firstScope = Substitute.For<IDisposable>();
+        var secondScope = Substitute.For<IDisposable>();
+        fixture.Hub.PushScope().Returns(firstScope, secondScope);
+        var filter = fixture.GetSut();
+        filter.OnPerforming(fixture.PerformingContext);
+
+        // Act
+        filter.OnPerforming(fixture.PerformingContext);
+
+        // Assert
+        firstScope.Received(1).Dispose();
+        secondScope.DidNotReceive().Dispose();
     }
 
     [Fact]

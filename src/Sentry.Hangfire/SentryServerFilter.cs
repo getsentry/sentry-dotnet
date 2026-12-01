@@ -1,5 +1,6 @@
 using Hangfire.Common;
 using Hangfire.Server;
+using Hangfire.States;
 using Hangfire.Storage;
 using Sentry.Extensibility;
 using Sentry.Infrastructure;
@@ -7,7 +8,7 @@ using Sentry.Internal;
 
 namespace Sentry.Hangfire;
 
-internal class SentryServerFilter : IServerFilter
+internal class SentryServerFilter : IServerFilter, IApplyStateFilter
 {
     internal const string SentryMonitorSlugKey = "SentryMonitorSlug";
     internal const string SentryCheckInIdKey = "SentryCheckInIdKey";
@@ -22,6 +23,7 @@ internal class SentryServerFilter : IServerFilter
     private readonly ISystemClock _clock;
     private readonly object _recurringJobSlugsLock = new();
     private RecurringJobSlugs? _recurringJobSlugs;
+    private readonly AsyncLocal<(string JobId, IDisposable Scope)?> _jobScope = new();
 
     internal SentryHangfireOptions Options => _options;
 
@@ -41,6 +43,8 @@ internal class SentryServerFilter : IServerFilter
 
     public void OnPerforming(PerformingContext context)
     {
+        PushJobScope(context.BackgroundJob.Id);
+
         var (monitorSlug, recurringJobId) = GetMonitorSlug(context);
         if (monitorSlug is null)
         {
@@ -70,6 +74,28 @@ internal class SentryServerFilter : IServerFilter
         // This might happen if a Hangfire job failed at least once, with automatic retries configured.
         context.Items[SentryCheckInIdKey] = checkInId;
         context.Items[SentryMonitorSlugKey] = monitorSlug;
+    }
+
+    // The scope outlives OnPerformed because Hangfire logs a job's failure later, while electing its next state
+    private void PushJobScope(string jobId)
+    {
+        _jobScope.Value?.Scope.Dispose();
+        _jobScope.Value = (jobId, _hub.PushScope());
+    }
+
+    public void OnStateApplied(ApplyStateContext context, IWriteOnlyTransaction transaction)
+    {
+        if (context.OldStateName == ProcessingState.StateName
+            && _jobScope.Value is { } jobScope
+            && jobScope.JobId == context.BackgroundJob.Id)
+        {
+            jobScope.Scope.Dispose();
+            _jobScope.Value = null;
+        }
+    }
+
+    public void OnStateUnapplied(ApplyStateContext context, IWriteOnlyTransaction transaction)
+    {
     }
 
     // The recurring job ID is set only when MonitorAllRecurringJobs supplies the slug.

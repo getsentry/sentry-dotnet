@@ -605,11 +605,6 @@ internal class Hub : IHub, IDisposable
                 };
             }
 
-            if (HasExceptionBreadcrumb(scope, breadcrumbMessage, data))
-            {
-                return;
-            }
-
             var hint = new SentryHint(_options);
             hint.Items[HintTypes.Exception] = exception;
 
@@ -626,15 +621,6 @@ internal class Hub : IHub, IDisposable
             _options.LogError(e, "Failure to store breadcrumb for exception event: '{0}'", evt.EventId);
         }
     }
-
-    private static bool HasExceptionBreadcrumb(Scope scope, string message, Dictionary<string, string>? data) =>
-        scope.Breadcrumbs.Any(b =>
-            b.Category == "Exception"
-            && b.Message == message
-            && (b.Data ?? EmptyBreadcrumbData).OrderBy(kv => kv.Key)
-                .SequenceEqual((data ?? EmptyBreadcrumbData).OrderBy(kv => kv.Key)));
-
-    private static readonly IReadOnlyDictionary<string, string> EmptyBreadcrumbData = new Dictionary<string, string>();
 
     public SentryId CaptureEvent(SentryEvent evt, Action<Scope> configureScope)
         => CaptureEvent(evt, null, configureScope);
