@@ -46,12 +46,12 @@ public class DevCommands
 
         Console.WriteLine($"[dev] cleanslate for solution: {solution}");
 
-        var steps = new (string Description, string FileName, string Arguments)[]
+        var steps = new (string Description, string FileName, string[] Arguments)[]
         {
-            ("git clean", "git", "clean -dfx"),
-            ("git submodule update", "git", "submodule update --init --recursive"),
-            ("dotnet restore", "dotnet", $"restore \"{solution}\""),
-            ("npx @sentry/dotagents install", "npx", "@sentry/dotagents install")
+            ("git clean", "git", ["clean", "-dfx"]),
+            ("git submodule update", "git", ["submodule", "update", "--init", "--recursive"]),
+            ("dotnet restore", "dotnet", ["restore", solution]),
+            ("npx @sentry/dotagents install", "npx", ["@sentry/dotagents", "install"])
         };
 
         foreach (var (description, fileName, arguments) in steps)
@@ -71,7 +71,7 @@ public class DevCommands
     public Task<int> SubmoduleUpdateAsync(GlobalOptions options = default!)
     {
         Console.WriteLine("[dev] Updating git submodules (recursive)");
-        return RunStepAsync("git submodule update", "git", "submodule update --init --recursive", options.DryRun);
+        return RunStepAsync("git submodule update", "git", ["submodule", "update", "--init", "--recursive"], options.DryRun);
     }
 
     [Command("wrest", Description = "Run 'dotnet workload restore' (with sudo on Unix if available).")]
@@ -82,39 +82,39 @@ public class DevCommands
         if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
         {
             // No sudo on Windows
-            return await RunStepAsync("dotnet workload restore", "dotnet", "workload restore", options.DryRun);
+            return await RunStepAsync("dotnet workload restore", "dotnet", ["workload", "restore"], options.DryRun);
         }
 
         bool sudoAvailable = await IsCommandAvailableAsync("sudo");
 
         if (sudoAvailable)
         {
-            return await RunStepAsync("sudo dotnet workload restore", "sudo", "dotnet workload restore", options.DryRun);
+            return await RunStepAsync("sudo dotnet workload restore", "sudo", ["dotnet", "workload", "restore"], options.DryRun);
         }
 
         Console.WriteLine("[dev] 'sudo' not found; running 'dotnet workload restore' without sudo.");
-        return await RunStepAsync("dotnet workload restore", "dotnet", "workload restore", options.DryRun);
+        return await RunStepAsync("dotnet workload restore", "dotnet", ["workload", "restore"], options.DryRun);
     }
 
     [Command("aiup", Description = "Install/update AI agent files via @sentry/dotagents.")]
     public Task<int> AiUpdateAsync(GlobalOptions options = default!)
     {
         Console.WriteLine("[dev] Installing/updating AI agent files");
-        return RunStepAsync("npx @sentry/dotagents install", "npx", "@sentry/dotagents install", options.DryRun);
+        return RunStepAsync("npx @sentry/dotagents install", "npx", ["@sentry/dotagents", "install"], options.DryRun);
     }
 
     [Command("setup-hooks", Description = "Configure git to use the repo's pre-commit hooks from .githooks/.")]
     public Task<int> SetupHooksAsync(GlobalOptions options = default!)
     {
         Console.WriteLine("[dev] Configuring git hooks path to .githooks/");
-        return RunStepAsync("git config core.hooksPath", "git", "config core.hooksPath .githooks", options.DryRun);
+        return RunStepAsync("git config core.hooksPath", "git", ["config", "core.hooksPath", ".githooks"], options.DryRun);
     }
 
     [Command("remove-hooks", Description = "Restore default git hooks behaviour (stops using .githooks/).")]
     public async Task<int> RemoveHooksAsync(GlobalOptions options = default!)
     {
         Console.WriteLine("[dev] Restoring default git hooks path");
-        var exitCode = await RunStepAsync("git config --unset core.hooksPath", "git", "config --unset core.hooksPath", options.DryRun);
+        var exitCode = await RunStepAsync("git config --unset core.hooksPath", "git", ["config", "--unset", "core.hooksPath"], options.DryRun);
 
         // git exits with code 5 when the key doesn't exist. That's already the
         // desired end state, so treat it as success to keep remove-hooks idempotent
@@ -129,20 +129,20 @@ public class DevCommands
     {
         solution ??= DevConfig.DefaultSolution;
         Console.WriteLine($"[dev] Restoring solution: {solution}");
-        return RunStepAsync("dotnet restore", "dotnet", $"restore \"{solution}\"", options.DryRun);
+        return RunStepAsync("dotnet restore", "dotnet", ["restore", solution], options.DryRun);
     }
 
-    private static async Task<int> RunStepAsync(string description, string fileName, string arguments, bool dryRun)
+    private static async Task<int> RunStepAsync(string description, string fileName, string[] arguments, bool dryRun)
     {
-        Console.WriteLine($"==> {description}: {fileName} {arguments}");
+        Console.WriteLine($"==> {description}: {fileName} {string.Join(' ', arguments)}");
         return await RunProcessAsync(fileName, arguments, dryRun);
     }
 
-    private static async Task<int> RunProcessAsync(string fileName, string arguments, bool dryRun)
+    private static async Task<int> RunProcessAsync(string fileName, string[] arguments, bool dryRun)
     {
         if (dryRun)
         {
-            Console.WriteLine($"[DRY RUN] {fileName} {arguments}");
+            Console.WriteLine($"[DRY RUN] {fileName} {string.Join(' ', arguments)}");
             return 0;
         }
 
@@ -150,76 +150,35 @@ public class DevCommands
         // route through cmd.exe so the shell resolves them correctly.
         if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
         {
-            arguments = $"/c {fileName} {arguments}";
+            arguments = ["/c", fileName, .. arguments];
             fileName = "cmd.exe";
         }
 
-        var startInfo = new ProcessStartInfo
-        {
-            FileName = fileName,
-            Arguments = arguments,
-            UseShellExecute = false,
-            RedirectStandardOutput = false,
-            RedirectStandardError = false,
-            CreateNoWindow = false,
-        };
-
-        using var process = new Process { StartInfo = startInfo };
-
         try
         {
-            if (!process.Start())
-            {
-                Console.Error.WriteLine($"[dev] Failed to start process: {fileName}");
-                return 1;
-            }
+            var status = await Process.RunAsync(fileName, arguments);
+            return status.ExitCode;
         }
         catch (Exception ex)
         {
             Console.Error.WriteLine($"[dev] Exception starting process '{fileName}': {ex.Message}");
             return 1;
         }
-
-        await process.WaitForExitAsync();
-        return process.ExitCode;
     }
 
     private static async Task<bool> IsCommandAvailableAsync(string command)
     {
-        // Use 'where.exe' on Windows, 'which' on Unix
         var finder = RuntimeInformation.IsOSPlatform(OSPlatform.Windows) ? "where.exe" : "which";
-
-        var startInfo = new ProcessStartInfo
-        {
-            FileName = finder,
-            Arguments = command,
-            UseShellExecute = false,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            CreateNoWindow = true,
-        };
-
-        using var process = new Process { StartInfo = startInfo };
 
         try
         {
-            if (!process.Start())
-            {
-                return false;
-            }
+            var status = await Process.RunAsync(finder, [command], silent: true);
+            return status.ExitCode == 0;
         }
         catch
         {
             return false;
         }
-
-        // Consume streams to avoid pipe buffer deadlock, then wait for exit
-        await Task.WhenAll(
-            process.StandardOutput.ReadToEndAsync(),
-            process.StandardError.ReadToEndAsync(),
-            process.WaitForExitAsync());
-
-        return process.ExitCode == 0;
     }
 }
 
