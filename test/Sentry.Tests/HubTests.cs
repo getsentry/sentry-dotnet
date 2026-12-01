@@ -418,6 +418,41 @@ public partial class HubTests : IDisposable
     }
 
     [Fact]
+    public void CaptureEvent_RecurringException_LeavesSingleBreadcrumb()
+    {
+        // Arrange
+        using var hub = _fixture.GetSut();
+        var scope = hub.ScopeManager.GetCurrent().Key;
+
+        // Act
+        hub.CaptureEvent(new SentryEvent(new Exception("recurring")));
+        hub.CaptureEvent(new SentryEvent(new Exception("recurring")));
+        hub.CaptureEvent(new SentryEvent(new Exception("recurring")));
+
+        // Assert
+        scope.Breadcrumbs.Should().ContainSingle(b => b.Category == "Exception")
+            .Which.Message.Should().Be("recurring");
+    }
+
+    [Fact]
+    public void CaptureEvent_DifferentExceptions_LeavesBreadcrumbForEach()
+    {
+        // Arrange
+        using var hub = _fixture.GetSut();
+        var scope = hub.ScopeManager.GetCurrent().Key;
+
+        // Act
+        hub.CaptureEvent(new SentryEvent(new Exception("first")));
+        hub.CaptureEvent(new SentryEvent(new Exception("second")));
+        hub.CaptureEvent(new SentryEvent(new Exception("first")) { Message = new SentryMessage { Formatted = "formatted" } });
+        hub.CaptureEvent(new SentryEvent(new Exception("second")) { Message = new SentryMessage { Formatted = "formatted" } });
+
+        // Assert
+        scope.Breadcrumbs.Where(b => b.Category == "Exception").Select(b => b.Message)
+            .Should().Equal("first", "second", "formatted", "formatted");
+    }
+
+    [Fact]
     public void CaptureEvent_WithMessageAndException_StoresExceptionMessageAsData()
     {
         // Arrange
