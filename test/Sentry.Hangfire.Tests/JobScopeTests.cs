@@ -28,11 +28,13 @@ public class JobScopeTests : IDisposable
         var filters = new JobFilterCollection
         {
             new SentryServerFilter(_hub, Substitute.For<IDiagnosticLogger>()),
-            new CaptureFailureFilter(_hub)
+            new CaptureFailureFilter(_hub),
+            new AutomaticRetryAttribute { Attempts = 1, DelaysInSeconds = [0] }
         };
         _server = new BackgroundJobServer(new BackgroundJobServerOptions
         {
             WorkerCount = 1,
+            SchedulePollingInterval = TimeSpan.FromMilliseconds(50),
             FilterProvider = filters,
             Activator = new FailingJobActivator(_hub)
         }, _storage);
@@ -40,16 +42,18 @@ public class JobScopeTests : IDisposable
     }
 
     [Fact]
-    public async Task FailingJobs_EachFailureCapturedWithOnlyItsOwnJobsBreadcrumbs()
+    public async Task FailingJobs_EachAttemptCapturedWithOnlyItsOwnBreadcrumbs()
     {
         // Act
         await RunToFailure("first job");
         await RunToFailure("second job");
 
         // Assert
-        _capturedBreadcrumbs.Should().HaveCount(2);
-        _capturedBreadcrumbs.First().Should().Equal("first job");
-        _capturedBreadcrumbs.Last().Should().Equal("second job");
+        _capturedBreadcrumbs.Should().SatisfyRespectively(
+            retried => retried.Should().Equal("first job"),
+            failed => failed.Should().Equal("first job"),
+            retried => retried.Should().Equal("second job"),
+            failed => failed.Should().Equal("second job"));
         _hub.ScopeManager.GetCurrent().Key.Breadcrumbs.Should().BeEmpty();
     }
 
@@ -91,13 +95,22 @@ public class JobScopeTests : IDisposable
     }
 
     // Stands in for a logging integration capturing the failure that Hangfire logs while electing the next state
-    private class CaptureFailureFilter(IHub hub) : IElectStateFilter
+    private class CaptureFailureFilter : JobFilterAttribute, IElectStateFilter
     {
+        private readonly IHub _hub;
+
+        // Runs before AutomaticRetryAttribute (Order 20) replaces the failed state with a scheduled retry
+        public CaptureFailureFilter(IHub hub)
+        {
+            _hub = hub;
+            Order = 0;
+        }
+
         public void OnStateElection(ElectStateContext context)
         {
             if (context.CandidateState is FailedState failed)
             {
-                hub.CaptureException(failed.Exception);
+                _hub.CaptureException(failed.Exception);
             }
         }
     }
