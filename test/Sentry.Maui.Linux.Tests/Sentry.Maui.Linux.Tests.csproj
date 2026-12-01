@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFrameworks>$(LatestTfm);$(PreviousTfm)</TargetFrameworks>
+    <!-- The tests only raise lifecycle events, so they don't need GTK and run on every OS -->
+    <NoWarn>$(NoWarn);CA1416</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Sentry.Maui.Linux\Sentry.Maui.Linux.csproj" />
+    <ProjectReference Include="..\..\src\Sentry.Maui\Sentry.Maui.csproj" />
+    <ProjectReference Include="..\Sentry.Testing\Sentry.Testing.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\Sentry.Maui.Tests\Mocks\MockApplication.cs" Link="Mocks\MockApplication.cs" />
+  </ItemGroup>
+
+</Project>

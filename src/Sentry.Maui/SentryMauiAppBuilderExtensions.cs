@@ -81,6 +81,10 @@ public static class SentryMauiAppBuilderExtensions
         {
             eventBinder.Register(services);
         }
+        foreach (var configureLifecycleEvents in options.IntegrationLifecycleEvents)
+        {
+            builder.ConfigureLifecycleEvents(configureLifecycleEvents);
+        }
 
         // This is ultimately the class that enables all the MauiElementEventBinders above
         services.TryAddSingleton<IMauiEventsBinder, MauiEventsBinder>();
@@ -161,8 +165,6 @@ public static class SentryMauiAppBuilderExtensions
                 lifecycle.OnLaunching((application, _) => (application as IPlatformApplication)?.HandleMauiEvents());
                 lifecycle.OnClosed((application, _) => (application as IPlatformApplication)?.HandleMauiEvents(bind: false));
             });
-#elif PLATFORM_NEUTRAL
-            events.AddGtk();
 #endif
         });
     }

@@ -11,6 +11,7 @@
     <Nullable>enable</Nullable>
     <ApplicationId>io.sentry.dotnet.samples.maui.linux</ApplicationId>
     <ApplicationTitle>Sentry.Samples.Maui.Linux</ApplicationTitle>
+    <PublishAot>true</PublishAot>
   </PropertyGroup>
 
   <!--
@@ -33,8 +34,8 @@
     Use that instead of the ProjectReference.
   -->
   <ItemGroup>
-    <!-- <PackageReference Include="Sentry.Maui" Version="..." /> -->
-    <ProjectReference Include="..\..\src\Sentry.Maui\Sentry.Maui.csproj" />
+    <!-- <PackageReference Include="Sentry.Maui.Linux" Version="..." /> -->
+    <ProjectReference Include="..\..\src\Sentry.Maui.Linux\Sentry.Maui.Linux.csproj" />
   </ItemGroup>
 
 </Project>

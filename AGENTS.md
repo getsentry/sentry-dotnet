@@ -173,7 +173,7 @@ and the local checks must be run **serially**.
 ### MAUI
 - Requires MAUI workloads: `sudo dotnet workload restore` (macOS/Linux) or `dotnet workload restore` (Windows).
 - Combine mobile toolchain requirements above.
-- On Linux, MAUI apps use the GTK4 platform from maui-labs (`Microsoft.Maui.Platforms.Linux.Gtk4`) with the platform-neutral `Sentry.Maui` build, which hooks into its lifecycle without referencing it (see `LateBoundLifecycleEvents`).
+- On Linux, MAUI apps use the GTK4 platform from maui-labs (`Microsoft.Maui.Platforms.Linux.Gtk4`) with `Sentry.Maui.Linux`, which references it directly and hooks into its lifecycle via `options.AddLinuxGtkIntegration()`. Don't late-bind optional platforms with reflection: everything must stay AOT-compatible.
 
 ### Blazor WASM
 - `Sentry.AspNetCore.Blazor.WebAssembly.PlaywrightTests` uses Playwright — see `playwright-blazor-wasm.yml` for CI setup.
