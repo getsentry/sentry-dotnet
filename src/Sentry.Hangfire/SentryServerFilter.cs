@@ -80,7 +80,24 @@ internal class SentryServerFilter : IServerFilter, IApplyStateFilter
     private void PushJobScope(string jobId)
     {
         _jobScope.Value?.Scope.Dispose();
-        _jobScope.Value = (jobId, _hub.PushScope());
+
+        var parentScope = GetCurrentScope();
+        var jobScope = _hub.PushScope();
+
+        // PushScope doesn't push in global mode or when the scope is locked, so don't reset the shared scope's trace
+        if (GetCurrentScope() is { } scope && !ReferenceEquals(scope, parentScope))
+        {
+            _hub.ContinueTrace((string?)null, null);
+        }
+
+        _jobScope.Value = (jobId, jobScope);
+    }
+
+    private Scope? GetCurrentScope()
+    {
+        Scope? current = null;
+        _hub.ConfigureScope(scope => current = scope);
+        return current;
     }
 
     public void OnStateApplied(ApplyStateContext context, IWriteOnlyTransaction transaction)

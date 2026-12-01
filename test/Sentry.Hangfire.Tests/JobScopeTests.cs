@@ -8,6 +8,7 @@ namespace Sentry.Hangfire.Tests;
 public class JobScopeTests : IDisposable
 {
     private readonly ConcurrentQueue<string[]> _capturedBreadcrumbs = new();
+    private readonly ConcurrentQueue<SentryId> _capturedTraceIds = new();
     private readonly Hub _hub;
     private readonly InMemoryStorage _storage = new();
     private readonly BackgroundJobServer _server;
@@ -20,7 +21,9 @@ public class JobScopeTests : IDisposable
         sentryClient.CaptureEvent(Arg.Any<SentryEvent>(), Arg.Any<Scope>(), Arg.Any<SentryHint>())
             .Returns(call =>
             {
-                _capturedBreadcrumbs.Enqueue(call.Arg<Scope>().Breadcrumbs.Select(b => b.Message!).ToArray());
+                var scope = call.Arg<Scope>();
+                _capturedBreadcrumbs.Enqueue(scope.Breadcrumbs.Select(b => b.Message!).ToArray());
+                _capturedTraceIds.Enqueue(scope.PropagationContext.TraceId);
                 return SentryId.Create();
             });
         _hub = new Hub(new SentryOptions { Dsn = ValidDsn, AutoSessionTracking = false }, sentryClient);
@@ -55,6 +58,20 @@ public class JobScopeTests : IDisposable
             retried => retried.Should().Equal("second job"),
             failed => failed.Should().Equal("second job"));
         _hub.ScopeManager.GetCurrent().Key.Breadcrumbs.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task FailingJobs_EachAttemptCapturedInItsOwnTrace()
+    {
+        // Arrange
+        var rootTraceId = _hub.ScopeManager.GetCurrent().Key.PropagationContext.TraceId;
+
+        // Act
+        await RunToFailure("first job");
+        await RunToFailure("second job");
+
+        // Assert
+        _capturedTraceIds.Should().HaveCount(4).And.OnlyHaveUniqueItems().And.NotContain(rootTraceId);
     }
 
     private async Task RunToFailure(string breadcrumb)

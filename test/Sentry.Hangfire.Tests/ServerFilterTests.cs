@@ -95,6 +95,23 @@ public class ServerFilterTests
     }
 
     [Fact]
+    public void OnPerforming_GlobalMode_KeepsSharedScopesTrace()
+    {
+        // Arrange
+        var fixture = new RecurringJobFixture();
+        fixture.GetSut();
+        using var hub = new Hub(new SentryOptions { Dsn = ValidDsn, IsGlobalModeEnabled = true, AutoSessionTracking = false });
+        var traceId = hub.ScopeManager.GetCurrent().Key.PropagationContext.TraceId;
+        var filter = new SentryServerFilter(hub, fixture.Logger);
+
+        // Act
+        filter.OnPerforming(fixture.PerformingContext);
+
+        // Assert
+        hub.ScopeManager.GetCurrent().Key.PropagationContext.TraceId.Should().Be(traceId);
+    }
+
+    [Fact]
     public void OnPerformed_InProgressCheckInNotCaptured_FinishesWithSameNonEmptyId()
     {
         // Arrange
