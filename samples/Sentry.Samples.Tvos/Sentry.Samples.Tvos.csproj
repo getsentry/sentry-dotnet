@@ -8,8 +8,6 @@
     <SupportedOSPlatformVersion>15.0</SupportedOSPlatformVersion>
     <SelfContained>true</SelfContained>
     <PublishAot>true</PublishAot>
-    <!-- TODO: Remove once this issue has been addressed: https://github.com/dotnet/runtime/pull/109186 -->
-    <WarningsNotAsErrors>IL3050;IL3053</WarningsNotAsErrors>
   </PropertyGroup>
 
   <!--

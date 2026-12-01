@@ -181,6 +181,7 @@
       and '$(_IsPublishing)' == 'true'
       and $([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) != 'ios'
       and $([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) != 'maccatalyst'
+      and $([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) != 'tvos'
       and $([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) != 'android'">
     <SentryCLIUploadNativeAOT>true</SentryCLIUploadNativeAOT>
     <SentryCLIUploadDirectory>$(PublishDir)</SentryCLIUploadDirectory>
@@ -213,6 +214,7 @@
     <SentryCLIUploadSymbolType Include="portablepdb" />
     <SentryCLIUploadSymbolType Include="dsym" Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'ios'" />
     <SentryCLIUploadSymbolType Include="dsym" Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'maccatalyst'" />
+    <SentryCLIUploadSymbolType Include="dsym" Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'tvos'" />
     <SentryCLIUploadSymbolType Include="elf"  Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'" />
   </ItemGroup>
 
@@ -240,7 +242,7 @@
       <_SentryCLIUploadSymbolType Include="@(SentryCLIUploadSymbolType)" />
     </ItemGroup>
     <!-- Apple apps ship the trimmer's assemblies, whose PDBs each RID's own build uploads, so skip the pre-trim ones -->
-    <ItemGroup Condition="'$(TargetPlatformIdentifier)' == 'ios' or '$(TargetPlatformIdentifier)' == 'maccatalyst'">
+    <ItemGroup Condition="'$(TargetPlatformIdentifier)' == 'ios' or '$(TargetPlatformIdentifier)' == 'maccatalyst' or '$(TargetPlatformIdentifier)' == 'tvos'">
       <_SentryCLIUploadSymbolType Remove="pdb;portablepdb" Condition="'$(_SentryCLIUploadTrimmedPdbs)' != '' or ('$(RuntimeIdentifiers)' != '' and '$(RuntimeIdentifier)' == '')" />
     </ItemGroup>
 

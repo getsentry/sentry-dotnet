@@ -168,7 +168,7 @@ and the local checks must be run **serially**.
 - **macOS only**. Requires Xcode.
 - `Sentry.Bindings.Cocoa` wraps the native Cocoa SDK.
 - Code shared by every Cocoa platform uses the `COCOA` define (set in `Directory.Build.props`). Note that `__IOS__` is also defined for Mac Catalyst but not for tvOS.
-- The bindings are generated from the iOS headers. Cocoa SDK classes that aren't built for tvOS (e.g. profiling) are compiled out with `#if !__TVOS__` by `scripts/patch-cocoa-bindings.cs`.
+- The bindings are generated from the iOS headers. Cocoa SDK classes that aren't built for tvOS (e.g. profiling) are compiled out with `#if !__TVOS__` by `scripts/patch-cocoa-bindings.cs`. `scripts/generate-cocoa-bindings.ps1` fails if any selector left bound on tvOS isn't implemented in the tvOS framework, because such a selector builds fine but throws `unrecognized selector` at runtime.
 - Device tests run in CI only.
 - `src/Sentry.Bindings.Cocoa/ApiDefinition.cs` and `StructsAndEnums.cs` are **auto-generated** — do not edit them directly. All changes must go in `scripts/patch-cocoa-bindings.cs` and be applied by running `scripts/generate-cocoa-bindings.ps1`.
 
