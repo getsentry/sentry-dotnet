@@ -57,6 +57,21 @@ public class MemoryMonitorTests
     }
 
     [Fact]
+    public void Dispose_NormalShutdown_DoesNotLogError()
+    {
+        // Arrange
+        _fixture.Options.EnableHeapDumps(NeverTrigger);
+        var sut = _fixture.GetSut();
+
+        // Act
+        sut.Dispose();
+
+        // Assert
+        _fixture.Options.DiagnosticLogger.DidNotReceive()
+            .Log(SentryLevel.Error, Arg.Any<string>(), Arg.Any<Exception>(), Arg.Any<object[]>());
+    }
+
+    [Fact]
     public void CheckMemoryUsage_Debounced_DoesNotCapture()
     {
         // Arrange
