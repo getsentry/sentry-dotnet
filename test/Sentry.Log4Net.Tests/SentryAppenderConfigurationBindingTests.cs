@@ -8,7 +8,7 @@ namespace Sentry.Log4Net.Tests;
 
 public class SentryAppenderConfigurationBindingTests
 {
-    private static (Exception? Exception, int AppenderCount, string Errors) LoadConfiguration(string appenderElements)
+    private static (Exception? Exception, IAppender[] Appenders, string Errors) LoadConfiguration(string appenderElements)
     {
         var configXml = $"""
             <log4net>
@@ -40,7 +40,7 @@ public class SentryAppenderConfigurationBindingTests
         {
             var repository = LogManager.CreateRepository(Guid.NewGuid().ToString());
             var exception = Record.Exception(() => XmlConfigurator.Configure(repository, document.DocumentElement!));
-            return (exception, repository.GetAppenders().Length, string.Join(" | ", errors));
+            return (exception, repository.GetAppenders(), string.Join(" | ", errors));
         }
         finally
         {
@@ -51,23 +51,26 @@ public class SentryAppenderConfigurationBindingTests
     [Fact]
     public void LoadConfiguration_WithDsn_ReportsMigrationError()
     {
-        var (exception, appenderCount, errors) = LoadConfiguration("""<Dsn value="https://key@sentry.io/1" />""");
+        var (exception, appenders, errors) = LoadConfiguration("""<Dsn value="https://key@sentry.io/1" />""");
 
         // log4net catches exceptions thrown while setting a parameter, so the config still loads and the appender attaches.
         Assert.Null(exception);
-        Assert.Equal(1, appenderCount);
+        Assert.Single(appenders);
         Assert.Contains("SentrySdk.Init", errors);
     }
 
     [Fact]
-    public void LoadConfiguration_WithAppenderSettings_ReportsNoErrors()
+    public void LoadConfiguration_WithAppenderSettings_BindsSettings()
     {
-        var (exception, appenderCount, errors) = LoadConfiguration(
-            """<SendIdentity value="true" /><MinimumEventLevel value="ERROR" />""");
+        var (exception, appenders, errors) = LoadConfiguration(
+            """<SendIdentity value="true" /><MinimumEventLevel value="ERROR" /><MinimumLogLevel value="OFF" />""");
 
         Assert.Null(exception);
-        Assert.Equal(1, appenderCount);
         Assert.Empty(errors);
+        var appender = Assert.IsType<SentryAppender>(Assert.Single(appenders));
+        Assert.True(appender.SendIdentity);
+        Assert.Equal(Level.Error, appender.MinimumEventLevel);
+        Assert.Equal(Level.Off, appender.MinimumLogLevel);
     }
 
     [Fact]

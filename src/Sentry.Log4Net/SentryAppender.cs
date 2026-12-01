@@ -46,6 +46,12 @@ public partial class SentryAppender : AppenderSkeleton
     public Level? MinimumEventLevel { get; set; }
 
     /// <summary>
+    /// Lowest level required for a log message to be sent to Sentry as a structured log.
+    /// When <c>null</c>, every message above threshold is sent as a log. Set to <c>OFF</c> to send no logs.
+    /// </summary>
+    public Level? MinimumLogLevel { get; set; }
+
+    /// <summary>
     /// Creates a new instance of the <see cref="SentryAppender"/>.
     /// </summary>
     public SentryAppender() : this(HubAdapter.Instance)
@@ -81,7 +87,10 @@ public partial class SentryAppender : AppenderSkeleton
             return;
         }
 
-        CaptureStructuredLog(loggingEvent);
+        if (MinimumLogLevel is null || loggingEvent.Level >= MinimumLogLevel)
+        {
+            CaptureStructuredLog(loggingEvent);
+        }
 
         var exception = loggingEvent.ExceptionObject ?? loggingEvent.MessageObject as Exception;
 

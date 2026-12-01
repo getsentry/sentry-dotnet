@@ -20,6 +20,47 @@ public partial class SentryAppenderTests
         capturer.Logs.Should().HaveCount(1);
     }
 
+    public static TheoryData<Level, Level, bool> MinimumLogLevelData => new()
+    {
+        { Level.Warn, Level.Info, false },
+        { Level.Warn, Level.Warn, true },
+        { Level.Warn, Level.Error, true },
+        { Level.Off, Level.Fatal, false },
+    };
+
+    [Theory]
+    [MemberData(nameof(MinimumLogLevelData))]
+    public void DoAppend_MinimumLogLevel_FiltersLogs(Level minimumLogLevel, Level level, bool expectLog)
+    {
+        InMemorySentryStructuredLogger capturer = new();
+        _fixture.Hub.Logger.Returns(capturer);
+
+        var sut = _fixture.GetSut();
+        sut.MinimumLogLevel = minimumLogLevel;
+
+        sut.DoAppend(CreateLoggingEvent(level, "Message"));
+
+        capturer.Logs.Should().HaveCount(expectLog ? 1 : 0);
+    }
+
+    [Fact]
+    public void DoAppend_MinimumLogLevelOff_StillCapturesEventsAndBreadcrumbs()
+    {
+        InMemorySentryStructuredLogger capturer = new();
+        _fixture.Hub.Logger.Returns(capturer);
+
+        var sut = _fixture.GetSut();
+        sut.MinimumLogLevel = Level.Off;
+        sut.MinimumEventLevel = Level.Error;
+
+        sut.DoAppend(CreateLoggingEvent(Level.Info, "Breadcrumb"));
+        sut.DoAppend(CreateLoggingEvent(Level.Error, "Event"));
+
+        capturer.Logs.Should().BeEmpty();
+        _fixture.Scope.Breadcrumbs.Should().ContainSingle().Which.Message.Should().Be("Breadcrumb");
+        _ = _fixture.Hub.Received(1).CaptureEvent(Arg.Is<SentryEvent>(e => e.Message!.Message == "Event"));
+    }
+
     public static TheoryData<Level, SentryLogLevel> LogLevelData => new()
     {
         { Level.All, SentryLogLevel.Trace },
