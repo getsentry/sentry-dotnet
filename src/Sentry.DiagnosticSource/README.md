@@ -40,7 +40,7 @@ SqlClient only emits diagnostic events from `SqlConnection`, `SqlCommand` and `S
 In that case:
 
 * The `db.query` span for the command finishes with an `ok` status rather than an error status.
-* The exception is still captured, but Sentry can't tell which query caused it.
+* If the exception reaches Sentry, it isn't linked to the query that caused it.
 
 Entity Framework Core 7 and later is affected by default on SQL Server, because it uses `OUTPUT` clauses and batching to save changes. Microsoft has no plans to change this in SqlClient: see [dotnet/SqlClient#1839](https://github.com/dotnet/SqlClient/issues/1839).
 
