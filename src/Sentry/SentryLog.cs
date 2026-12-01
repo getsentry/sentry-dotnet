@@ -152,6 +152,17 @@ public sealed partial class SentryLog
         // Core Attributes
         Attributes.SetDefaultAttributes(options, scope, sdk);
 
+        // Mobile, Desktop, and Native SDK Attributes
+        if (options.DeviceLogAttributes is { } deviceAttributes)
+        {
+            var values = deviceAttributes.Value;
+            for (var i = 0; i < values.Count; i++)
+            {
+                var attribute = values[i];
+                Attributes.SetAttribute(attribute.Key, attribute.Value);
+            }
+        }
+
         // Server Attributes
         if (!string.IsNullOrEmpty(options.ServerName))
         {

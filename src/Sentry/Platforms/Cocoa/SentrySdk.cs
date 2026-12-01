@@ -1,3 +1,5 @@
+using CoreFoundation;
+using Foundation;
 using Sentry.Cocoa;
 using Sentry.Cocoa.Extensions;
 using Sentry.Extensibility;
@@ -185,6 +187,12 @@ public static partial class SentrySdk
 
         // Set options for the managed SDK that depend on the Cocoa SDK. (The user will not be able to modify these.)
         options.AddEventProcessor(new CocoaEventProcessor());
+        options.DeviceLogAttributes = CreateDeviceLogAttributes(options);
+        if (!NSThread.IsMain)
+        {
+            // Cocoa finishes starting on the main queue, so rebuild once it has filled the native contexts
+            DispatchQueue.MainQueue.DispatchAsync(() => options.DeviceLogAttributes = CreateDeviceLogAttributes(options));
+        }
         options.CrashedLastRun = () => SentryCocoaSdk.CrashedLastRun;
         options.EnableScopeSync = true;
         options.ScopeObserver = new CocoaScopeObserver(options);
@@ -196,6 +204,9 @@ public static partial class SentrySdk
         }
         // TODO: Pause/Resume
     }
+
+    private static Lazy<IReadOnlyList<KeyValuePair<string, string>>> CreateDeviceLogAttributes(SentryOptions options) =>
+        new(() => CocoaDeviceLogAttributes.Create(options.DiagnosticLogger));
 
     // In sentry-cocoa 10, dataCollection.userInfo replaces sendDefaultPii and defaults to true, so always set it.
     internal static void ApplyDataCollection(SentryOptions options, SentryCocoaSdkOptions nativeOptions) =>
