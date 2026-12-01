@@ -19,6 +19,15 @@ public class SdkVersionTests
     }
 
     [Fact]
+    public void Instance_Version_MatchesAssemblyInformationalVersion()
+    {
+        var expected = typeof(ISentryClient).Assembly
+            .GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion;
+
+        Assert.Equal(expected, SdkVersion.Instance.Version);
+    }
+
+    [Fact]
     public void AddPackage_DoesNotExcludeCurrentOne()
     {
         var sut = new SdkVersion();
