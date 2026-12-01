@@ -8,7 +8,7 @@ public class LoggingTests
 {
     private static readonly string CategoryName = "test_category";
 
-    [SkippableTheory]
+    [Theory]
     [InlineData(LogLevel.Critical)]
     [InlineData(LogLevel.Error)]
     [InlineData(LogLevel.Warning)]
@@ -17,8 +17,6 @@ public class LoggingTests
     [InlineData(LogLevel.Trace)]
     public void Log_CapturesEvent(LogLevel logLevel)
     {
-        Skip.If(TestEnvironment.IsGitHubActions, "Flaky on CI");
-
         // Arrange
         var worker = Substitute.For<IBackgroundWorker>();
 

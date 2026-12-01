@@ -2,6 +2,7 @@ using Sentry.Tests.Internals;
 
 namespace Sentry.Tests;
 
+[Collection(nameof(SentrySdkCollection))]
 public class EventProcessorTests
 {
     private readonly TestOutputDiagnosticLogger _logger;

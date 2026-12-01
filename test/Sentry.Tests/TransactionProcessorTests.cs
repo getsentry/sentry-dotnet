@@ -1,5 +1,6 @@
 namespace Sentry.Tests;
 
+[Collection(nameof(SentrySdkCollection))]
 public partial class TransactionProcessorTests
 {
     private readonly TestOutputDiagnosticLogger _logger;
