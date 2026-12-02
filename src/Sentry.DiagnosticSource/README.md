@@ -35,14 +35,14 @@ After initializing the SDK, it will subscribe to the currently implemented integ
 
 #### Errors raised while reading results aren't linked to the failing query
 
-SqlClient only emits diagnostic events from `SqlConnection`, `SqlCommand` and `SqlTransaction`, not from `SqlDataReader`. When a command runs a batch of statements, or a statement with an `OUTPUT` clause, SQL Server can report an error only once the results are read. `ExecuteReader()` then returns successfully and the exception is thrown later by `SqlDataReader.Read()`.
+SqlClient only emits diagnostic events from `SqlConnection`, `SqlCommand` and `SqlTransaction`, not from `SqlDataReader`. When a statement has an `OUTPUT` clause, or follows a statement that returns rows, SQL Server can report an error only while the results are being read. `ExecuteReader()` then returns successfully and the exception is thrown later, by `SqlDataReader.Read()` or `NextResult()`.
 
 In that case:
 
 * The `db.query` span for the command finishes with an `ok` status rather than an error status.
 * If the exception reaches Sentry, it isn't linked to the query that caused it.
 
-Entity Framework Core 7 and later is affected by default on SQL Server, because it uses `OUTPUT` clauses and batching to save changes. Microsoft has no plans to change this in SqlClient: see [dotnet/SqlClient#1839](https://github.com/dotnet/SqlClient/issues/1839).
+Entity Framework Core 7 and later is affected by default on SQL Server, because it saves changes with `OUTPUT` clauses. Microsoft has no plans to change this in SqlClient: see [dotnet/SqlClient#1839](https://github.com/dotnet/SqlClient/issues/1839).
 
 #### SqlClient spans aren't available on .NET Framework
 
