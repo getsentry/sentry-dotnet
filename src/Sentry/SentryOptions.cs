@@ -335,8 +335,8 @@ public class SentryOptions
     /// and user data read from the request are sent.
     /// <para>
     /// Superseded by <see cref="ConfigureDataCollection"/>. Once that has been called, integrations ignore this
-    /// option. To keep what <c>SendDefaultPii = true</c> collects, call <c>ConfigureDataCollection(_ => { })</c>.
-    /// The defaults collect every category, with sensitive keys filtered out.
+    /// option, apart from the exceptions below. To keep what <c>SendDefaultPii = true</c> collects, call
+    /// <c>ConfigureDataCollection(_ => { })</c>. The defaults collect every category, with sensitive keys filtered out.
     /// </para>
     /// <para>
     /// The closest equivalent of <c>SendDefaultPii = false</c> is:
@@ -357,8 +357,15 @@ public class SentryOptions
     /// sanitized.
     /// </para>
     /// <para>
-    /// The machine name is still sent as <see cref="ServerName"/> only when this option is <c>true</c>. Set
-    /// <see cref="ServerName"/> explicitly to keep sending it without this option.
+    /// A few behaviors still follow this option, whether or not <see cref="ConfigureDataCollection"/> has been called:
+    /// <list type="bullet">
+    /// <item>The machine name is sent as <see cref="ServerName"/> only when this option is <c>true</c>. Set
+    /// <see cref="ServerName"/> explicitly to keep sending it without this option.</item>
+    /// <item>When this option is <c>false</c>, URL credentials are redacted from breadcrumbs and span descriptions,
+    /// including ones the application set itself.</item>
+    /// <item><c>Sentry.OpenTelemetry</c>'s <c>AddSentry</c> sets the user from the HTTP request only when this option
+    /// is <c>true</c>.</item>
+    /// </list>
     /// </para>
     /// </remarks>
     [Obsolete(ObsoleteSendDefaultPii)]
