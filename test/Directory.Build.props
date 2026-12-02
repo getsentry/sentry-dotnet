@@ -16,10 +16,10 @@
     <!-- Suppress trim/AOT analyzer diagnostics in test projects -->
     <NoWarn>$(NoWarn);IL2026;IL2070;IL2075;IL2090</NoWarn>
 
-    <!-- Visual tests need net9.0+ mobile and are flaky when using the headless runner on CI -->
+    <!-- Visual tests need a mobile TFM and are flaky when using the headless runner on CI -->
     <!-- Single-target projects only get this when built with -f: otherwise their TargetFramework is still empty when Directory.Build.props is evaluated -->
     <EnableMauiDeviceTestVisualRunner>false</EnableMauiDeviceTestVisualRunner>
-    <EnableMauiDeviceTestVisualRunner Condition="'$(TargetFramework)' != '' AND $([MSBuild]::IsTargetFrameworkCompatible('$(TargetFramework)', 'net9.0')) AND '$(PlatformIsMobile)' == 'true' AND '$(ContinuousIntegrationBuild)' != 'true'">true</EnableMauiDeviceTestVisualRunner>
+    <EnableMauiDeviceTestVisualRunner Condition="'$(TargetFramework)' != '' AND '$(PlatformIsMobile)' == 'true' AND '$(ContinuousIntegrationBuild)' != 'true'">true</EnableMauiDeviceTestVisualRunner>
   </PropertyGroup>
   <!--
     Workaround for Verify issue with scrubbing when running in Rider on Windows.
