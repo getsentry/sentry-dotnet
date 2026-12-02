@@ -54,7 +54,7 @@ public static class Program
 
             options.TracesSampleRate = 1.0;
             options.Debug = true;
-            options.SendDefaultPii = true;
+            options.ConfigureDataCollection(_ => { });
             options.UseOtlp(); // <-- Configure Sentry to use OpenTelemetry trace information
         });
 

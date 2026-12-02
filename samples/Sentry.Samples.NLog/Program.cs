@@ -21,7 +21,7 @@ public static class Program
             options.Dsn = SamplesShared.Dsn;
 #endif
             options.AttachStacktrace = true;
-            options.SendDefaultPii = true; // Send Personal Identifiable information like the username of the user logged in to the device
+            options.ConfigureDataCollection(dataCollection => dataCollection.UserInfo = true); // Send Personal Identifiable information like the username of the user logged in to the device
         });
 
         try

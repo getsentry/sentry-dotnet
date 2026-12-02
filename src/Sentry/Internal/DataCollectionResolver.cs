@@ -17,7 +17,9 @@ internal sealed class DataCollectionResolver(SentryOptions options)
 
     private DataCollectionOptions? Configured => options.DataCollection;
 
+#pragma warning disable CS0618
     private bool SendDefaultPii => options.SendDefaultPii;
+#pragma warning restore CS0618
 
     public bool UserInfo => Configured?.UserInfo ?? SendDefaultPii;
 

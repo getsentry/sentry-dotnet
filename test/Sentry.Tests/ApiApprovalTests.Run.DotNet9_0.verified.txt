@@ -69,7 +69,6 @@ namespace Sentry
         ManagedBackgroundThread = 1,
         Native = 2,
     }
-    [System.Diagnostics.CodeAnalysis.Experimental("SENTRY0001")]
     public class DataCollectionOptions
     {
         public Sentry.KeyValueCollectionBehavior Cookies { get; set; }
@@ -154,7 +153,6 @@ namespace Sentry
         public const string Exception = "exception";
         public const string HttpResponseMessage = "http-response-message";
     }
-    [System.Diagnostics.CodeAnalysis.Experimental("SENTRY0001")]
     [System.Flags]
     public enum HttpBodyTypes
     {
@@ -387,7 +385,6 @@ namespace Sentry
         Sentry = 0,
         OpenTelemetry = 1,
     }
-    [System.Diagnostics.CodeAnalysis.Experimental("SENTRY0001")]
     public sealed class KeyValueCollectionBehavior
     {
         public Sentry.KeyValueCollectionMode Mode { get; }
@@ -397,7 +394,6 @@ namespace Sentry
         public static Sentry.KeyValueCollectionBehavior DenyList(params string[] additionalTerms) { }
         public static Sentry.KeyValueCollectionBehavior op_Implicit(bool collect) { }
     }
-    [System.Diagnostics.CodeAnalysis.Experimental("SENTRY0001")]
     public enum KeyValueCollectionMode
     {
         Off = 0,
@@ -951,6 +947,9 @@ namespace Sentry
         public float? SampleRate { get; set; }
         protected Sentry.IScopeObserver? ScopeObserver { get; set; }
         public bool SendClientReports { get; set; }
+        [System.Obsolete("Use ConfigureDataCollection instead, which controls each category of automaticall" +
+            "y collected data separately. SendDefaultPii will be removed in the next major ve" +
+            "rsion.")]
         public bool SendDefaultPii { get; set; }
         public Sentry.ISentryScopeStateProcessor SentryScopeStateProcessor { get; set; }
         public string? ServerName { get; set; }
@@ -987,7 +986,6 @@ namespace Sentry
         public void AddTransactionProcessor(Sentry.Extensibility.ISentryTransactionProcessor processor) { }
         public void AddTransactionProcessorProvider(System.Func<System.Collections.Generic.IEnumerable<Sentry.Extensibility.ISentryTransactionProcessor>> processorProvider) { }
         public void AddTransactionProcessors(System.Collections.Generic.IEnumerable<Sentry.Extensibility.ISentryTransactionProcessor> processors) { }
-        [System.Diagnostics.CodeAnalysis.Experimental("SENTRY0001")]
         public void ConfigureDataCollection(System.Action<Sentry.DataCollectionOptions> configure) { }
         public void DisableAppDomainProcessExitFlush() { }
         public void DisableAppDomainUnhandledExceptionCapture() { }

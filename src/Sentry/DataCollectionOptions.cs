@@ -1,27 +1,19 @@
-using Sentry.Infrastructure;
-
 namespace Sentry;
 
 /// <summary>
 /// Controls which categories of data the SDK's integrations collect automatically.
 /// </summary>
 /// <remarks>
-/// The integrations are still being migrated onto these options, and those that haven't moved yet ignore these
-/// categories; see <see cref="SentryOptions.ConfigureDataCollection"/>.
-/// <para>
 /// Every category starts at the default from the data collection spec, which collects it - including user identity
 /// and HTTP bodies - with sensitive keys filtered out. Restrict an individual category by setting it.
-/// </para>
 /// <para>
 /// This only gates data the SDK gathers by itself. Data you provide explicitly - a <see cref="SentryUser"/> set on
 /// the scope, tags, or anything added in <see cref="SentryOptions.SetBeforeSend(System.Func{SentryEvent, SentryHint, SentryEvent})"/>
 /// - is always sent. Where an integration exposes its own data-collection option, that option takes precedence
 /// over the matching category here.
 /// </para>
-/// <para>This API is experimental, and it may change in the future.</para>
 /// </remarks>
 /// <seealso href="https://develop.sentry.dev/sdk/foundations/client/data-collection/"/>
-[Experimental(DiagnosticId.ExperimentalFeature)]
 public class DataCollectionOptions
 {
     internal DataCollectionOptions()

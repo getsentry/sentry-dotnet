@@ -1,3 +1,5 @@
+#pragma warning disable CS0618
+
 using Sentry.AspNet.Internal;
 
 namespace Sentry.AspNet.Tests.Internal;

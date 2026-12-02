@@ -243,10 +243,12 @@ public class SentryClient : ISentryClient, IDisposable
             return;
         }
 
+#pragma warning disable CS0618
         if (!_options.SendDefaultPii)
         {
             processedTransaction.Redact();
         }
+#pragma warning restore CS0618
 
         // Keep null entries so the null-attachment guard in Envelope.FromTransaction handles them
         // (consistent with the event/feedback capture paths); dereferencing them here would throw.
@@ -440,10 +442,12 @@ public class SentryClient : ISentryClient, IDisposable
             _options.LogDebug("Event sampled in.");
         }
 
+#pragma warning disable CS0618
         if (!_options.SendDefaultPii)
         {
             processedEvent.Redact();
         }
+#pragma warning restore CS0618
 
         CaptureReplay(processedEvent, scope);
 

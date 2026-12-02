@@ -1,3 +1,5 @@
+#pragma warning disable CS0618
+
 using Sentry.Internal.Http;
 using BackgroundWorker = Sentry.Internal.BackgroundWorker;
 

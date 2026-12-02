@@ -1,11 +1,8 @@
-using Sentry.Infrastructure;
-
 namespace Sentry;
 
 /// <summary>
 /// How a category of key-value data is collected.
 /// </summary>
-[Experimental(DiagnosticId.ExperimentalFeature)]
 public enum KeyValueCollectionMode
 {
     /// <summary>
@@ -46,9 +43,7 @@ public enum KeyValueCollectionMode
 /// available in code has no configuration equivalent, so a scalar such as
 /// <c>Sentry:DataCollection:Cookies=false</c> is ignored.
 /// </para>
-/// <para>This API is experimental, and it may change in the future.</para>
 /// </remarks>
-[Experimental(DiagnosticId.ExperimentalFeature)]
 public sealed class KeyValueCollectionBehavior
 {
     private KeyValueCollectionBehavior(KeyValueCollectionMode mode, IReadOnlyList<string>? terms)

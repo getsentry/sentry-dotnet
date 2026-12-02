@@ -1,3 +1,4 @@
+#pragma warning disable CS0618
 #if ANDROID
 namespace Sentry.Tests.Platforms.Android;
 
@@ -82,9 +83,7 @@ public class SentrySdkTests
 
         SentrySdk.ApplyDataCollection(options, javaOptions);
 
-#pragma warning disable CS0618
         javaOptions.SendDefaultPii.Should().Be(sendDefaultPii);
-#pragma warning restore CS0618
         javaOptions.DataCollection.IsExplicitlyConfigured.Should().BeFalse();
         javaOptions.DataCollectionResolver.IsUserInfo.Should().Be(sendDefaultPii);
     }

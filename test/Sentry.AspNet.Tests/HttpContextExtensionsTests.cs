@@ -1,3 +1,5 @@
+#pragma warning disable CS0618
+
 using Sentry.Internal.DataCollection;
 using Sentry.Internal.OpenTelemetry;
 using HttpCookie = System.Web.HttpCookie;

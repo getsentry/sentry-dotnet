@@ -1,3 +1,5 @@
+#pragma warning disable CS0618
+
 using Microsoft.Extensions.AI;
 using Sentry.Internal;
 

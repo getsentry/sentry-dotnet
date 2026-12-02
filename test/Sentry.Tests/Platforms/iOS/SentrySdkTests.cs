@@ -1,3 +1,4 @@
+#pragma warning disable CS0618
 #if __IOS__
 using Foundation;
 using Sentry.Cocoa;

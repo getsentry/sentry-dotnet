@@ -918,6 +918,9 @@ namespace Sentry
         public float? SampleRate { get; set; }
         protected Sentry.IScopeObserver? ScopeObserver { get; set; }
         public bool SendClientReports { get; set; }
+        [System.Obsolete("Use ConfigureDataCollection instead, which controls each category of automaticall" +
+            "y collected data separately. SendDefaultPii will be removed in the next major ve" +
+            "rsion.")]
         public bool SendDefaultPii { get; set; }
         public Sentry.ISentryScopeStateProcessor SentryScopeStateProcessor { get; set; }
         public string? ServerName { get; set; }

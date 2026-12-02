@@ -19,7 +19,7 @@ internal static class Program
 
             options.AttachStacktrace = true;
             // send PII like the username of the user logged in to the device
-            options.SendDefaultPii = true;
+            options.ConfigureDataCollection(dataCollection => dataCollection.UserInfo = true);
             // Apply properties from the Serilog LogContext (like MyTaskId below) to Sentry events
             options.UseSerilog();
         });
