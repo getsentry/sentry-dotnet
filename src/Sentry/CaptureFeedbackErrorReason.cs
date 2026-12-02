@@ -14,6 +14,7 @@ public enum CaptureFeedbackResult
     /// This does not mean the feedback has been sent to or received by Sentry. Sending happens asynchronously
     /// and can still fail, for example due to network errors, rate limiting or the application exiting
     /// before the queue is flushed. Call <see cref="SentrySdk.FlushAsync()"/> to wait for queued items to be sent.
+    /// It waits up to <see cref="SentryOptions.FlushTimeout"/> and doesn't report whether sending succeeded.
     /// </para>
     /// </summary>
     Success,

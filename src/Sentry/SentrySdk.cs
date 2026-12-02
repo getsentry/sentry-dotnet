@@ -593,23 +593,23 @@ static partial class SentrySdk
     public static SentryId CaptureMessage(string message, Action<Scope> configureScope, SentryLevel level = SentryLevel.Info)
         => CurrentHub.CaptureMessage(message, configureScope, level);
 
-    /// <inheritdoc cref="M:Sentry.IHub.CaptureFeedback(Sentry.SentryFeedback,System.Action{Sentry.Scope},Sentry.SentryHint)"/>
+    /// <inheritdoc cref="HubExtensions.CaptureFeedback(IHub, SentryFeedback, Action{Scope}, SentryHint)"/>
     [DebuggerStepThrough]
     public static SentryId CaptureFeedback(SentryFeedback feedback, Action<Scope> configureScope, SentryHint? hint = null)
         => CurrentHub.CaptureFeedback(feedback, configureScope, hint);
 
-    /// <inheritdoc cref="M:Sentry.IHub.CaptureFeedback(Sentry.SentryFeedback, out Sentry.CaptureFeedbackResult,System.Action{Sentry.Scope},Sentry.SentryHint)"/>
+    /// <inheritdoc cref="IHub.CaptureFeedback(SentryFeedback, out CaptureFeedbackResult, Action{Scope}, SentryHint)"/>
     [DebuggerStepThrough]
     public static SentryId CaptureFeedback(SentryFeedback feedback, out CaptureFeedbackResult result,
         Action<Scope> configureScope, SentryHint? hint = null)
         => CurrentHub.CaptureFeedback(feedback, out result, configureScope, hint);
 
-    /// <inheritdoc cref="M:Sentry.ISentryClient.CaptureFeedback"/>
+    /// <inheritdoc cref="SentryClientExtensions.CaptureFeedback(ISentryClient, SentryFeedback, Scope, SentryHint)"/>
     [DebuggerStepThrough]
     public static SentryId CaptureFeedback(SentryFeedback feedback, Scope? scope = null, SentryHint? hint = null)
         => CurrentHub.CaptureFeedback(feedback, scope, hint);
 
-    /// <inheritdoc cref="M:Sentry.ISentryClient.CaptureFeedback"/>
+    /// <inheritdoc cref="ISentryClient.CaptureFeedback(SentryFeedback, out CaptureFeedbackResult, Scope, SentryHint)"/>
     [DebuggerStepThrough]
     public static SentryId CaptureFeedback(SentryFeedback feedback, out CaptureFeedbackResult result,
         Scope? scope = null, SentryHint? hint = null)
