@@ -1,6 +1,6 @@
 namespace Sentry.Tests;
 
-[CollectionDefinition(nameof(SentrySdkCollection))]
+[CollectionDefinition(nameof(SentrySdkCollection), DisableParallelization = true)]
 public sealed class SentrySdkCollection : ICollectionFixture<SentrySdkCollection>
 {
     // This class has no code, and is never created. Its purpose is simply

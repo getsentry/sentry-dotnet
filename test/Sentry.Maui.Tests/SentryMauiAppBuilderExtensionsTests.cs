@@ -9,6 +9,7 @@ using MauiConstants = Sentry.Maui.Internal.Constants;
 
 namespace Sentry.Maui.Tests;
 
+[Collection(nameof(SentrySdkCollection))]
 public partial class SentryMauiAppBuilderExtensionsTests
 {
     private class Fixture

@@ -5,6 +5,7 @@ using Sentry.Android;
 
 namespace Sentry.Maui.Tests;
 
+[Collection(nameof(SentrySdkCollection))]
 public class SentryMauiLogcatsTests
 {
     private class Fixture

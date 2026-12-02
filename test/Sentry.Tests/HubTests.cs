@@ -2127,13 +2127,9 @@ public partial class HubTests : IDisposable
         transport.GetSentEnvelopes().Should().BeEmpty();
     }
 
-    [SkippableFact]
+    [Fact]
     public async Task CaptureTransaction_WithAsyncThrowingTransactionProfiler_SendsTransactionWithoutProfile()
     {
-#if __ANDROID__
-        Skip.If(true, "Flaky on Android");
-#endif
-
         // Arrange
         var transport = new FakeTransport();
         var logger = new TestOutputDiagnosticLogger(_output);
@@ -2157,7 +2153,7 @@ public partial class HubTests : IDisposable
         var envelope = transport.GetSentEnvelopes().Single();
 
         using var stream = new MemoryStream();
-        envelope.Serialize(stream, logger);
+        await envelope.SerializeAsync(stream, logger);
         stream.Flush();
         var envelopeStr = Encoding.UTF8.GetString(stream.ToArray());
         var lines = envelopeStr.Split('\n');

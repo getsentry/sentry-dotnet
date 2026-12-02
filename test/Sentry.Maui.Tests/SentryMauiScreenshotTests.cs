@@ -2,6 +2,7 @@ using Microsoft.Extensions.Options;
 
 namespace Sentry.Maui.Tests;
 
+[Collection(nameof(SentrySdkCollection))]
 public class SentryMauiScreenshotTests
 {
     private class Fixture
@@ -42,9 +43,6 @@ public class SentryMauiScreenshotTests
     [SkippableFact]
     public async Task CaptureException_WhenAttachScreenshots_ContainsScreenshotAttachmentAsync()
     {
-#if __IOS__
-        Skip.If(true, "Flaky on iOS");
-#endif
 #if ANDROID
         Skip.If(true, "Doesn't work on Android");
 #endif
@@ -78,13 +76,9 @@ public class SentryMauiScreenshotTests
         }
     }
 
-    [SkippableFact]
+    [Fact]
     public async Task CaptureException_RemoveScreenshot_NotContainsScreenshotAttachmentAsync()
     {
-#if __IOS__
-        Skip.If(true, "Flaky on iOS");
-#endif
-
         // Arrange
         var builder = _fixture.Builder.UseSentry(options => options.SetBeforeSend((e, hint) =>
             {
@@ -108,13 +102,9 @@ public class SentryMauiScreenshotTests
         envelopeItem.Should().BeNull();
     }
 
-    [SkippableFact]
+    [Fact]
     public async Task CaptureException_BeforeScreenshotCapture_DisableCaptureAsync()
     {
-#if __IOS__
-        Skip.If(true, "Flaky on iOS");
-#endif
-
         // Arrange
         var builder = _fixture.Builder.UseSentry(options => options.SetBeforeScreenshotCapture(
             (_, _) => false
@@ -143,9 +133,6 @@ public class SentryMauiScreenshotTests
     [SkippableFact]
     public async Task CaptureException_BeforeScreenshotCapture_DefaultAsync()
     {
-#if __IOS__
-        Skip.If(true, "Flaky on iOS");
-#endif
 #if ANDROID
         Skip.If(true, "Doesn't work on Android");
 #endif

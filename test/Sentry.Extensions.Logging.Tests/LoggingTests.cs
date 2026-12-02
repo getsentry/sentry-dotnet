@@ -3,11 +3,12 @@ using Microsoft.Extensions.Logging;
 
 namespace Sentry.Extensions.Logging.Tests;
 
+[Collection(nameof(SentrySdkCollection))]
 public class LoggingTests
 {
     private static readonly string CategoryName = "test_category";
 
-    [SkippableTheory]
+    [Theory]
     [InlineData(LogLevel.Critical)]
     [InlineData(LogLevel.Error)]
     [InlineData(LogLevel.Warning)]
@@ -16,11 +17,6 @@ public class LoggingTests
     [InlineData(LogLevel.Trace)]
     public void Log_CapturesEvent(LogLevel logLevel)
     {
-#if __IOS__
-        Skip.If(true, "Flaky on iOS");
-#endif
-        Skip.If(TestEnvironment.IsGitHubActions, "Flaky on CI");
-
         // Arrange
         var worker = Substitute.For<IBackgroundWorker>();
 
@@ -58,7 +54,7 @@ public class LoggingTests
                 != null));
     }
 
-    [SkippableTheory]
+    [Theory]
     [InlineData(LogLevel.Critical)]
     [InlineData(LogLevel.Error)]
     [InlineData(LogLevel.Warning)]
@@ -67,10 +63,6 @@ public class LoggingTests
     [InlineData(LogLevel.Trace)]
     public void Log_AddsBreadcrumb(LogLevel logLevel)
     {
-#if __IOS__
-        Skip.If(true, "Flaky on iOS");
-#endif
-
         // Arrange
         var worker = Substitute.For<IBackgroundWorker>();
 
@@ -112,7 +104,7 @@ public class LoggingTests
                 != null));
     }
 
-    [SkippableTheory]
+    [Theory]
     [InlineData(LogLevel.Critical)]
     [InlineData(LogLevel.Error)]
     [InlineData(LogLevel.Warning)]
@@ -121,10 +113,6 @@ public class LoggingTests
     [InlineData(LogLevel.Trace)]
     public void Log_CapturesStructuredLog(LogLevel logLevel)
     {
-#if __IOS__
-        Skip.If(true, "Flaky on iOS");
-#endif
-
         // Arrange
         var worker = Substitute.For<IBackgroundWorker>();
 
@@ -162,13 +150,9 @@ public class LoggingTests
                 != null));
     }
 
-    [SkippableFact]
+    [Fact]
     public void Log_EventsAndBreadcrumbsIgnoreConfiguration_StructuredLogsRespectConfiguration()
     {
-#if __IOS__
-        Skip.If(true, "Flaky on iOS");
-#endif
-
         // Arrange
         var worker = Substitute.For<IBackgroundWorker>();
         var envelopes = new List<Envelope>(2);
