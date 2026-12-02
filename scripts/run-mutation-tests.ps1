@@ -48,8 +48,8 @@ function Test-DependsOn([string] $project, [string] $dependency)
 }
 
 # Other test projects cover a project too, like Sentry.AspNetCore.Tests for src/Sentry, so every test project that
-# depends on it runs, except the ones that can't run on net10.0 here: Sentry.AspNet.Tests targets only .NET Framework,
-# the MVVM tests only net9.0, and the Android assembly reader tests build an Android app
+# depends on it runs, except the ones that can't run here: Sentry.AspNet.Tests targets only .NET Framework, the MVVM
+# tests skip on GitHub Actions, and the Android assembly reader tests build an Android app
 $runnableTests = (Get-ChildItem test/*/*.Tests.csproj).FullName | Where-Object {
     (Split-Path $_ -LeafBase) -notin 'Sentry.AspNet.Tests', 'Sentry.Maui.CommunityToolkit.Mvvm.Tests', 'Sentry.Android.AssemblyReader.Tests'
 }
