@@ -9,10 +9,11 @@ Everything is in `Program.cs`:
 - `SentrySdk.Init` runs before the web host is built, so a crash during startup is still captured.
   `builder.UseSentry(...)` takes over once the app is running.
 - `WriteTo.Sentry(...)` adds the Sentry sink to Serilog. Debug messages and above become breadcrumbs
-  (`MinimumBreadcrumbLevel`), and errors and above are sent as events (`MinimumEventLevel`).
+  (`MinimumBreadcrumbLevel`), errors and above are sent as events (`MinimumEventLevel`), and every message is also
+  sent as a [structured log](https://docs.sentry.io/platforms/dotnet/guides/serilog/logs/).
 - `o.UseSerilog()` copies properties from Serilog's `LogContext` onto Sentry events.
 - Logs written through the ASP.NET Core `ILogger` go to Serilog too, so they reach Sentry the same way.
-- The remaining options, such as `TracesSampleRate` and `SendDefaultPii`, are read from `appsettings.json`.
+- The remaining options, such as `SendDefaultPii` and `AttachStackTrace`, are read from `appsettings.json`.
 
 **See the [Serilog documentation](https://docs.sentry.io/platforms/dotnet/guides/serilog/) for details.**
 
@@ -43,5 +44,3 @@ so **each request you make sends an error event to Sentry**, carrying the first 
 | --- | --- | --- |
 | `/greetings` | Responds with `Hello, World!`. | Only the error logged for every request. |
 | `/throw` | Sets a tag and extra data on the scope, logs an information message and a warning, then throws. | An unhandled exception with the `Sample` tag, the extra data, and every log message from the request as breadcrumbs. |
-
-Each request is also sent as a transaction, because `TracesSampleRate` is `1.0` in `appsettings.json`.
