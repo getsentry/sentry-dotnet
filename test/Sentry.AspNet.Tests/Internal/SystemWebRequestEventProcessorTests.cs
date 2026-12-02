@@ -215,7 +215,7 @@ public class SystemWebRequestEventProcessorTests :
     {
         Context.User = CreateClaimsPrincipal();
         _fixture.SentryOptions.SendDefaultPii = false;
-        _fixture.SentryOptions.ConfigureDataCollection(_ => { });
+        _fixture.SentryOptions.ConfigureDataCollection();
         var evt = new SentryEvent();
 
         _fixture.GetSut().Process(evt);
@@ -246,7 +246,7 @@ public class SystemWebRequestEventProcessorTests :
     public void Process_DataCollectionUserInfoTrueWithoutUser_ReturnsEvent()
     {
         Context.User = null;
-        _fixture.SentryOptions.ConfigureDataCollection(_ => { });
+        _fixture.SentryOptions.ConfigureDataCollection();
         var evt = new SentryEvent();
 
         var processedEvt = _fixture.GetSut().Process(evt);
@@ -302,7 +302,7 @@ public class SystemWebRequestEventProcessorTests :
     {
         Context = HttpContextBuilder.BuildWithHeaders(["Cookie", "name=secret"]);
         _fixture.SentryOptions.SendDefaultPii = false;
-        _fixture.SentryOptions.ConfigureDataCollection(_ => { });
+        _fixture.SentryOptions.ConfigureDataCollection();
         var evt = new SentryEvent();
 
         _fixture.GetSut().Process(evt);

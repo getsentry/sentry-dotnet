@@ -114,7 +114,7 @@ public class DataCollectionResolverTests
     public void HeadersWithLegacyPiiGate_ConfiguredDataCollectionDefaults_AreDenyList()
     {
         var options = new SentryOptions();
-        options.ConfigureDataCollection(_ => { });
+        options.ConfigureDataCollection();
 
         var resolver = Resolver(options);
 
@@ -199,7 +199,7 @@ public class DataCollectionResolverTests
     public void SanitizeDbStatements_WithDataCollection_IsTrue()
     {
         var options = new SentryOptions();
-        options.ConfigureDataCollection(_ => { });
+        options.ConfigureDataCollection();
 
         Resolver(options).SanitizeDbStatements.Should().BeTrue();
     }
@@ -208,7 +208,7 @@ public class DataCollectionResolverTests
     public void ConfiguredDataCollection_WithoutSendDefaultPii_UsesSpecDefaults()
     {
         var options = new SentryOptions();
-        options.ConfigureDataCollection(_ => { });
+        options.ConfigureDataCollection();
 
         var resolver = Resolver(options);
 

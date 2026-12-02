@@ -38,7 +38,7 @@ builder.UseSentry(options =>
 {
     options.Dsn = dsn;
     options.Debug = builder.Environment.IsDevelopment();
-    options.ConfigureDataCollection(_ => { });
+    options.ConfigureDataCollection(dataCollection => dataCollection.UserInfo = true); // adds the signed-in user automatically
     options.TracesSampleRate = 1.0;
     options.UseOtlp(); // <-- Configure Sentry to use OpenTelemetry trace information
 });

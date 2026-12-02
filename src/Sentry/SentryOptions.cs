@@ -334,9 +334,10 @@ public class SentryOptions
     /// When this flag is turned on, default PII data like Cookies, Claims in Web applications
     /// and user data read from the request are sent.
     /// <para>
-    /// Superseded by <see cref="ConfigureDataCollection"/>. Once that has been called, integrations ignore this
-    /// option, apart from the exceptions below. To keep what <c>SendDefaultPii = true</c> collects, call
-    /// <c>ConfigureDataCollection(_ => { })</c>. The defaults collect every category, with sensitive keys filtered out.
+    /// Superseded by <see cref="ConfigureDataCollection(Action{DataCollectionOptions})"/>. Once that has been called,
+    /// integrations ignore this option, apart from the exceptions below. To keep what <c>SendDefaultPii = true</c>
+    /// collects, call <see cref="ConfigureDataCollection()"/>, whose defaults collect every category with sensitive
+    /// keys filtered out.
     /// </para>
     /// <para>
     /// The closest equivalent of <c>SendDefaultPii = false</c> is:
@@ -357,7 +358,7 @@ public class SentryOptions
     /// sanitized.
     /// </para>
     /// <para>
-    /// A few behaviors still follow this option, whether or not <see cref="ConfigureDataCollection"/> has been called:
+    /// A few behaviors still follow this option, whether or not <see cref="ConfigureDataCollection()"/> has been called:
     /// <list type="bullet">
     /// <item>The machine name is sent as <see cref="ServerName"/> only when this option is <c>true</c>. Set
     /// <see cref="ServerName"/> explicitly to keep sending it without this option.</item>
@@ -408,6 +409,16 @@ public class SentryOptions
         DataCollection ??= new DataCollectionOptions();
         configure(DataCollection);
     }
+
+    /// <summary>
+    /// Opts in to <see cref="ConfigureDataCollection(Action{DataCollectionOptions})"/> with every category at its
+    /// default from the data collection spec.
+    /// </summary>
+    /// <remarks>
+    /// Categories set by an earlier call keep their values.
+    /// </remarks>
+    /// <seealso href="https://develop.sentry.dev/sdk/foundations/client/data-collection/"/>
+    public void ConfigureDataCollection() => DataCollection ??= new DataCollectionOptions();
 
     internal DataCollectionOptions? DataCollection { get; set; }
 

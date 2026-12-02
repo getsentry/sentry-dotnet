@@ -92,7 +92,7 @@ public class SentrySdkTests
     public void ApplyDataCollection_ConfiguredWithDefaults_SetsEveryMappedCategory()
     {
         var options = new SentryOptions();
-        options.ConfigureDataCollection(_ => { });
+        options.ConfigureDataCollection();
         using var javaOptions = new JavaSdk.SentryOptions();
 
         SentrySdk.ApplyDataCollection(options, javaOptions);
@@ -207,7 +207,7 @@ public class SentrySdkTests
     public void ApplyDataCollection_Configured_KeepsNativeOnlyCategories()
     {
         var options = new SentryOptions();
-        options.ConfigureDataCollection(_ => { });
+        options.ConfigureDataCollection();
         using var javaOptions = new JavaSdk.SentryOptions();
         javaOptions.DataCollection.FilePaths = Java.Lang.Boolean.False;
         javaOptions.DataCollection.DatabaseQueryData = Java.Lang.Boolean.False;

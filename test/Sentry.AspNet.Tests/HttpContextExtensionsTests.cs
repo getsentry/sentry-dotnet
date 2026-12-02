@@ -176,7 +176,7 @@ public class HttpContextExtensionsTests
             TracesSampleRate = 1.0,
             SendDefaultPii = false
         };
-        options.ConfigureDataCollection(_ => { });
+        options.ConfigureDataCollection();
         using var _ = SentrySdk.UseHub(new Hub(options, Substitute.For<ISentryClient>()));
         var context = HttpContextBuilder.BuildWithCookies(new[]
         {

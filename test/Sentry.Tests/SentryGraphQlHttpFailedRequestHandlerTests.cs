@@ -244,7 +244,7 @@ public class SentryGraphQlHttpFailedRequestHandlerTests
         var options = new SentryOptions { CaptureFailedRequests = true, SendDefaultPii = sendDefaultPii };
         if (configureDataCollection)
         {
-            options.ConfigureDataCollection(_ => { });
+            options.ConfigureDataCollection();
         }
         var response = PreconditionFailedResponse();
         response.RequestMessage = new HttpRequestMessage(HttpMethod.Get, new Uri("http://admin:1234@localhost/test/path?query=string#fragment"));
@@ -287,7 +287,7 @@ public class SentryGraphQlHttpFailedRequestHandlerTests
         var options = new SentryOptions { CaptureFailedRequests = true, SendDefaultPii = true };
         if (configureDataCollection)
         {
-            options.ConfigureDataCollection(_ => { });
+            options.ConfigureDataCollection();
         }
         var response = PreconditionFailedResponse();
         response.RequestMessage = new HttpRequestMessage(HttpMethod.Get, new Uri("https://example.com/callback#access_token=abc123&state=xyz"));
@@ -571,7 +571,7 @@ public class SentryGraphQlHttpFailedRequestHandlerTests
     public void HandleResponse_HeadersConfiguredWithoutSendDefaultPii_CollectsHeaders()
     {
         var options = new SentryOptions { CaptureFailedRequests = true, SendDefaultPii = false };
-        options.ConfigureDataCollection(_ => { });
+        options.ConfigureDataCollection();
 
         var @event = CaptureEvent(options, ResponseWithSensitiveHeaders());
 

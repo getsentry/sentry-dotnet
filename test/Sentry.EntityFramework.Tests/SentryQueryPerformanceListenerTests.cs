@@ -204,7 +204,7 @@ public class SentryQueryPerformanceListenerTests
         var options = new SentryOptions();
         if (configureDataCollection)
         {
-            options.ConfigureDataCollection(_ => { });
+            options.ConfigureDataCollection();
         }
         var listener = new SentryQueryPerformanceListener(_fixture.Hub, options);
         var command = new EffortCommand { CommandText = "SELECT * FROM Users WHERE Email = 'jane@example.com'" };
@@ -218,7 +218,7 @@ public class SentryQueryPerformanceListenerTests
     public void ReaderExecuting_MySqlCommand_UsesMySqlQuoting()
     {
         var options = new SentryOptions();
-        options.ConfigureDataCollection(_ => { });
+        options.ConfigureDataCollection();
         var listener = new SentryQueryPerformanceListener(_fixture.Hub, options);
         var command = new MySql.Data.MySqlClient.FakeMySqlCommand { CommandText = "SELECT * FROM Users WHERE Name = 'O\\'Brien'" };
 

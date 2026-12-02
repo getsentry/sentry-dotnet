@@ -37,7 +37,7 @@ public class SentryQueryLoggerTests : IDisposable
         var options = new SentryOptions();
         if (configureDataCollection)
         {
-            options.ConfigureDataCollection(_ => { });
+            options.ConfigureDataCollection();
         }
         SentryClientExtensions.SentryOptionsForTestingOnly = options;
 
@@ -55,7 +55,7 @@ public class SentryQueryLoggerTests : IDisposable
     public void Log_MySqlCommandThroughInterceptor_UsesMySqlQuoting()
     {
         var options = new SentryOptions();
-        options.ConfigureDataCollection(_ => { });
+        options.ConfigureDataCollection();
         SentryClientExtensions.SentryOptionsForTestingOnly = options;
 
         var scope = new Scope(options);

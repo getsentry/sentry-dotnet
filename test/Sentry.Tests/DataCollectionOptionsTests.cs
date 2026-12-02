@@ -7,7 +7,7 @@ public class DataCollectionOptionsTests
     {
         var options = new SentryOptions();
 
-        options.ConfigureDataCollection(_ => { });
+        options.ConfigureDataCollection();
 
         using (new AssertionScope())
         {
@@ -43,6 +43,17 @@ public class DataCollectionOptionsTests
             options.DataCollection.GraphQL.Variables.Should().BeFalse();
             options.DataCollection.GenAI.Inputs.Should().BeFalse();
         }
+    }
+
+    [Fact]
+    public void ConfigureDataCollection_NoArgumentsAfterConfigure_KeepsCategories()
+    {
+        var options = new SentryOptions();
+
+        options.ConfigureDataCollection(dataCollection => dataCollection.UserInfo = false);
+        options.ConfigureDataCollection();
+
+        options.DataCollection!.UserInfo.Should().BeFalse();
     }
 
     [Fact]

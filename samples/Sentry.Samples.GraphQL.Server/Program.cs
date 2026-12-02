@@ -54,7 +54,7 @@ public static class Program
 
             options.TracesSampleRate = 1.0;
             options.Debug = true;
-            options.ConfigureDataCollection(_ => { });
+            options.ConfigureDataCollection(dataCollection => dataCollection.UserInfo = true); // adds the user's IP address automatically
             options.UseOtlp(); // <-- Configure Sentry to use OpenTelemetry trace information
         });
 
