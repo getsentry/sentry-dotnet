@@ -67,9 +67,6 @@
     <InternalsVisibleTo Include="Sentry.Maui.Tests" PublicKey="$(SentryPublicKey)" />
   </ItemGroup>
 
-  <!-- Dependencies for AndroidMavenLibrary references
-       Matching what was shipped in the 10.0.100 workloads to avoid NU1608 warnings
-       -->
   <ItemGroup Condition="'$(TargetFrameworkIdentifier)' == '.NETCoreApp' And '$(TargetFrameworkVersion)' == 'v11.0'">
     <!-- These track what MAUI 11 resolves indirectly; mismatches surface as NU1608. -->
     <PackageReference Include="Xamarin.AndroidX.Lifecycle.Process" Version="2.11.0.1" />
@@ -79,6 +76,9 @@
     <PackageReference Include="Xamarin.Kotlin.StdLib.Jdk8" Version="2.2.20" />
   </ItemGroup>
 
+  <!-- Dependencies for AndroidMavenLibrary references
+       Matching what was shipped in the 10.0.100 workloads to avoid NU1608 warnings
+       -->
   <ItemGroup Condition="'$(TargetFrameworkIdentifier)' == '.NETCoreApp' And '$(TargetFrameworkVersion)' == 'v10.0'">
     <PackageReference Include="Xamarin.AndroidX.Lifecycle.Process" Version="2.9.2.1" />
     <PackageReference Include="Xamarin.AndroidX.Lifecycle.Common.Java8" Version="2.9.2.1" />
@@ -91,19 +91,7 @@
     <PackageReference Include="Xamarin.Kotlin.StdLib.Jdk8" Version="2.2.20" />
   </ItemGroup>
 
-  <!-- Dependencies for AndroidMavenLibrary references
-       Matching what was shipped in the 9.0.300 workloads to avoid NU1608 warnings
-       -->
-  <ItemGroup Condition="'$(TargetFrameworkIdentifier)' == '.NETCoreApp' And '$(TargetFrameworkVersion)' == 'v9.0'">
-    <PackageReference Include="Xamarin.AndroidX.Lifecycle.Process" Version="2.8.7.2" />
-    <PackageReference Include="Xamarin.AndroidX.Lifecycle.Common.Java8" Version="2.8.7.2" />
-    <!-- MAUI 9 references this version indirectly via Xamarin.AndroidX.SwipeRefreshLayout   -->
-    <PackageReference Include="Xamarin.AndroidX.Core" Version="1.15.0.2" />
-    <!-- We need 1.9.24 but there's no NuGet package for that version... the lowest version we can use is 2.0.0 -->
-    <PackageReference Include="Xamarin.Kotlin.StdLib.Jdk8" Version="2.0.0" />
-  </ItemGroup>
-
-  <!-- Starting with .NET 9 we can detect Java dependencies using POM files and AndroidMavenLibrary references -->
+  <!-- Detect Java dependencies using POM files and AndroidMavenLibrary references -->
   <ItemGroup Condition="'$(UseLocalSentryMavenRepo)' != 'true'">
     <AndroidMavenLibrary Include="io.sentry:sentry" Version="$(SentryAndroidSdkVersion)" />
     <AndroidMavenLibrary Include="io.sentry:sentry-android-core" Version="$(SentryAndroidSdkVersion)" />
