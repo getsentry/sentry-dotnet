@@ -36,6 +36,7 @@ public class GarbageCollectionMonitorTests
         var gc = Substitute.For<IGCImplementation>();
         gc.When(x => x.RegisterForFullGCNotification(Arg.Any<int>(), Arg.Any<int>()))
           .Do(_ => reset.Set());
+        gc.WaitForFullGCApproach(Arg.Any<TimeSpan>()).Returns(GCNotificationStatus.Succeeded, GCNotificationStatus.Timeout);
         gc.WaitForFullGCComplete(Arg.Any<TimeSpan>()).Returns(GCNotificationStatus.Succeeded);
 
         var cancellationTokenSource = new CancellationTokenSource();
@@ -49,7 +50,7 @@ public class GarbageCollectionMonitorTests
         await task;
 
         // Assert
-        onGarbageCollected.Received(1);
+        onGarbageCollected.Received(1).Invoke();
     }
 
     [SkippableFact]
