@@ -1,3 +1,5 @@
+#pragma warning disable CS0618
+
 using Sentry.Internal.DataCollection;
 using Sentry.Internal.OpenTelemetry;
 using HttpCookie = System.Web.HttpCookie;
@@ -174,7 +176,7 @@ public class HttpContextExtensionsTests
             TracesSampleRate = 1.0,
             SendDefaultPii = false
         };
-        options.ConfigureDataCollection(_ => { });
+        options.ConfigureDataCollection();
         using var _ = SentrySdk.UseHub(new Hub(options, Substitute.For<ISentryClient>()));
         var context = HttpContextBuilder.BuildWithCookies(new[]
         {

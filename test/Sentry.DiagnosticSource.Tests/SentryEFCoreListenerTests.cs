@@ -340,7 +340,7 @@ public class SentryEFCoreListenerTests
     {
         // Arrange
         var fixture = new Fixture();
-        fixture.Options.ConfigureDataCollection(_ => { });
+        fixture.Options.ConfigureDataCollection();
         var listener = new SentryEFCoreListener(fixture.Hub, fixture.Options);
         var connection = new FakeDiagnosticConnectionEventData("connection");
         var command = new FakeDiagnosticCommandEventData(connection, $"Executing DbCommand\r\n{sql}");
@@ -400,7 +400,7 @@ public class SentryEFCoreListenerTests
     {
         // Arrange
         var fixture = new Fixture();
-        fixture.Options.ConfigureDataCollection(_ => { });
+        fixture.Options.ConfigureDataCollection();
         var listener = new SentryEFCoreListener(fixture.Hub, fixture.Options);
         var query = new FakeDiagnosticEventData(
             "Compiling query expression: \n'DbSet<Item>().FromSql(SELECT * FROM Items WHERE Email = 'jane@example.com', @p)'");

@@ -8,7 +8,9 @@ internal class AspNetCoreEnricher : IOpenTelemetryEnricher
 
     public void Enrich(ISpan span, Activity activity, IHub hub, SentryOptions? options)
     {
+#pragma warning disable CS0618
         if (options?.SendDefaultPii is true)
+#pragma warning restore CS0618
         {
             hub.ConfigureScope(static (scope, enricher) =>
             {

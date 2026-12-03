@@ -18,7 +18,12 @@ SentrySdk.Init(options =>
 #endif
 
     options.CaptureFailedRequests = true;
-    options.SendDefaultPii = true;
+    // Attach GraphQL documents and variables to failed request events
+    options.ConfigureDataCollection(dataCollection =>
+    {
+        dataCollection.GraphQL.Document = true;
+        dataCollection.GraphQL.Variables = true;
+    });
     options.TracesSampleRate = 1.0;
 });
 

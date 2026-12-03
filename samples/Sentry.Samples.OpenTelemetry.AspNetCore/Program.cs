@@ -38,7 +38,9 @@ builder.UseSentry(options =>
 {
     options.Dsn = dsn;
     options.Debug = builder.Environment.IsDevelopment();
-    options.SendDefaultPii = true;
+    options.ConfigureDataCollection(); // adds the signed-in user automatically
+    // To leave out the signed-in user, use this instead:
+    // options.ConfigureDataCollection(dataCollection => dataCollection.UserInfo = false);
     options.TracesSampleRate = 1.0;
     options.UseOtlp(); // <-- Configure Sentry to use OpenTelemetry trace information
 });

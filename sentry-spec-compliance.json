@@ -1,0 +1,17 @@
+{
+  "$schema": "https://develop.sentry.dev/schemas/spec-compliance.json",
+  "sdk": "sentry-dotnet",
+  "last_updated": "2026-12-03",
+  "specs": {
+    "sdk/foundations/client/data-collection": {
+      "version": "0.0.0",
+      "sections": {
+        "configuration-surface": "0.19.0",
+        "integration-overrides": "0.19.0"
+      },
+      "non_applicable": {
+        "data-sensitivity-levels": "Defines sensitivity categories without requiring SDK behavior."
+      }
+    }
+  }
+}

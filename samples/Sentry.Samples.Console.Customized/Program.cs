@@ -34,8 +34,10 @@ internal static class Program
             // Before excluding all prefixed 'LibraryX.', any stack trace from a type namespaced 'LibraryX.Core' will be considered InApp.
             options.AddInAppInclude("LibraryX.Core");
 
-            // Send personal identifiable information like the username logged on to the computer and machine name
-            options.SendDefaultPii = true;
+            // Send personal identifiable information like the username logged on to the computer
+            options.ConfigureDataCollection();
+            // To leave out the username and other user details, use this instead:
+            // options.ConfigureDataCollection(dataCollection => dataCollection.UserInfo = false);
 
             // To enable event sampling, uncomment:
             // o.SampleRate = 0.5f; // Randomly drop (don't send to Sentry) half of events

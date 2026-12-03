@@ -1,3 +1,4 @@
+#pragma warning disable CS0618
 #if ANDROID
 namespace Sentry.Tests.Platforms.Android;
 
@@ -82,9 +83,7 @@ public class SentrySdkTests
 
         SentrySdk.ApplyDataCollection(options, javaOptions);
 
-#pragma warning disable CS0618
         javaOptions.SendDefaultPii.Should().Be(sendDefaultPii);
-#pragma warning restore CS0618
         javaOptions.DataCollection.IsExplicitlyConfigured.Should().BeFalse();
         javaOptions.DataCollectionResolver.IsUserInfo.Should().Be(sendDefaultPii);
     }
@@ -93,7 +92,7 @@ public class SentrySdkTests
     public void ApplyDataCollection_ConfiguredWithDefaults_SetsEveryMappedCategory()
     {
         var options = new SentryOptions();
-        options.ConfigureDataCollection(_ => { });
+        options.ConfigureDataCollection();
         using var javaOptions = new JavaSdk.SentryOptions();
 
         SentrySdk.ApplyDataCollection(options, javaOptions);
@@ -208,7 +207,7 @@ public class SentrySdkTests
     public void ApplyDataCollection_Configured_KeepsNativeOnlyCategories()
     {
         var options = new SentryOptions();
-        options.ConfigureDataCollection(_ => { });
+        options.ConfigureDataCollection();
         using var javaOptions = new JavaSdk.SentryOptions();
         javaOptions.DataCollection.FilePaths = Java.Lang.Boolean.False;
         javaOptions.DataCollection.DatabaseQueryData = Java.Lang.Boolean.False;

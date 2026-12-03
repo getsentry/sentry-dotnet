@@ -20,7 +20,9 @@ public class MainActivity : Activity
             options.Dsn = EnvironmentVariables.Dsn;
 #endif
 
-            options.SendDefaultPii = true; // adds the user's IP address automatically
+            options.ConfigureDataCollection(); // adds the user's IP address automatically
+            // To leave out the user's IP address and other user details, use this instead:
+            // options.ConfigureDataCollection(dataCollection => dataCollection.UserInfo = false);
 
             // Android specific .NET features are under the Android properties:
             options.Android.LogCatIntegration = LogCatIntegrationType.Errors; // Get logcat logs for both handled and unhandled errors; default is unhandled only

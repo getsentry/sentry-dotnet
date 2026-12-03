@@ -1,3 +1,4 @@
+#pragma warning disable CS0618
 #if NET6_0_OR_GREATER
 namespace Sentry.Serilog.Tests;
 

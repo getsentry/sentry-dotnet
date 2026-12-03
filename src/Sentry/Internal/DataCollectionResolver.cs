@@ -17,7 +17,9 @@ internal sealed class DataCollectionResolver(SentryOptions options)
 
     private DataCollectionOptions? Configured => options.DataCollection;
 
+#pragma warning disable CS0618
     private bool SendDefaultPii => options.SendDefaultPii;
+#pragma warning restore CS0618
 
     public bool UserInfo => Configured?.UserInfo ?? SendDefaultPii;
 
@@ -60,6 +62,12 @@ internal sealed class DataCollectionResolver(SentryOptions options)
     /// </summary>
     public KeyValueCollectionBehavior UrlFragmentWithLegacyPiiGate =>
         Configured?.UrlQueryParams ?? (SendDefaultPii ? DenyList : Off);
+
+    /// <summary>
+    /// Temporary bridge for redacting URL credentials in breadcrumbs and span descriptions without
+    /// <c>SendDefaultPii</c>; remove with it, see https://github.com/getsentry/sentry-dotnet/issues/5439
+    /// </summary>
+    public bool RedactUrlCredentialsWithLegacyPiiGate => Configured is null && !SendDefaultPii;
 
     public bool IncomingRequestBody => CollectsBody(HttpBodyTypes.IncomingRequest, legacyFallback: true);
 

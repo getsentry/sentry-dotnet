@@ -1,3 +1,5 @@
+#pragma warning disable CS0618
+
 using System.Text.Encodings.Web;
 using Sentry.PlatformAbstractions;
 

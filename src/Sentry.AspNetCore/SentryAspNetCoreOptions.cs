@@ -41,7 +41,7 @@ public class SentryAspNetCoreOptions : SentryHostOptions
     /// No truncation is done by the SDK.
     /// If the request body is larger than the accepted size, nothing is sent.
     /// <para>
-    /// If you call <see cref="SentryOptions.ConfigureDataCollection"/>, request bodies are only collected when
+    /// If you call <see cref="SentryOptions.ConfigureDataCollection()"/>, request bodies are only collected when
     /// <see cref="DataCollectionOptions.HttpBodies"/> includes <see cref="HttpBodyTypes.IncomingRequest"/>.
     /// </para>
     /// </remarks>

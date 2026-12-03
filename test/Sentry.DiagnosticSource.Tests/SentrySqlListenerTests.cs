@@ -597,7 +597,7 @@ public class SentrySqlListenerTests
         var options = new SentryOptions();
         if (configureDataCollection)
         {
-            options.ConfigureDataCollection(_ => { });
+            options.ConfigureDataCollection();
         }
         var listener = new SentrySqlListener(fixture.Hub, options);
         var operationId = Guid.NewGuid();

@@ -243,7 +243,7 @@ public class SentryClient : ISentryClient, IDisposable
             return;
         }
 
-        if (!_options.SendDefaultPii)
+        if (_options.DataCollectionResolver.RedactUrlCredentialsWithLegacyPiiGate)
         {
             processedTransaction.Redact();
         }
@@ -440,7 +440,7 @@ public class SentryClient : ISentryClient, IDisposable
             _options.LogDebug("Event sampled in.");
         }
 
-        if (!_options.SendDefaultPii)
+        if (_options.DataCollectionResolver.RedactUrlCredentialsWithLegacyPiiGate)
         {
             processedEvent.Redact();
         }

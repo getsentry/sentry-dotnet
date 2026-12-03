@@ -64,7 +64,9 @@ internal partial class BindableSentryOptions
         options.EnableBackpressureHandling = EnableBackpressureHandling ?? options.EnableBackpressureHandling;
         options.TagFilters = TagFilters?.Select(s => new StringOrRegex(s)).ToList() ?? options.TagFilters;
         options.IgnoreTransactions = IgnoreTransactions?.Select(s => new StringOrRegex(s)).ToList() ?? options.IgnoreTransactions;
+#pragma warning disable CS0618
         options.SendDefaultPii = SendDefaultPii ?? options.SendDefaultPii;
+#pragma warning restore CS0618
         options.IsEnvironmentUser = IsEnvironmentUser ?? options.IsEnvironmentUser;
         options.ServerName = ServerName ?? options.ServerName;
         options.AttachStacktrace = AttachStacktrace ?? options.AttachStacktrace;

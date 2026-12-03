@@ -322,6 +322,10 @@ public class SentryOptions
     /// <seealso href="https://docs.sentry.io/platforms/dotnet/guides/aspnet/configuration/options/#in-app-include"/>
     internal List<StringOrRegex>? InAppInclude { get; set; }
 
+    internal const string ObsoleteSendDefaultPii =
+        "Use ConfigureDataCollection instead, which controls each category of automatically collected data separately. " +
+        "SendDefaultPii will be removed in the next major version.";
+
     /// <summary>
     /// Whether to include default Personal Identifiable information
     /// </summary>
@@ -329,7 +333,43 @@ public class SentryOptions
     /// By default PII data like Username and Client IP address are not sent to Sentry.
     /// When this flag is turned on, default PII data like Cookies, Claims in Web applications
     /// and user data read from the request are sent.
+    /// <para>
+    /// Superseded by <see cref="ConfigureDataCollection(Action{DataCollectionOptions})"/>. Once that has been called,
+    /// integrations ignore this option, apart from the exceptions below. To keep what <c>SendDefaultPii = true</c>
+    /// collects, call <see cref="ConfigureDataCollection()"/>, whose defaults collect every category with sensitive
+    /// keys filtered out. Unlike <c>SendDefaultPii = true</c>, it sanitizes database statements.
+    /// </para>
+    /// <para>
+    /// The closest equivalent of <c>SendDefaultPii = false</c> is:
+    /// <code>
+    /// options.ConfigureDataCollection(dataCollection =>
+    /// {
+    ///     dataCollection.UserInfo = false;
+    ///     dataCollection.Cookies = KeyValueCollectionBehavior.Off;
+    ///     dataCollection.HttpBodies = HttpBodyTypes.IncomingRequest;
+    ///     dataCollection.GraphQL.Document = false;
+    ///     dataCollection.GraphQL.Variables = false;
+    /// });
+    /// </code>
+    /// This still differs from <c>SendDefaultPii = false</c> in four ways. Failed HTTP request events include
+    /// headers: <see cref="DataCollectionOptions.HttpHeaders"/> sets one behavior for those and for the headers of
+    /// incoming requests, and <c>SendDefaultPii = false</c> collected only the latter. They also include the URL
+    /// fragment, which follows <see cref="DataCollectionOptions.UrlQueryParams"/>. Database statements are
+    /// sanitized. And credentials in URLs that the app put in breadcrumbs or span descriptions, such as
+    /// <c>https://user:password@example.com</c>, are sent as they are. The SDK still removes them from the URLs
+    /// it records.
+    /// </para>
+    /// <para>
+    /// Two behaviors still follow this option, whether or not <see cref="ConfigureDataCollection()"/> has been called:
+    /// <list type="bullet">
+    /// <item>The machine name is sent as <see cref="ServerName"/> only when this option is <c>true</c>. Set
+    /// <see cref="ServerName"/> explicitly to keep sending it without this option.</item>
+    /// <item><c>Sentry.OpenTelemetry</c>'s <c>AddSentry</c> sets the user from the HTTP request only when this option
+    /// is <c>true</c>.</item>
+    /// </list>
+    /// </para>
     /// </remarks>
+    [Obsolete(ObsoleteSendDefaultPii)]
     public bool SendDefaultPii { get; set; }
 
     /// <summary>
@@ -346,16 +386,11 @@ public class SentryOptions
     /// <c>SendDefaultPii = false</c> to suppress user identity needs to set
     /// <see cref="DataCollectionOptions.UserInfo"/> to <c>false</c> here as well.
     /// <para>
-    /// The integrations are still being migrated onto these options. Those that haven't moved yet still follow
-    /// <see cref="SendDefaultPii"/> and ignore the categories set here.
-    /// </para>
-    /// <para>
     /// On Android, calling this also turns on the native SDK's file path collection for file I/O spans, which has
     /// no counterpart here. To turn it off, set the <c>io.sentry.data-collection.file-paths</c> metadata in
     /// <c>AndroidManifest.xml</c> to <c>false</c>.
     /// </para>
     /// <para>Repeated calls build on the same options.</para>
-    /// <para>This API is experimental, and it may change in the future.</para>
     /// </remarks>
     /// <example>
     /// <code>
@@ -367,7 +402,6 @@ public class SentryOptions
     /// </code>
     /// </example>
     /// <seealso href="https://develop.sentry.dev/sdk/foundations/client/data-collection/"/>
-    [Experimental(DiagnosticId.ExperimentalFeature)]
     public void ConfigureDataCollection(Action<DataCollectionOptions> configure)
     {
         ArgumentNullException.ThrowIfNull(configure);
@@ -375,6 +409,16 @@ public class SentryOptions
         DataCollection ??= new DataCollectionOptions();
         configure(DataCollection);
     }
+
+    /// <summary>
+    /// Opts in to <see cref="ConfigureDataCollection(Action{DataCollectionOptions})"/> with every category at its
+    /// default from the data collection spec.
+    /// </summary>
+    /// <remarks>
+    /// Categories set by an earlier call keep their values.
+    /// </remarks>
+    /// <seealso href="https://develop.sentry.dev/sdk/foundations/client/data-collection/"/>
+    public void ConfigureDataCollection() => DataCollection ??= new DataCollectionOptions();
 
     internal DataCollectionOptions? DataCollection { get; set; }
 
@@ -384,7 +428,7 @@ public class SentryOptions
     /// Whether to report the <see cref="System.Environment.UserName"/> as the User affected in the event.
     /// </summary>
     /// <remarks>
-    /// This configuration is only relevant if <see cref="SendDefaultPii"/> is set to true.
+    /// This configuration is only relevant when <see cref="DataCollectionOptions.UserInfo"/> is enabled.
     /// In environments like server applications this is set to false in order to not report server account names as user names.
     /// </remarks>
     public bool IsEnvironmentUser { get; set; } = true;

@@ -1,3 +1,5 @@
+#pragma warning disable CS0618
+
 namespace Sentry.Tests.Internals;
 
 public class DataCollectionResolverTests
@@ -108,11 +110,28 @@ public class DataCollectionResolverTests
         }
     }
 
+    [Theory]
+    [InlineData(false, false, true)]
+    [InlineData(true, false, false)]
+    [InlineData(false, true, false)]
+    [InlineData(true, true, false)]
+    public void RedactUrlCredentialsWithLegacyPiiGate_OnlyWithoutSendDefaultPiiOrDataCollection(
+        bool sendDefaultPii, bool configureDataCollection, bool expected)
+    {
+        var options = new SentryOptions { SendDefaultPii = sendDefaultPii };
+        if (configureDataCollection)
+        {
+            options.ConfigureDataCollection();
+        }
+
+        Resolver(options).RedactUrlCredentialsWithLegacyPiiGate.Should().Be(expected);
+    }
+
     [Fact]
     public void HeadersWithLegacyPiiGate_ConfiguredDataCollectionDefaults_AreDenyList()
     {
         var options = new SentryOptions();
-        options.ConfigureDataCollection(_ => { });
+        options.ConfigureDataCollection();
 
         var resolver = Resolver(options);
 
@@ -197,7 +216,7 @@ public class DataCollectionResolverTests
     public void SanitizeDbStatements_WithDataCollection_IsTrue()
     {
         var options = new SentryOptions();
-        options.ConfigureDataCollection(_ => { });
+        options.ConfigureDataCollection();
 
         Resolver(options).SanitizeDbStatements.Should().BeTrue();
     }
@@ -206,7 +225,7 @@ public class DataCollectionResolverTests
     public void ConfiguredDataCollection_WithoutSendDefaultPii_UsesSpecDefaults()
     {
         var options = new SentryOptions();
-        options.ConfigureDataCollection(_ => { });
+        options.ConfigureDataCollection();
 
         var resolver = Resolver(options);
 

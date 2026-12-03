@@ -54,7 +54,9 @@ public static class Program
 
             options.TracesSampleRate = 1.0;
             options.Debug = true;
-            options.SendDefaultPii = true;
+            options.ConfigureDataCollection(); // adds the user's IP address automatically
+            // To leave out the user's IP address and other user details, use this instead:
+            // options.ConfigureDataCollection(dataCollection => dataCollection.UserInfo = false);
             options.UseOtlp(); // <-- Configure Sentry to use OpenTelemetry trace information
         });
 
