@@ -21,10 +21,11 @@ public class MauiDeviceDataTests
         var devices = Enumerable.Range(0, 20).Select(_ => new Device()).ToArray();
 
         // Act
-        var stopwatch = await RunOffMainThreadWhileMainThreadIsBlockedAsync(() =>
+        var laterEvents = await RunOffMainThreadWhileMainThreadIsBlockedAsync(() =>
         {
+            devices[0].ApplyCocoaDisplayInfo(null);
             var timer = Stopwatch.StartNew();
-            foreach (var device in devices)
+            foreach (var device in devices.Skip(1))
             {
                 device.ApplyCocoaDisplayInfo(null);
             }
@@ -33,8 +34,8 @@ public class MauiDeviceDataTests
         });
 
         // Assert
-        stopwatch.Should().NotBeNull();
-        stopwatch.Elapsed.Should().BeLessThan(TimeSpan.FromMilliseconds(100));
+        laterEvents.Should().NotBeNull();
+        laterEvents.Elapsed.Should().BeLessThan(TimeSpan.FromMilliseconds(50), "only the first event should wait for the blocked main thread");
         devices.Should().AllSatisfy(device =>
         {
             device.ScreenResolution.Should().Be($"{(int)expected.Width}x{(int)expected.Height}");
