@@ -82,24 +82,25 @@ internal static class MauiDeviceData
             }
 
 #if MACCATALYST || IOS
+            // On iOS and Mac Catalyst, Accessing DeviceDisplay.Current must be done on the UI thread or else an
+            // exception will be thrown.
+            // See https://learn.microsoft.com/en-us/dotnet/maui/platform-integration/device/display?view=net-maui-8.0&tabs=macios#platform-differences
             if (MainThread.IsMainThread)
             {
-                CaptureDisplayInfo();
+                device.ApplyDisplayInfo(ReadDisplayInfo());
             }
             else
             {
-                // On iOS and Mac Catalyst, Accessing DeviceDisplay.Current must be done on the UI thread or else an
-                // exception will be thrown.
-                // See https://learn.microsoft.com/en-us/dotnet/maui/platform-integration/device/display?view=net-maui-8.0&tabs=macios#platform-differences
-                using var resetEvent = new ManualResetEventSlim(false);
-                // ReSharper disable once AccessToDisposedClosure - not disposed until lambda completes
-                MainThread.BeginInvokeOnMainThread(() => CaptureDisplayInfo(resetEvent));
-                resetEvent.Wait();
+                if (Volatile.Read(ref LastDisplayInfo) is { } lastDisplayInfo)
+                {
+                    device.ApplyDisplayInfo(lastDisplayInfo.Value);
+                }
+                RefreshDisplayInfo(logger);
             }
 #elif ANDROID
             device.ApplyAndroidDisplayInfo();
 #else
-            CaptureDisplayInfo();
+            device.ApplyDisplayInfo(DeviceDisplay.MainDisplayInfo);
 #endif
 
             // https://docs.microsoft.com/dotnet/maui/platform-integration/device/vibrate
@@ -138,27 +139,77 @@ internal static class MauiDeviceData
             // Log, but swallow the exception so we can continue sending events
             logger?.LogError(ex, "Error getting MAUI device information.");
         }
+    }
 
 #if !ANDROID
-        void CaptureDisplayInfo(ManualResetEventSlim? resetEvent = null)
+    private static void ApplyDisplayInfo(this Device device, DisplayInfo display)
+    {
+        // https://docs.microsoft.com/dotnet/maui/platform-integration/device/display
+        device.ScreenResolution ??= $"{(int)display.Width}x{(int)display.Height}";
+        device.ScreenDensity ??= (float)display.Density;
+        device.Orientation ??= display.Orientation switch
         {
-            // https://docs.microsoft.com/dotnet/maui/platform-integration/device/display
-            var display = DeviceDisplay.MainDisplayInfo;
-            device.ScreenResolution ??= $"{(int)display.Width}x{(int)display.Height}";
-            device.ScreenDensity ??= (float)display.Density;
-            device.Orientation ??= display.Orientation switch
-            {
-                DisplayOrientation.Portrait => DeviceOrientation.Portrait,
-                DisplayOrientation.Landscape => DeviceOrientation.Landscape,
-                _ => null
-            };
-            // device.ScreenDpi ??= ?
-            // ? = display.RefreshRate;
-            // ? = display.Rotation;
-            resetEvent?.Set();
-        }
-#endif
+            DisplayOrientation.Portrait => DeviceOrientation.Portrait,
+            DisplayOrientation.Landscape => DeviceOrientation.Landscape,
+            _ => null
+        };
+        // device.ScreenDpi ??= ?
+        // ? = display.RefreshRate;
+        // ? = display.Rotation;
     }
+#endif
+
+#if MACCATALYST || IOS
+    private static StrongBox<DisplayInfo>? LastDisplayInfo;
+    private static int RefreshPending;
+
+    internal static void RefreshDisplayInfo(IDiagnosticLogger? logger)
+    {
+        if (MainThread.IsMainThread)
+        {
+            TryReadDisplayInfo(logger);
+            return;
+        }
+
+        if (Interlocked.Exchange(ref RefreshPending, 1) == 1)
+        {
+            return;
+        }
+
+        try
+        {
+            MainThread.BeginInvokeOnMainThread(() =>
+            {
+                TryReadDisplayInfo(logger);
+                Volatile.Write(ref RefreshPending, 0);
+            });
+        }
+        catch
+        {
+            Volatile.Write(ref RefreshPending, 0);
+            throw;
+        }
+    }
+
+    private static void TryReadDisplayInfo(IDiagnosticLogger? logger)
+    {
+        try
+        {
+            ReadDisplayInfo();
+        }
+        catch (Exception ex)
+        {
+            logger?.LogError(ex, "Error refreshing the MAUI display information.");
+        }
+    }
+
+    private static DisplayInfo ReadDisplayInfo()
+    {
+        var displayInfo = DeviceDisplay.MainDisplayInfo;
+        Volatile.Write(ref LastDisplayInfo, new StrongBox<DisplayInfo>(displayInfo));
+        return displayInfo;
+    }
+#endif
 
 #if ANDROID
     // MAUI's DeviceDisplay can abort the process when read concurrently: https://github.com/dotnet/maui/issues/40510

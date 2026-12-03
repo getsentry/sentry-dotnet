@@ -13,6 +13,10 @@ internal class SentryMauiInitializer : IMauiInitializeService
         var options = services.GetRequiredService<IOptions<SentryMauiOptions>>().Value;
         var disposer = services.GetRequiredService<Disposer>();
 
+#if IOS || MACCATALYST
+        MauiDeviceData.RefreshDisplayInfo(options.DiagnosticLogger);
+#endif
+
         // Initialize the Sentry SDK.
         var disposable = SentrySdk.Init(options);
         options.ApplyConfigureScopeCallbacks(HubAdapter.Instance);
