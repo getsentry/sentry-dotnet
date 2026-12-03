@@ -55,7 +55,7 @@ public class ServerFilterTests
     [InlineData("Processing", true, true)]
     [InlineData("Enqueued", true, false)]
     [InlineData("Processing", false, false)]
-    public void OnStateApplied_JobLeavesProcessing_DisposesJobScope(string oldStateName, bool sameJob, bool disposed)
+    public void CloseJobScope_JobLeavesProcessing_DisposesJobScope(string oldStateName, bool sameJob, bool disposed)
     {
         // Arrange
         var fixture = new RecurringJobFixture();
@@ -64,12 +64,10 @@ public class ServerFilterTests
         var filter = fixture.GetSut();
         filter.OnPerforming(fixture.PerformingContext);
         var jobId = sameJob ? fixture.PerformingContext.BackgroundJob.Id : "other-job";
-        var transaction = Substitute.For<IWriteOnlyTransaction>();
-        var context = new ApplyStateContext(Substitute.For<JobStorage>(), fixture.Connection, transaction,
-            new BackgroundJob(jobId, null, DateTime.Now), new SucceededState(null, 0, 0), oldStateName);
+        var context = ApplyStateContext(fixture, jobId, oldStateName);
 
         // Act
-        filter.OnStateApplied(context, transaction);
+        filter.CloseJobScope(context);
 
         // Assert
         jobScope.Received(disposed ? 1 : 0).Dispose();
@@ -80,19 +78,61 @@ public class ServerFilterTests
     {
         // Arrange
         var fixture = new RecurringJobFixture();
-        var firstScope = Substitute.For<IDisposable>();
-        var secondScope = Substitute.For<IDisposable>();
-        fixture.Hub.PushScope().Returns(firstScope, secondScope);
-        var filter = fixture.GetSut();
+        fixture.GetSut();
+        using var hub = new Hub(new SentryOptions { Dsn = ValidDsn, AutoSessionTracking = false });
+        var rootScope = hub.ScopeManager.GetCurrent().Key;
+        var filter = new SentryServerFilter(hub, fixture.Logger);
         filter.OnPerforming(fixture.PerformingContext);
+        hub.AddBreadcrumb("previous job");
 
         // Act
         filter.OnPerforming(fixture.PerformingContext);
+        hub.AddBreadcrumb("next job");
 
         // Assert
-        firstScope.Received(1).Dispose();
-        secondScope.DidNotReceive().Dispose();
+        hub.ScopeManager.GetCurrent().Key.Breadcrumbs.Select(b => b.Message).Should().Equal("next job");
+        rootScope.Breadcrumbs.Should().BeEmpty();
     }
+
+    [Fact]
+    public async Task CloseJobScope_OtherWorkerStartedJobMeanwhile_DisposesOwnJobScope()
+    {
+        // Arrange
+        var fixture = new RecurringJobFixture();
+        fixture.GetSut();
+        using var hub = new Hub(new SentryOptions { Dsn = ValidDsn, AutoSessionTracking = false });
+        var rootScope = hub.ScopeManager.GetCurrent().Key;
+        var filter = new SentryServerFilter(hub, fixture.Logger);
+        using var firstJobStarted = new SemaphoreSlim(0);
+        using var secondJobStarted = new SemaphoreSlim(0);
+
+        PerformingContext Performing(string jobId) => new(new PerformContext(null, fixture.Connection,
+            new BackgroundJob(jobId, Job.FromExpression<PlainJob>(job => job.Run()), DateTime.Now),
+            Substitute.For<IJobCancellationToken>()));
+
+        // Act
+        var firstWorker = Task.Run(async () =>
+        {
+            filter.OnPerforming(Performing("first-job"));
+            firstJobStarted.Release();
+            await secondJobStarted.WaitAsync();
+            filter.CloseJobScope(ApplyStateContext(fixture, "first-job", ProcessingState.StateName));
+            return hub.ScopeManager.GetCurrent().Key;
+        });
+        await Task.Run(async () =>
+        {
+            await firstJobStarted.WaitAsync();
+            filter.OnPerforming(Performing("second-job"));
+            secondJobStarted.Release();
+        });
+
+        // Assert
+        (await firstWorker).Should().BeSameAs(rootScope);
+    }
+
+    private static ApplyStateContext ApplyStateContext(RecurringJobFixture fixture, string jobId, string oldStateName) =>
+        new(Substitute.For<JobStorage>(), fixture.Connection, Substitute.For<IWriteOnlyTransaction>(),
+            new BackgroundJob(jobId, null, DateTime.Now), new SucceededState(null, 0, 0), oldStateName);
 
     [Fact]
     public void OnPerforming_GlobalMode_KeepsSharedScopesTrace()

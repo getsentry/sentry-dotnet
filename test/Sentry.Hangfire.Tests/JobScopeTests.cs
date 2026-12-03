@@ -2,6 +2,7 @@ using Hangfire;
 using Hangfire.Common;
 using Hangfire.InMemory;
 using Hangfire.States;
+using Hangfire.Storage;
 
 namespace Sentry.Hangfire.Tests;
 
@@ -9,6 +10,7 @@ public class JobScopeTests : IDisposable
 {
     private readonly ConcurrentQueue<string[]> _capturedBreadcrumbs = new();
     private readonly ConcurrentQueue<SentryId> _capturedTraceIds = new();
+    private readonly ConcurrentQueue<string[]> _breadcrumbsWhenJobLeftProcessing = new();
     private readonly Hub _hub;
     private readonly InMemoryStorage _storage = new();
     private readonly BackgroundJobServer _server;
@@ -28,17 +30,16 @@ public class JobScopeTests : IDisposable
             });
         _hub = new Hub(new SentryOptions { Dsn = ValidDsn, AutoSessionTracking = false }, sentryClient);
 
-        var filters = new JobFilterCollection
-        {
-            new SentryServerFilter(_hub, Substitute.For<IDiagnosticLogger>()),
-            new CaptureFailureFilter(_hub),
-            new AutomaticRetryAttribute { Attempts = 1, DelaysInSeconds = [0] }
-        };
+        var filters = new JobFilterCollection();
+        SentryJobScopeCloser.AddTo(filters, new SentryServerFilter(_hub, Substitute.For<IDiagnosticLogger>()));
+        filters.Add(new CaptureFailureFilter(_hub));
+        filters.Add(new AutomaticRetryAttribute { Attempts = 1, DelaysInSeconds = [0] });
+        filters.Add(new RecordBreadcrumbsWhenJobLeavesProcessingFilter(_hub, _breadcrumbsWhenJobLeftProcessing));
         _server = new BackgroundJobServer(new BackgroundJobServerOptions
         {
             WorkerCount = 1,
             SchedulePollingInterval = TimeSpan.FromMilliseconds(50),
-            FilterProvider = filters,
+            FilterProvider = new JobFilterProviderCollection(filters),
             Activator = new FailingJobActivator(_hub)
         }, _storage);
         _client = new BackgroundJobClient(_storage, new JobFilterCollection());
@@ -72,6 +73,21 @@ public class JobScopeTests : IDisposable
 
         // Assert
         _capturedTraceIds.Should().HaveCount(4).And.OnlyHaveUniqueItems().And.NotContain(rootTraceId);
+    }
+
+    [Fact]
+    public async Task FailingJobs_FilterAddedLater_SeesJobsScopeWhenStateApplied()
+    {
+        // Act
+        await RunToFailure("first job");
+        await RunToFailure("second job");
+
+        // Assert
+        _breadcrumbsWhenJobLeftProcessing.Should().SatisfyRespectively(
+            retried => retried.Should().Equal("first job", "first job failed"),
+            failed => failed.Should().Equal("first job", "first job failed"),
+            retried => retried.Should().Equal("second job", "second job failed"),
+            failed => failed.Should().Equal("second job", "second job failed"));
     }
 
     private async Task RunToFailure(string breadcrumb)
@@ -129,6 +145,22 @@ public class JobScopeTests : IDisposable
             {
                 _hub.CaptureException(failed.Exception);
             }
+        }
+    }
+
+    private class RecordBreadcrumbsWhenJobLeavesProcessingFilter(IHub hub, ConcurrentQueue<string[]> recorded)
+        : IApplyStateFilter
+    {
+        public void OnStateApplied(ApplyStateContext context, IWriteOnlyTransaction transaction)
+        {
+            if (context.OldStateName == ProcessingState.StateName)
+            {
+                hub.ConfigureScope(scope => recorded.Enqueue(scope.Breadcrumbs.Select(b => b.Message!).ToArray()));
+            }
+        }
+
+        public void OnStateUnapplied(ApplyStateContext context, IWriteOnlyTransaction transaction)
+        {
         }
     }
 }

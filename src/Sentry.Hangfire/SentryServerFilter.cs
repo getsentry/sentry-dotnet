@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Hangfire.Common;
 using Hangfire.Server;
 using Hangfire.States;
@@ -8,7 +9,7 @@ using Sentry.Internal;
 
 namespace Sentry.Hangfire;
 
-internal class SentryServerFilter : IServerFilter, IApplyStateFilter
+internal class SentryServerFilter : IServerFilter
 {
     internal const string SentryMonitorSlugKey = "SentryMonitorSlug";
     internal const string SentryCheckInIdKey = "SentryCheckInIdKey";
@@ -95,12 +96,12 @@ internal class SentryServerFilter : IServerFilter, IApplyStateFilter
 
     private Scope? GetCurrentScope()
     {
-        Scope? current = null;
-        _hub.ConfigureScope(scope => current = scope);
-        return current;
+        var current = new StrongBox<Scope?>();
+        _hub.ConfigureScope(static (scope, current) => current.Value = scope, current);
+        return current.Value;
     }
 
-    public void OnStateApplied(ApplyStateContext context, IWriteOnlyTransaction transaction)
+    internal void CloseJobScope(ApplyStateContext context)
     {
         if (context.OldStateName == ProcessingState.StateName
             && _jobScope.Value is { } jobScope
@@ -109,10 +110,6 @@ internal class SentryServerFilter : IServerFilter, IApplyStateFilter
             jobScope.Scope.Dispose();
             _jobScope.Value = null;
         }
-    }
-
-    public void OnStateUnapplied(ApplyStateContext context, IWriteOnlyTransaction transaction)
-    {
     }
 
     // The recurring job ID is set only when MonitorAllRecurringJobs supplies the slug.

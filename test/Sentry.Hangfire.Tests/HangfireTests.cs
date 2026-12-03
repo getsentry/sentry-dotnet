@@ -1,4 +1,5 @@
 using Hangfire;
+using Hangfire.Common;
 
 namespace Sentry.Hangfire.Tests;
 
@@ -113,12 +114,15 @@ public class HangfireTests : IClassFixture<HangfireFixture>
         var addedFilters = SentryFilters().Except(existingFilters).ToList();
         foreach (var filter in addedFilters)
         {
-            GlobalJobFilters.Filters.Remove(filter);
+            GlobalJobFilters.Filters.Remove(filter.Instance);
         }
-        addedFilters.Should().ContainSingle().Which.Options.SendMonitorConfig.Should().BeFalse();
+        addedFilters.Select(filter => filter.Instance).OfType<SentryServerFilter>()
+            .Should().ContainSingle().Which.Options.SendMonitorConfig.Should().BeFalse();
+        addedFilters.Should().ContainSingle(filter => filter.Instance is SentryJobScopeCloser)
+            .Which.Order.Should().Be(int.MaxValue);
 
-        static IEnumerable<SentryServerFilter> SentryFilters() =>
-            GlobalJobFilters.Filters.Select(filter => filter.Instance).OfType<SentryServerFilter>();
+        static IEnumerable<JobFilter> SentryFilters() =>
+            GlobalJobFilters.Filters.Where(filter => filter.Instance is SentryServerFilter or SentryJobScopeCloser);
     }
 
     [Fact]
