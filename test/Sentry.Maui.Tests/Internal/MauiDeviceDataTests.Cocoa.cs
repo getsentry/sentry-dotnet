@@ -36,7 +36,8 @@ public class MauiDeviceDataTests
     public async Task ScreenshotAttachmentContent_OffMainThreadWhileMainThreadIsBlocked_GivesUpWithoutScreenshot()
     {
         // Arrange
-        var content = new ScreenshotAttachmentContent(new SentryMauiOptions());
+        var logger = new InMemoryDiagnosticLogger();
+        var content = new ScreenshotAttachmentContent(new SentryMauiOptions { Debug = true, DiagnosticLogger = logger });
 
         // Act
         var stream = await RunOffMainThreadWhileMainThreadIsBlockedAsync(content.GetStream);
@@ -44,6 +45,8 @@ public class MauiDeviceDataTests
         // Assert
         stream.Should().NotBeNull();
         stream.Length.Should().Be(0);
+        logger.Entries.Should().Contain(entry =>
+            entry.Level == SentryLevel.Warning && entry.Message.StartsWith("The main thread didn't capture the screenshot"));
     }
 
     private static async Task<T> RunOffMainThreadWhileMainThreadIsBlockedAsync<T>(Func<T> work) where T : class

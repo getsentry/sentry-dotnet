@@ -100,6 +100,7 @@ internal static class MauiDeviceData
 #elif ANDROID
             device.ApplyAndroidDisplayInfo();
 #else
+            // Stryker disable once all : unit tests return early above, because DeviceInfo reports an unknown platform
             device.ApplyDisplayInfo(DeviceDisplay.MainDisplayInfo);
 #endif
 
@@ -142,7 +143,7 @@ internal static class MauiDeviceData
     }
 
 #if !ANDROID
-    private static void ApplyDisplayInfo(this Device device, DisplayInfo display)
+    internal static void ApplyDisplayInfo(this Device device, DisplayInfo display)
     {
         // https://docs.microsoft.com/dotnet/maui/platform-integration/device/display
         device.ScreenResolution ??= $"{(int)display.Width}x{(int)display.Height}";
