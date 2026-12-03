@@ -82,25 +82,7 @@ internal static class MauiDeviceData
             }
 
 #if MACCATALYST || IOS
-            // On iOS and Mac Catalyst, Accessing DeviceDisplay.Current must be done on the UI thread or else an
-            // exception will be thrown.
-            // See https://learn.microsoft.com/en-us/dotnet/maui/platform-integration/device/display?view=net-maui-8.0&tabs=macios#platform-differences
-            if (MainThread.IsMainThread)
-            {
-                device.ApplyDisplayInfo(ReadDisplayInfo());
-            }
-            else
-            {
-                var read = RefreshDisplayInfo(logger);
-                if (read != Volatile.Read(ref TimedOutRead) && !read.Wait(DisplayInfoTimeout))
-                {
-                    Volatile.Write(ref TimedOutRead, read);
-                }
-                if (Volatile.Read(ref LastDisplayInfo) is { } lastDisplayInfo)
-                {
-                    device.ApplyDisplayInfo(lastDisplayInfo.Value);
-                }
-            }
+            device.ApplyCocoaDisplayInfo(logger);
 #elif ANDROID
             device.ApplyAndroidDisplayInfo();
 #else
@@ -169,6 +151,28 @@ internal static class MauiDeviceData
     private static StrongBox<DisplayInfo>? LastDisplayInfo;
     private static TaskCompletionSource? PendingRead;
     private static Task? TimedOutRead;
+
+    internal static void ApplyCocoaDisplayInfo(this Device device, IDiagnosticLogger? logger)
+    {
+        // On iOS and Mac Catalyst, Accessing DeviceDisplay.Current must be done on the UI thread or else an
+        // exception will be thrown.
+        // See https://learn.microsoft.com/en-us/dotnet/maui/platform-integration/device/display?view=net-maui-8.0&tabs=macios#platform-differences
+        if (MainThread.IsMainThread)
+        {
+            device.ApplyDisplayInfo(ReadDisplayInfo());
+            return;
+        }
+
+        var read = RefreshDisplayInfo(logger);
+        if (read != Volatile.Read(ref TimedOutRead) && !read.Wait(DisplayInfoTimeout))
+        {
+            Volatile.Write(ref TimedOutRead, read);
+        }
+        if (Volatile.Read(ref LastDisplayInfo) is { } lastDisplayInfo)
+        {
+            device.ApplyDisplayInfo(lastDisplayInfo.Value);
+        }
+    }
 
     internal static Task RefreshDisplayInfo(IDiagnosticLogger? logger)
     {

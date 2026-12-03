@@ -10,7 +10,7 @@ public class MauiDeviceDataTests
     private static readonly TimeSpan WorkLimit = TimeSpan.FromSeconds(5);
 
     [Fact]
-    public async Task ApplyMauiDeviceData_OffMainThreadWhileMainThreadIsBlocked_AppliesLastDisplayInfoAfterOneShortWait()
+    public async Task ApplyCocoaDisplayInfo_OffMainThreadWhileMainThreadIsBlocked_AppliesLastDisplayInfoAfterOneShortWait()
     {
         // Arrange
         var expected = await MainThread.InvokeOnMainThreadAsync(() =>
@@ -26,7 +26,7 @@ public class MauiDeviceDataTests
             var timer = Stopwatch.StartNew();
             foreach (var device in devices)
             {
-                device.ApplyMauiDeviceData(null, null);
+                device.ApplyCocoaDisplayInfo(null);
             }
             timer.Stop();
             return timer;
