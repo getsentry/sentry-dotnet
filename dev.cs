@@ -51,7 +51,7 @@ public class DevCommands
             ("git clean", "git", ["clean", "-dfx"]),
             ("git submodule update", "git", ["submodule", "update", "--init", "--recursive"]),
             ("dotnet restore", "dotnet", ["restore", solution]),
-            ("npx @sentry/dotagents install", "npx", ["@sentry/dotagents", "install"])
+            ("npx @sentry/dotagents --project install", "npx", ["@sentry/dotagents", "--project", "install"])
         };
 
         foreach (var (description, fileName, arguments) in steps)
@@ -100,7 +100,7 @@ public class DevCommands
     public Task<int> AiUpdateAsync(GlobalOptions options = default!)
     {
         Console.WriteLine("[dev] Installing/updating AI agent files");
-        return RunStepAsync("npx @sentry/dotagents install", "npx", ["@sentry/dotagents", "install"], options.DryRun);
+        return RunStepAsync("npx @sentry/dotagents --project install", "npx", ["@sentry/dotagents", "--project", "install"], options.DryRun);
     }
 
     [Command("setup-hooks", Description = "Configure git to use the repo's pre-commit hooks from .githooks/.")]
