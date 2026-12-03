@@ -35,7 +35,9 @@ internal static class Program
             options.AddInAppInclude("LibraryX.Core");
 
             // Send personal identifiable information like the username logged on to the computer
-            options.ConfigureDataCollection(dataCollection => dataCollection.UserInfo = true);
+            options.ConfigureDataCollection();
+            // To leave out the username and other user details, use this instead:
+            // options.ConfigureDataCollection(dataCollection => dataCollection.UserInfo = false);
 
             // To enable event sampling, uncomment:
             // o.SampleRate = 0.5f; // Randomly drop (don't send to Sentry) half of events
