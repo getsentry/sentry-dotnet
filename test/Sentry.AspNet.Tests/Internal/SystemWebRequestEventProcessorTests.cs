@@ -49,6 +49,37 @@ public class SystemWebRequestEventProcessorTests :
     }
 
     [Fact]
+    public void Process_DefaultOptions_ServerNameSetToMachineName()
+    {
+        var evt = new SentryEvent();
+
+        _fixture.GetSut().Process(evt);
+
+        Assert.Equal(Environment.MachineName, evt.ServerName);
+    }
+
+    [Fact]
+    public void Process_ServerNameOnEvent_NotOverwritten()
+    {
+        var evt = new SentryEvent { ServerName = "expected server name" };
+
+        _fixture.GetSut().Process(evt);
+
+        Assert.Equal("expected server name", evt.ServerName);
+    }
+
+    [Fact]
+    public void Process_AttachServerNameFalse_ServerNameNotSet()
+    {
+        _fixture.SentryOptions.AttachServerName = false;
+        var evt = new SentryEvent();
+
+        _fixture.GetSut().Process(evt);
+
+        Assert.Null(evt.ServerName);
+    }
+
+    [Fact]
     public void Process_QueryStringWithSensitiveParameter_FiltersValueAndPreservesEncoding()
     {
         const string query = "token=abc123&q=a%20b%26c&page=5";

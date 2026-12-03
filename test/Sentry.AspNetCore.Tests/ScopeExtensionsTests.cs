@@ -535,6 +535,16 @@ public partial class ScopeExtensionsTests
     }
 
     [Fact]
+    public void Populate_AttachServerNameFalse_MachineNameNotSetToEnv()
+    {
+        SentryAspNetCoreOptions.AttachServerName = false;
+
+        _sut.Populate(_httpContext, SentryAspNetCoreOptions);
+
+        Assert.False(_sut.Request.Env.ContainsKey("SERVER_NAME"));
+    }
+
+    [Fact]
     public void Populate_NoAspNetCoreOptions_NoPayloadExtractors_NoBodyRead()
     {
         _sut.Populate(_httpContext, null);

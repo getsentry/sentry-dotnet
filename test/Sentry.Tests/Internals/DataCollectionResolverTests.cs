@@ -127,6 +127,24 @@ public class DataCollectionResolverTests
         Resolver(options).RedactUrlCredentialsWithLegacyPiiGate.Should().Be(expected);
     }
 
+    [Theory]
+    [InlineData(true, false, false, false)]
+    [InlineData(true, true, false, true)]
+    [InlineData(true, false, true, true)]
+    [InlineData(false, true, false, false)]
+    [InlineData(false, false, true, false)]
+    public void AttachServerNameWithLegacyPiiGate_RequiresSendDefaultPiiOrDataCollection(
+        bool attachServerName, bool sendDefaultPii, bool configureDataCollection, bool expected)
+    {
+        var options = new SentryOptions { AttachServerName = attachServerName, SendDefaultPii = sendDefaultPii };
+        if (configureDataCollection)
+        {
+            options.ConfigureDataCollection();
+        }
+
+        Resolver(options).AttachServerNameWithLegacyPiiGate.Should().Be(expected);
+    }
+
     [Fact]
     public void HeadersWithLegacyPiiGate_ConfiguredDataCollectionDefaults_AreDenyList()
     {
