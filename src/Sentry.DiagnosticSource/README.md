@@ -33,20 +33,17 @@ After initializing the SDK, it will subscribe to the currently implemented integ
 
 ### Known limitations
 
-#### Errors raised while reading results aren't linked to the failing query
+#### Errors raised while reading results leave the query span `ok`
 
-SqlClient only emits diagnostic events from `SqlConnection`, `SqlCommand` and `SqlTransaction`, not from `SqlDataReader`. When a statement has an `OUTPUT` clause, or follows a statement that returns rows, SQL Server can report an error only while the results are being read. `ExecuteReader()` then returns successfully and the exception is thrown later, by `SqlDataReader.Read()` or `NextResult()`.
+SqlClient only emits diagnostic events from `SqlConnection`, `SqlCommand` and `SqlTransaction`, not from `SqlDataReader`. When SQL Server reports an error after it has started returning results, `ExecuteReader()` returns successfully and the exception is thrown later, by `SqlDataReader.Read()` or `NextResult()`. That happens with a statement that has an `OUTPUT` clause, a statement that follows one that returns rows, or a `SELECT` that fails on a row.
 
-In that case:
-
-* The `db.query` span for the command finishes with an `ok` status rather than an error status.
-* If the exception reaches Sentry, it isn't linked to the query that caused it.
+In that case, the `db.query` span for the command finishes with an `ok` status rather than an error status.
 
 Entity Framework Core 7 and later is affected by default on SQL Server, because it saves changes with `OUTPUT` clauses. Microsoft has no plans to change this in SqlClient: see [dotnet/SqlClient#1839](https://github.com/dotnet/SqlClient/issues/1839).
 
 #### SqlClient spans aren't available on .NET Framework
 
-SqlClient doesn't emit diagnostic events on .NET Framework, so this package creates no `db.connection` or `db.query` spans for SqlClient there. See [dotnet/SqlClient#1529](https://github.com/dotnet/SqlClient/issues/1529#issuecomment-1063166442).
+This package doesn't create `db.connection` or `db.query` spans for SqlClient on .NET Framework.
 
 ### Screenshots
 
