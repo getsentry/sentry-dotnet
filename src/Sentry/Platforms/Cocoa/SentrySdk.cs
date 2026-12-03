@@ -319,14 +319,16 @@ public static partial class SentrySdk
                 return evt;
             }
 
+            // sentry-cocoa records its own before_send discard when we return null
             var sentryEvent = evt.ToSentryEvent();
-            if (SentryEventHelper.ProcessEvent(sentryEvent, manualProcessors, null, options, DataCategory.Error)
+            if (SentryEventHelper.ProcessEvent(sentryEvent, manualProcessors, null, options, DataCategory.Error,
+                    recordDiscards: false)
                 is not { } processedEvent)
             {
                 return null;
             }
 
-            processedEvent = SentryEventHelper.DoBeforeSend(processedEvent, new SentryHint(), options);
+            processedEvent = SentryEventHelper.DoBeforeSend(processedEvent, new SentryHint(), options, recordDiscards: false);
             if (processedEvent == null)
             {
                 return null;

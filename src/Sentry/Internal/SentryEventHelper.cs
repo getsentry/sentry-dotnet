@@ -5,7 +5,7 @@ namespace Sentry.Internal;
 internal static class SentryEventHelper
 {
     public static SentryEvent? ProcessEvent(SentryEvent? evt, IEnumerable<ISentryEventProcessor> processors,
-        SentryHint? hint, SentryOptions options, DataCategory dataCategory)
+        SentryHint? hint, SentryOptions options, DataCategory dataCategory, bool recordDiscards = true)
     {
         if (evt == null)
         {
@@ -27,14 +27,20 @@ internal static class SentryEventHelper
             }
             catch (Exception e)
             {
-                options.ClientReportRecorder.RecordDiscardedEvent(DiscardReason.CallbackError, dataCategory);
+                if (recordDiscards)
+                {
+                    options.ClientReportRecorder.RecordDiscardedEvent(DiscardReason.CallbackError, dataCategory);
+                }
                 options.LogError(e, "Event processor {0} threw an exception. The event will be dropped.", processor.GetType().Name);
                 return null;
             }
 
             if (processedEvent == null)
             {
-                options.ClientReportRecorder.RecordDiscardedEvent(DiscardReason.EventProcessor, dataCategory);
+                if (recordDiscards)
+                {
+                    options.ClientReportRecorder.RecordDiscardedEvent(DiscardReason.EventProcessor, dataCategory);
+                }
                 options.LogInfo("Event dropped by processor {0}", processor.GetType().Name);
                 break;
             }
@@ -42,7 +48,8 @@ internal static class SentryEventHelper
         return processedEvent;
     }
 
-    public static SentryEvent? DoBeforeSend(SentryEvent? @event, SentryHint hint, SentryOptions options)
+    public static SentryEvent? DoBeforeSend(SentryEvent? @event, SentryHint hint, SentryOptions options,
+        bool recordDiscards = true)
     {
         if (@event is null || options.BeforeSendInternal is null)
         {
@@ -55,13 +62,19 @@ internal static class SentryEventHelper
             @event = options.BeforeSendInternal?.Invoke(@event, hint);
             if (@event == null) // Rejected event
             {
-                options.ClientReportRecorder.RecordDiscardedEvent(DiscardReason.BeforeSend, DataCategory.Error);
+                if (recordDiscards)
+                {
+                    options.ClientReportRecorder.RecordDiscardedEvent(DiscardReason.BeforeSend, DataCategory.Error);
+                }
                 options.LogInfo("Event dropped by BeforeSend callback.");
             }
         }
         catch (Exception e)
         {
-            options.ClientReportRecorder.RecordDiscardedEvent(DiscardReason.CallbackError, DataCategory.Error);
+            if (recordDiscards)
+            {
+                options.ClientReportRecorder.RecordDiscardedEvent(DiscardReason.CallbackError, DataCategory.Error);
+            }
             options.LogError(e, "The BeforeSend callback threw an exception. The event will be dropped.");
             return null;
         }

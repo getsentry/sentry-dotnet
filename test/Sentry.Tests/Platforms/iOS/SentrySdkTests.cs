@@ -510,6 +510,28 @@ public class SentrySdkTests
         native.ServerName.Should().Be("filtered");
     }
 
+    [Theory]
+    [InlineData("Options", false)]
+    [InlineData("Options", true)]
+    [InlineData("BeforeSend", false)]
+    [InlineData("BeforeSend", true)]
+    public void ProcessOnBeforeSend_ApplicationFilterDropsEvent_LeavesDiscardToNativeSdk(string registration, bool throws)
+    {
+        var options = new SentryOptions();
+        var recorder = Substitute.For<IClientReportRecorder>();
+        options.ClientReportRecorder = recorder;
+        var scope = new Scope(options);
+        RegisterFilter(options, scope, registration,
+            _ => throws ? throw new InvalidOperationException("callback failed") : null!);
+        using var native = new CocoaSdk.SentryObjCEvent();
+
+        var result = SentrySdk.ProcessOnBeforeSend(options, native, CreateHub(scope));
+
+        result.Should().BeNull();
+        recorder.DidNotReceive().RecordDiscardedEvent(
+            Arg.Any<DiscardReason>(), Arg.Any<DataCategory>(), Arg.Any<int>());
+    }
+
     private static object ReplaySnapshot(CocoaSdk.SentryObjCReplayOptions replay) => new
     {
         replay.SessionSampleRate,
