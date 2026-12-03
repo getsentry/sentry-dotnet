@@ -181,14 +181,20 @@ internal static class MauiDeviceData
         {
             MainThread.BeginInvokeOnMainThread(() =>
             {
-                TryReadDisplayInfo(logger);
-                Volatile.Write(ref RefreshPending, 0);
+                try
+                {
+                    TryReadDisplayInfo(logger);
+                }
+                finally
+                {
+                    Volatile.Write(ref RefreshPending, 0);
+                }
             });
         }
-        catch
+        catch (Exception ex)
         {
             Volatile.Write(ref RefreshPending, 0);
-            throw;
+            logger?.LogError(ex, "Error scheduling a refresh of the MAUI display information.");
         }
     }
 
@@ -203,6 +209,8 @@ internal static class MauiDeviceData
             logger?.LogError(ex, "Error refreshing the MAUI display information.");
         }
     }
+
+    internal static void ClearLastDisplayInfo() => Volatile.Write(ref LastDisplayInfo, null);
 
     private static DisplayInfo ReadDisplayInfo()
     {

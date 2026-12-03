@@ -24,6 +24,7 @@ internal class ScreenshotAttachmentContent : IAttachmentContent
 
 #if __IOS__
     private static readonly TimeSpan MainThreadTimeout = TimeSpan.FromSeconds(1);
+    private static Task<Stream>? AbandonedCapture;
 #endif
 
     public ScreenshotAttachmentContent(SentryMauiOptions options)
@@ -75,16 +76,30 @@ internal class ScreenshotAttachmentContent : IAttachmentContent
         }
         else
         {
+            if (Volatile.Read(ref AbandonedCapture) is { IsCompleted: false })
+            {
+                _options.LogWarning("The main thread hasn't run the previous screenshot capture yet. Sending the event without a screenshot.");
+                return stream;
+            }
+
             // Screenshots have to be captured from the UI thread on iOS
+            var abandoned = new StrongBox<bool>();
             var capture = MainThread.InvokeOnMainThreadAsync(async () =>
             {
+                if (Volatile.Read(ref abandoned.Value))
+                {
+                    return Stream.Null;
+                }
+
                 var screen = await Screenshot.Default.CaptureAsync().ConfigureAwait(true);
 
                 return await screen.OpenReadAsync(ScreenshotFormat.Jpeg).ConfigureAwait(true);
             });
 
-            if (!capture.Wait(MainThreadTimeout))
+            if (Task.WaitAny([capture], MainThreadTimeout) == -1)
             {
+                Volatile.Write(ref abandoned.Value, true);
+                Volatile.Write(ref AbandonedCapture, capture);
                 _options.LogWarning("The main thread didn't capture the screenshot within {0} ms. Sending the event without it.",
                     MainThreadTimeout.TotalMilliseconds);
                 capture.ContinueWith(static late =>

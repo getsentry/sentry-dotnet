@@ -33,6 +33,25 @@ public class MauiDeviceDataTests
     }
 
     [Fact]
+    public async Task ApplyMauiDeviceData_OffMainThread_RefreshesLastDisplayInfoForLaterEvents()
+    {
+        for (var round = 0; round < 2; round++)
+        {
+            // Arrange
+            MauiDeviceData.ClearLastDisplayInfo();
+            await Task.Run(() => new Device().ApplyMauiDeviceData(null, null));
+            await Task.Run(() => MainThread.InvokeOnMainThreadAsync(() => { }));
+            var device = new Device();
+
+            // Act
+            await Task.Run(() => device.ApplyMauiDeviceData(null, null));
+
+            // Assert
+            device.ScreenResolution.Should().NotBeNull($"round {round} should apply the refreshed display info");
+        }
+    }
+
+    [Fact]
     public async Task ScreenshotAttachmentContent_OffMainThreadWhileMainThreadIsBlocked_GivesUpWithoutScreenshot()
     {
         // Arrange
@@ -40,13 +59,14 @@ public class MauiDeviceDataTests
         var content = new ScreenshotAttachmentContent(new SentryMauiOptions { Debug = true, DiagnosticLogger = logger });
 
         // Act
-        var stream = await RunOffMainThreadWhileMainThreadIsBlockedAsync(content.GetStream);
+        var streams = await RunOffMainThreadWhileMainThreadIsBlockedAsync(() => new[] { content.GetStream(), content.GetStream() });
 
         // Assert
-        stream.Should().NotBeNull();
-        stream.Length.Should().Be(0);
-        logger.Entries.Should().Contain(entry =>
-            entry.Level == SentryLevel.Warning && entry.Message.StartsWith("The main thread didn't capture the screenshot"));
+        streams.Should().NotBeNull();
+        streams.Should().AllSatisfy(stream => stream.Length.Should().Be(0));
+        logger.Entries.Where(entry => entry.Level == SentryLevel.Warning).Select(entry => entry.Message).Should().SatisfyRespectively(
+            first => first.Should().StartWith("The main thread didn't capture the screenshot"),
+            second => second.Should().StartWith("The main thread hasn't run the previous screenshot capture"));
     }
 
     private static async Task<T> RunOffMainThreadWhileMainThreadIsBlockedAsync<T>(Func<T> work) where T : class
