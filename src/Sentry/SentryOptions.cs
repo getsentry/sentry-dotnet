@@ -337,7 +337,7 @@ public class SentryOptions
     /// Superseded by <see cref="ConfigureDataCollection(Action{DataCollectionOptions})"/>. Once that has been called,
     /// integrations ignore this option, apart from the exceptions below. To keep what <c>SendDefaultPii = true</c>
     /// collects, call <see cref="ConfigureDataCollection()"/>, whose defaults collect every category with sensitive
-    /// keys filtered out.
+    /// keys filtered out. Unlike <c>SendDefaultPii = true</c>, it sanitizes database statements.
     /// </para>
     /// <para>
     /// The closest equivalent of <c>SendDefaultPii = false</c> is:
@@ -351,11 +351,13 @@ public class SentryOptions
     ///     dataCollection.GraphQL.Variables = false;
     /// });
     /// </code>
-    /// This still differs from <c>SendDefaultPii = false</c> in three ways. Failed HTTP request events include
+    /// This still differs from <c>SendDefaultPii = false</c> in four ways. Failed HTTP request events include
     /// headers: <see cref="DataCollectionOptions.HttpHeaders"/> sets one behavior for those and for the headers of
     /// incoming requests, and <c>SendDefaultPii = false</c> collected only the latter. They also include the URL
-    /// fragment, which follows <see cref="DataCollectionOptions.UrlQueryParams"/>. And database statements are
-    /// sanitized.
+    /// fragment, which follows <see cref="DataCollectionOptions.UrlQueryParams"/>. Database statements are
+    /// sanitized. And credentials in URLs that the app put in breadcrumbs or span descriptions, such as
+    /// <c>https://user:password@example.com</c>, are sent as they are. The SDK still removes them from the URLs
+    /// it records.
     /// </para>
     /// <para>
     /// Two behaviors still follow this option, whether or not <see cref="ConfigureDataCollection()"/> has been called:
