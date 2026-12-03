@@ -120,7 +120,16 @@ public static class VerifyExtensions
                 obj.AbsolutePath = null;
             }
 
-            writer.Serialize(JToken.FromObject(obj));
+            var frame = JObject.FromObject(obj);
+            if (obj.LineNumber is not null)
+            {
+                frame[nameof(obj.LineNumber)] = "_";
+            }
+            if (obj.ColumnNumber is not null)
+            {
+                frame[nameof(obj.ColumnNumber)] = "_";
+            }
+            writer.Serialize(frame);
         }
     }
 
