@@ -21,7 +21,9 @@ public static class Program
             options.Dsn = SamplesShared.Dsn;
 #endif
             options.AttachStacktrace = true;
-            options.ConfigureDataCollection(dataCollection => dataCollection.UserInfo = true); // Send Personal Identifiable information like the username of the user logged in to the device
+            options.ConfigureDataCollection(); // Send Personal Identifiable information like the username of the user logged in to the device
+            // To leave out the username and other user details, use this instead:
+            // options.ConfigureDataCollection(dataCollection => dataCollection.UserInfo = false);
         });
 
         try
