@@ -63,6 +63,12 @@ internal sealed class DataCollectionResolver(SentryOptions options)
     public KeyValueCollectionBehavior UrlFragmentWithLegacyPiiGate =>
         Configured?.UrlQueryParams ?? (SendDefaultPii ? DenyList : Off);
 
+    /// <summary>
+    /// Temporary bridge for redacting URL credentials in breadcrumbs and span descriptions without
+    /// <c>SendDefaultPii</c>; remove with it, see https://github.com/getsentry/sentry-dotnet/issues/5439
+    /// </summary>
+    public bool RedactUrlCredentialsWithLegacyPiiGate => Configured is null && !SendDefaultPii;
+
     public bool IncomingRequestBody => CollectsBody(HttpBodyTypes.IncomingRequest, legacyFallback: true);
 
     public bool OutgoingRequestBody => CollectsBody(HttpBodyTypes.OutgoingRequest, SendDefaultPii);

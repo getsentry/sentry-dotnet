@@ -358,12 +358,10 @@ public class SentryOptions
     /// sanitized.
     /// </para>
     /// <para>
-    /// A few behaviors still follow this option, whether or not <see cref="ConfigureDataCollection()"/> has been called:
+    /// Two behaviors still follow this option, whether or not <see cref="ConfigureDataCollection()"/> has been called:
     /// <list type="bullet">
     /// <item>The machine name is sent as <see cref="ServerName"/> only when this option is <c>true</c>. Set
     /// <see cref="ServerName"/> explicitly to keep sending it without this option.</item>
-    /// <item>When this option is <c>false</c>, URL credentials are redacted from breadcrumbs and span descriptions,
-    /// including ones the application set itself.</item>
     /// <item><c>Sentry.OpenTelemetry</c>'s <c>AddSentry</c> sets the user from the HTTP request only when this option
     /// is <c>true</c>.</item>
     /// </list>

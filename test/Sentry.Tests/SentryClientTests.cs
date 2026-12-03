@@ -367,12 +367,18 @@ public partial class SentryClientTests : IDisposable
     }
 
     [Theory]
-    [InlineData(false, "Visited https://[Filtered]@sentry.io in session")]
-    [InlineData(true, "Visited https://user@sentry.io in session")]
-    public void CaptureEvent_Redact_Breadcrumbs(bool sendDefaultPii, string expected)
+    [InlineData(false, false, "Visited https://[Filtered]@sentry.io in session")]
+    [InlineData(true, false, "Visited https://user@sentry.io in session")]
+    [InlineData(false, true, "Visited https://user@sentry.io in session")]
+    [InlineData(true, true, "Visited https://user@sentry.io in session")]
+    public void CaptureEvent_Redact_Breadcrumbs(bool sendDefaultPii, bool configureDataCollection, string expected)
     {
         // Act
         _fixture.SentryOptions.SendDefaultPii = sendDefaultPii;
+        if (configureDataCollection)
+        {
+            _fixture.SentryOptions.ConfigureDataCollection();
+        }
         var scope = new Scope(_fixture.SentryOptions);
         scope.AddBreadcrumb("Visited https://user@sentry.io in session");
         var @event = new SentryEvent();
@@ -1609,12 +1615,18 @@ public partial class SentryClientTests : IDisposable
     }
 
     [Theory]
-    [InlineData(false, "The URL: https://[Filtered]@sentry.io has PII data in it")]
-    [InlineData(true, "The URL: https://user@sentry.io has PII data in it")]
-    public void CaptureTransaction_Redact_Description(bool sendDefaultPii, string expected)
+    [InlineData(false, false, "The URL: https://[Filtered]@sentry.io has PII data in it")]
+    [InlineData(true, false, "The URL: https://user@sentry.io has PII data in it")]
+    [InlineData(false, true, "The URL: https://user@sentry.io has PII data in it")]
+    [InlineData(true, true, "The URL: https://user@sentry.io has PII data in it")]
+    public void CaptureTransaction_Redact_Description(bool sendDefaultPii, bool configureDataCollection, string expected)
     {
         // Arrange
         _fixture.SentryOptions.SendDefaultPii = sendDefaultPii;
+        if (configureDataCollection)
+        {
+            _fixture.SentryOptions.ConfigureDataCollection();
+        }
         var client = _fixture.GetSut();
         var original = new SentryTransaction(
             "test name",

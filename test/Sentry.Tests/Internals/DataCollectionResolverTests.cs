@@ -110,6 +110,23 @@ public class DataCollectionResolverTests
         }
     }
 
+    [Theory]
+    [InlineData(false, false, true)]
+    [InlineData(true, false, false)]
+    [InlineData(false, true, false)]
+    [InlineData(true, true, false)]
+    public void RedactUrlCredentialsWithLegacyPiiGate_OnlyWithoutSendDefaultPiiOrDataCollection(
+        bool sendDefaultPii, bool configureDataCollection, bool expected)
+    {
+        var options = new SentryOptions { SendDefaultPii = sendDefaultPii };
+        if (configureDataCollection)
+        {
+            options.ConfigureDataCollection();
+        }
+
+        Resolver(options).RedactUrlCredentialsWithLegacyPiiGate.Should().Be(expected);
+    }
+
     [Fact]
     public void HeadersWithLegacyPiiGate_ConfiguredDataCollectionDefaults_AreDenyList()
     {
