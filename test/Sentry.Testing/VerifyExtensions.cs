@@ -106,8 +106,6 @@ public static class VerifyExtensions
         {
             obj.FunctionId = obj.FunctionId is null ? null : 1;
             obj.InstructionAddress = obj.InstructionAddress is null ? null : 2;
-            obj.LineNumber = obj.LineNumber is null ? null : 1;
-            obj.ColumnNumber = obj.ColumnNumber is null ? null : 1;
             obj.Package = obj.Package.Replace(PackageRegex, "=SCRUBBED");
 
             if (RuntimeInfo.GetRuntime().IsMono())
@@ -122,7 +120,16 @@ public static class VerifyExtensions
                 obj.AbsolutePath = null;
             }
 
-            writer.Serialize(JToken.FromObject(obj));
+            var frame = JObject.FromObject(obj);
+            if (obj.LineNumber is not null)
+            {
+                frame[nameof(obj.LineNumber)] = "_";
+            }
+            if (obj.ColumnNumber is not null)
+            {
+                frame[nameof(obj.ColumnNumber)] = "_";
+            }
+            writer.Serialize(frame);
         }
     }
 
