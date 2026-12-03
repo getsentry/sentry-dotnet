@@ -171,7 +171,10 @@ public interface IHub : ISentryClient, ISentryScopeManager
     /// Captures feedback from the user.
     /// </summary>
     /// <param name="feedback">The feedback to send to Sentry.</param>
-    /// <param name="result">A <see cref="CaptureFeedbackResult"/> indicating either success or a specific error</param>
+    /// <param name="result">
+    /// A <see cref="CaptureFeedbackResult"/> indicating either success or a specific error.
+    /// <see cref="CaptureFeedbackResult.Success"/> means the feedback was queued for sending, not that it was delivered to Sentry.
+    /// </param>
     /// <param name="configureScope">Callback method to configure the scope.</param>
     /// <param name="hint">
     /// An optional hint providing high-level context for the source of the event, including attachments
