@@ -91,11 +91,15 @@ internal static class MauiDeviceData
             }
             else
             {
+                var read = RefreshDisplayInfo(logger);
+                if (read != Volatile.Read(ref TimedOutRead) && !read.Wait(DisplayInfoTimeout))
+                {
+                    Volatile.Write(ref TimedOutRead, read);
+                }
                 if (Volatile.Read(ref LastDisplayInfo) is { } lastDisplayInfo)
                 {
                     device.ApplyDisplayInfo(lastDisplayInfo.Value);
                 }
-                RefreshDisplayInfo(logger);
             }
 #elif ANDROID
             device.ApplyAndroidDisplayInfo();
@@ -161,20 +165,28 @@ internal static class MauiDeviceData
 #endif
 
 #if MACCATALYST || IOS
+    private static readonly TimeSpan DisplayInfoTimeout = TimeSpan.FromMilliseconds(10);
     private static StrongBox<DisplayInfo>? LastDisplayInfo;
-    private static int RefreshPending;
+    private static TaskCompletionSource? PendingRead;
+    private static Task? TimedOutRead;
 
-    internal static void RefreshDisplayInfo(IDiagnosticLogger? logger)
+    internal static Task RefreshDisplayInfo(IDiagnosticLogger? logger)
     {
         if (MainThread.IsMainThread)
         {
             TryReadDisplayInfo(logger);
-            return;
+            return Task.CompletedTask;
         }
 
-        if (Interlocked.Exchange(ref RefreshPending, 1) == 1)
+        if (Volatile.Read(ref PendingRead) is { } pending)
         {
-            return;
+            return pending.Task;
+        }
+
+        var read = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        if (Interlocked.CompareExchange(ref PendingRead, read, null) is { } raced)
+        {
+            return raced.Task;
         }
 
         try
@@ -187,15 +199,23 @@ internal static class MauiDeviceData
                 }
                 finally
                 {
-                    Volatile.Write(ref RefreshPending, 0);
+                    CompleteRead(read);
                 }
             });
         }
         catch (Exception ex)
         {
-            Volatile.Write(ref RefreshPending, 0);
+            CompleteRead(read);
             logger?.LogError(ex, "Error scheduling a refresh of the MAUI display information.");
         }
+
+        return read.Task;
+    }
+
+    private static void CompleteRead(TaskCompletionSource read)
+    {
+        Interlocked.CompareExchange(ref PendingRead, null, read);
+        read.TrySetResult();
     }
 
     private static void TryReadDisplayInfo(IDiagnosticLogger? logger)

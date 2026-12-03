@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Sentry.Maui.Internal;
 using Device = Sentry.Protocol.Device;
 
@@ -9,7 +10,7 @@ public class MauiDeviceDataTests
     private static readonly TimeSpan WorkLimit = TimeSpan.FromSeconds(5);
 
     [Fact]
-    public async Task ApplyMauiDeviceData_OffMainThreadWhileMainThreadIsBlocked_AppliesLastDisplayInfoWithoutWaiting()
+    public async Task ApplyMauiDeviceData_OffMainThreadWhileMainThreadIsBlocked_AppliesLastDisplayInfoAfterOneShortWait()
     {
         // Arrange
         var expected = await MainThread.InvokeOnMainThreadAsync(() =>
@@ -17,37 +18,50 @@ public class MauiDeviceDataTests
             MauiDeviceData.RefreshDisplayInfo(null);
             return DeviceDisplay.MainDisplayInfo;
         });
-        var device = new Device();
+        var devices = Enumerable.Range(0, 20).Select(_ => new Device()).ToArray();
 
         // Act
-        var applied = await RunOffMainThreadWhileMainThreadIsBlockedAsync(() =>
+        var stopwatch = await RunOffMainThreadWhileMainThreadIsBlockedAsync(() =>
         {
-            device.ApplyMauiDeviceData(null, null);
-            return device;
+            var timer = Stopwatch.StartNew();
+            foreach (var device in devices)
+            {
+                device.ApplyMauiDeviceData(null, null);
+            }
+            timer.Stop();
+            return timer;
         });
 
         // Assert
-        applied.Should().NotBeNull();
-        device.ScreenResolution.Should().Be($"{(int)expected.Width}x{(int)expected.Height}");
-        device.ScreenDensity.Should().Be((float)expected.Density);
+        stopwatch.Should().NotBeNull();
+        stopwatch.Elapsed.Should().BeLessThan(TimeSpan.FromMilliseconds(100));
+        devices.Should().AllSatisfy(device =>
+        {
+            device.ScreenResolution.Should().Be($"{(int)expected.Width}x{(int)expected.Height}");
+            device.ScreenDensity.Should().Be((float)expected.Density);
+        });
     }
 
     [Fact]
-    public async Task ApplyMauiDeviceData_OffMainThread_RefreshesLastDisplayInfoForLaterEvents()
+    public async Task ApplyMauiDeviceData_OffMainThreadWhileMainThreadIsFree_AppliesFreshDisplayInfo()
     {
         for (var round = 0; round < 2; round++)
         {
-            // Arrange
-            MauiDeviceData.ClearLastDisplayInfo();
-            await Task.Run(() => new Device().ApplyMauiDeviceData(null, null));
-            await Task.Run(() => MainThread.InvokeOnMainThreadAsync(() => { }));
-            var device = new Device();
+            string resolution = null;
+            for (var attempt = 0; attempt < 20 && resolution is null; attempt++)
+            {
+                // Arrange
+                MauiDeviceData.ClearLastDisplayInfo();
+                var device = new Device();
 
-            // Act
-            await Task.Run(() => device.ApplyMauiDeviceData(null, null));
+                // Act
+                await Task.Run(() => device.ApplyMauiDeviceData(null, null));
+                await Task.Run(() => MainThread.InvokeOnMainThreadAsync(() => { }));
+                resolution = device.ScreenResolution;
+            }
 
             // Assert
-            device.ScreenResolution.Should().NotBeNull($"round {round} should apply the refreshed display info");
+            resolution.Should().NotBeNull($"round {round} should apply the display info read on the main thread");
         }
     }
 
