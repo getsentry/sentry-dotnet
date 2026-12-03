@@ -106,6 +106,8 @@ public static class VerifyExtensions
         {
             obj.FunctionId = obj.FunctionId is null ? null : 1;
             obj.InstructionAddress = obj.InstructionAddress is null ? null : 2;
+            obj.LineNumber = obj.LineNumber is null ? null : 1;
+            obj.ColumnNumber = obj.ColumnNumber is null ? null : 1;
             obj.Package = obj.Package.Replace(PackageRegex, "=SCRUBBED");
 
             if (RuntimeInfo.GetRuntime().IsMono())
