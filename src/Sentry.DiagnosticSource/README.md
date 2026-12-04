@@ -31,6 +31,20 @@ NOTE: This setup is not required if your project targets .NET Core 3 or Greater 
 
 After initializing the SDK, it will subscribe to the currently implemented integrations and start creating spans once metrified events starts to get invoked.
 
+### Known limitations
+
+#### Errors raised while reading results leave the query span `ok`
+
+SqlClient only emits diagnostic events from `SqlConnection`, `SqlCommand` and `SqlTransaction`, not from `SqlDataReader`. When SQL Server reports an error after it has started returning results, `ExecuteReader()` returns successfully and the exception is thrown later, by `SqlDataReader.Read()` or `NextResult()`. That happens with a statement that has an `OUTPUT` clause, a statement that follows one that returns rows, or a `SELECT` that fails on a row.
+
+In that case, the `db.query` span for the command finishes with an `ok` status rather than an error status.
+
+Entity Framework Core 7 and later is affected by default on SQL Server, because it saves changes with `OUTPUT` clauses. Microsoft has no plans to change this in SqlClient: see [dotnet/SqlClient#1839](https://github.com/dotnet/SqlClient/issues/1839).
+
+#### SqlClient spans aren't available on .NET Framework
+
+This package doesn't create `db.connection` or `db.query` spans for SqlClient on .NET Framework.
+
 ### Screenshots
 
 ![Transaction with database events that came from the Diagnostic Source integration](.assets/transaction_with_ds_integration.png)
