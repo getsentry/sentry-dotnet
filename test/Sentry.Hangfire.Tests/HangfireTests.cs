@@ -1,4 +1,5 @@
 using Hangfire;
+using Hangfire.Common;
 
 namespace Sentry.Hangfire.Tests;
 
@@ -101,24 +102,47 @@ public class HangfireTests : IClassFixture<HangfireFixture>
             Arg.Any<TimeSpan?>(), Arg.Any<Scope?>(), Arg.Any<Action<SentryMonitorOptions>?>());
     }
 
-    // In this class so it runs serially with the fixture's jobs, which would also pick up the filter it adds
+    // In this class so it runs serially with the fixture's jobs, which would also pick up the filters it adds
     [Fact]
     public void UseSentry_ConfigureOptions_AddsFilterWithOptions()
     {
         var configuration = Substitute.For<IGlobalConfiguration>();
+
+        var addedFilters = AddedSentryFilters(() => configuration.UseSentry(options => options.SendMonitorConfig = false));
+
+        addedFilters.Select(filter => filter.Instance).OfType<SentryServerFilter>()
+            .Should().ContainSingle().Which.Options.SendMonitorConfig.Should().BeFalse();
+        addedFilters.Should().ContainSingle(filter => filter.Instance is SentryJobScopeCloser)
+            .Which.Order.Should().Be(int.MaxValue);
+    }
+
+    [Fact]
+    public void UseSentry_NoOptions_AddsFilterAndScopeCloser()
+    {
+        var configuration = Substitute.For<IGlobalConfiguration>();
+
+        var addedFilters = AddedSentryFilters(() => configuration.UseSentry());
+
+        addedFilters.Should().ContainSingle(filter => filter.Instance is SentryServerFilter);
+        addedFilters.Should().ContainSingle(filter => filter.Instance is SentryJobScopeCloser)
+            .Which.Order.Should().Be(int.MaxValue);
+    }
+
+    private static List<JobFilter> AddedSentryFilters(Action useSentry)
+    {
         var existingFilters = SentryFilters().ToList();
 
-        configuration.UseSentry(options => options.SendMonitorConfig = false);
+        useSentry();
 
         var addedFilters = SentryFilters().Except(existingFilters).ToList();
         foreach (var filter in addedFilters)
         {
-            GlobalJobFilters.Filters.Remove(filter);
+            GlobalJobFilters.Filters.Remove(filter.Instance);
         }
-        addedFilters.Should().ContainSingle().Which.Options.SendMonitorConfig.Should().BeFalse();
+        return addedFilters;
 
-        static IEnumerable<SentryServerFilter> SentryFilters() =>
-            GlobalJobFilters.Filters.Select(filter => filter.Instance).OfType<SentryServerFilter>();
+        static IEnumerable<JobFilter> SentryFilters() =>
+            GlobalJobFilters.Filters.Where(filter => filter.Instance is SentryServerFilter or SentryJobScopeCloser);
     }
 
     [Fact]

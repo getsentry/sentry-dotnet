@@ -1,5 +1,7 @@
+using System.Runtime.CompilerServices;
 using Hangfire.Common;
 using Hangfire.Server;
+using Hangfire.States;
 using Hangfire.Storage;
 using Sentry.Extensibility;
 using Sentry.Infrastructure;
@@ -22,6 +24,7 @@ internal class SentryServerFilter : IServerFilter
     private readonly ISystemClock _clock;
     private readonly object _recurringJobSlugsLock = new();
     private RecurringJobSlugs? _recurringJobSlugs;
+    private readonly AsyncLocal<(string JobId, IDisposable Scope)?> _jobScope = new();
 
     internal SentryHangfireOptions Options => _options;
 
@@ -41,6 +44,8 @@ internal class SentryServerFilter : IServerFilter
 
     public void OnPerforming(PerformingContext context)
     {
+        PushJobScope(context.BackgroundJob.Id);
+
         var (monitorSlug, recurringJobId) = GetMonitorSlug(context);
         if (monitorSlug is null)
         {
@@ -70,6 +75,41 @@ internal class SentryServerFilter : IServerFilter
         // This might happen if a Hangfire job failed at least once, with automatic retries configured.
         context.Items[SentryCheckInIdKey] = checkInId;
         context.Items[SentryMonitorSlugKey] = monitorSlug;
+    }
+
+    // The scope outlives OnPerformed because Hangfire logs a job's failure later, while electing its next state
+    private void PushJobScope(string jobId)
+    {
+        _jobScope.Value?.Scope.Dispose();
+
+        var parentScope = GetCurrentScope();
+        var jobScope = _hub.PushScope();
+
+        // PushScope doesn't push in global mode or when the scope is locked, so don't reset the shared scope's trace
+        if (GetCurrentScope() is { } scope && !ReferenceEquals(scope, parentScope))
+        {
+            _hub.ContinueTrace((string?)null, null);
+        }
+
+        _jobScope.Value = (jobId, jobScope);
+    }
+
+    private Scope? GetCurrentScope()
+    {
+        var current = new StrongBox<Scope?>();
+        _hub.ConfigureScope(static (scope, current) => current.Value = scope, current);
+        return current.Value;
+    }
+
+    internal void CloseJobScope(ApplyStateContext context)
+    {
+        if (context.OldStateName == ProcessingState.StateName
+            && _jobScope.Value is { } jobScope
+            && jobScope.JobId == context.BackgroundJob.Id)
+        {
+            jobScope.Scope.Dispose();
+            _jobScope.Value = null;
+        }
     }
 
     // The recurring job ID is set only when MonitorAllRecurringJobs supplies the slug.

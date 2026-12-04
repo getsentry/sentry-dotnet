@@ -15,7 +15,7 @@ public static class GlobalConfigurationExtensions
     /// <returns></returns>
     public static IGlobalConfiguration UseSentry(this IGlobalConfiguration configuration)
     {
-        configuration.UseFilter(new SentryServerFilter());
+        SentryJobScopeCloser.AddTo(GlobalJobFilters.Filters, new SentryServerFilter());
         return configuration;
     }
 
@@ -35,7 +35,7 @@ public static class GlobalConfigurationExtensions
 
         var options = new SentryHangfireOptions();
         configureOptions(options);
-        configuration.UseFilter(new SentryServerFilter(null, null, options));
+        SentryJobScopeCloser.AddTo(GlobalJobFilters.Filters, new SentryServerFilter(null, null, options));
         return configuration;
     }
 
@@ -50,7 +50,7 @@ public static class GlobalConfigurationExtensions
     internal static IGlobalConfiguration UseSentry(this IGlobalConfiguration configuration, IHub hub, IDiagnosticLogger logger,
         SentryHangfireOptions? options = null)
     {
-        configuration.UseFilter(new SentryServerFilter(hub, logger, options));
+        SentryJobScopeCloser.AddTo(GlobalJobFilters.Filters, new SentryServerFilter(hub, logger, options));
         return configuration;
     }
 }
