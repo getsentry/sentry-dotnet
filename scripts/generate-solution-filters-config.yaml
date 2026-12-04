@@ -21,6 +21,7 @@ groupConfigs:
     - "**/*Ios.csproj"
     - "**/*Cocoa*.csproj"
     - "**/*MacCatalyst.csproj"
+    - "**/*Tvos.csproj"
   windowsOnly:
     # .NET Framework projects
     - "**/*.AspNet.csproj"
@@ -38,6 +39,7 @@ groupConfigs:
     - "**/*Android*.csproj"
     - "**/*Ios*.csproj"
     - "**/*MacCatalyst*.csproj"
+    - "**/*Tvos*.csproj"
     - "**/*Maui*.csproj"
   # The build workflow builds these in its own job, off the critical path
   appSamples:
@@ -46,6 +48,8 @@ groupConfigs:
     - "**/Sentry.Samples.MacCatalyst.csproj"
     - "**/Sentry.Samples.MacOS.csproj"
     - "**/Sentry.Samples.Maui.csproj"
+    - "**/Sentry.Samples.Maui.MacOS.csproj"
+    - "**/Sentry.Samples.Tvos.csproj"
   # The packages the integration tests use, which the build workflow's integration-test job builds and packs
   integrationTestPackages:
     - "**/Sentry.csproj"
@@ -255,6 +259,7 @@ filterConfigs:
         - "samples/**/*Android.csproj"
         - "samples/**/*Ios.csproj"
         - "samples/**/*MacCatalyst.csproj"
+        - "samples/**/*Tvos.csproj"
         - "samples/**/*Maui.csproj"
         - "src/**/Sentry.csproj"
         - "src/**/Sentry.Analyzers.csproj"

@@ -121,7 +121,7 @@ internal partial class BindableSentryOptions
 #if ANDROID
         Android.ApplyTo(options.Android);
         Native.ApplyTo(options.Native);
-#elif __IOS__
+#elif COCOA
         Native.ApplyTo(options.Native);
 #endif
     }

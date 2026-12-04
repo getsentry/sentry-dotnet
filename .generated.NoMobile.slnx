@@ -107,6 +107,7 @@
     <Project Path="samples/Sentry.Samples.Log4Net/Sentry.Samples.Log4Net.csproj" />
     <Project Path="samples/Sentry.Samples.MacCatalyst/Sentry.Samples.MacCatalyst.csproj" />
     <Project Path="samples/Sentry.Samples.MacOS/Sentry.Samples.MacOS.csproj" />
+    <Project Path="samples/Sentry.Samples.Maui.MacOS/Sentry.Samples.Maui.MacOS.csproj" />
     <Project Path="samples/Sentry.Samples.Maui/Sentry.Samples.Maui.csproj">
       <Deploy Solution="Debug|Any CPU" />
     </Project>
@@ -120,6 +121,7 @@
     <Project Path="samples/Sentry.Samples.OpenTelemetry.MongoDB/Sentry.Samples.OpenTelemetry.MongoDB.csproj" />
     <Project Path="samples/Sentry.Samples.Quartz/Sentry.Samples.Quartz.csproj" />
     <Project Path="samples/Sentry.Samples.Serilog/Sentry.Samples.Serilog.csproj" />
+    <Project Path="samples/Sentry.Samples.Tvos/Sentry.Samples.Tvos.csproj" />
   </Folder>
   <Folder Name="/scripts/">
     <File Path="scripts/accept-verifier-changes.ps1" />

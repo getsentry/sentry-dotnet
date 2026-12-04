@@ -29,9 +29,9 @@ internal class DefaultSentryHttpClientFactory : ISentryHttpClientFactory
         {
             if (options.HttpProxy is not null)
             {
-                // [CA1416] This call site is reachable on: 'ios' 10.0 and later, 'maccatalyst' 10.0 and later. 'HttpClientHandler.Proxy' is unsupported on: 'ios' all versions, 'maccatalyst' all versions.
+                // [CA1416] 'HttpClientHandler.Proxy' is unsupported on: 'ios', 'maccatalyst' and 'tvos' all versions.
 #if NET6_0_OR_GREATER
-                if (!OperatingSystem.IsIOS() && !OperatingSystem.IsMacCatalyst())
+                if (!OperatingSystem.IsIOS() && !OperatingSystem.IsMacCatalyst() && !OperatingSystem.IsTvOS())
 #endif
                 {
                     httpClientHandler.Proxy = options.HttpProxy;
@@ -50,7 +50,7 @@ internal class DefaultSentryHttpClientFactory : ISentryHttpClientFactory
                 options.LogWarning("No response compression supported by HttpClientHandler.");
             }
         }
-#if IOS
+#if IOS || TVOS
         if (handler is System.Net.Http.NSUrlSessionHandler nsUrlSessionHandler)
         {
             if (options.HttpProxy != null)

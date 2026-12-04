@@ -8,5 +8,9 @@ internal static class DeviceInfo
         public const string PlatformName = "iOS";
 #elif MACCATALYST
         public const string PlatformName = "Mac Catalyst";
+#elif TVOS
+        public const string PlatformName = "tvOS";
+#elif MACOS
+        public const string PlatformName = "macOS";
 #endif
 }

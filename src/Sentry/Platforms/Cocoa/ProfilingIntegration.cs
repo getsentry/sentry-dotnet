@@ -11,6 +11,12 @@ public class ProfilingIntegration : ISdkIntegration
     /// <inheritdoc/>
     public void Register(IHub hub, SentryOptions options)
     {
+#if TVOS
+        if (options.IsProfilingEnabled)
+        {
+            options.LogWarning("Profiling is not supported on tvOS.");
+        }
+#else
         if (options.IsProfilingEnabled)
         {
             try
@@ -27,5 +33,6 @@ public class ProfilingIntegration : ISdkIntegration
         {
             options.LogInfo("Profiling Integration is disabled because profiling is disabled by configuration.");
         }
+#endif
     }
 }

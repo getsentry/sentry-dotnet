@@ -52,7 +52,7 @@ internal class ScreenshotAttachmentContent : IAttachmentContent
     {
         var stream = Stream.Null;
         // Not including this on Windows specific build because on WinUI this can deadlock.
-#if (__ANDROID__ || __IOS__)
+#if (__ANDROID__ || __IOS__ || MACOS)
         Stream CaptureScreenBlocking()
         {
             // This actually runs synchronously (returning Task.FromResult) on the following platforms:
@@ -117,6 +117,31 @@ internal class ScreenshotAttachmentContent : IAttachmentContent
             }
 
             stream = capture.ConfigureAwait(false).GetAwaiter().GetResult();
+        }
+#elif MACOS
+        if (Foundation.NSThread.IsMain)
+        {
+            stream = CaptureScreenBlocking();
+        }
+        else
+        {
+            // AppKit windows have to be captured from the main thread
+            Exception? error = null;
+            AppKit.NSApplication.SharedApplication.InvokeOnMainThread(() =>
+            {
+                try
+                {
+                    stream = CaptureScreenBlocking();
+                }
+                catch (Exception e)
+                {
+                    error = e;
+                }
+            });
+            if (error is not null)
+            {
+                System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(error).Throw();
+            }
         }
 #elif __ANDROID__
         // Capturing screenshots is not threadsafe on Android
