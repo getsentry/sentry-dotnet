@@ -352,6 +352,8 @@ public class SentryOptions
     /// });
     /// options.AttachServerName = false;
     /// </code>
+    /// Leave out the last line in ASP.NET and ASP.NET Core apps, whose events include the machine name with
+    /// <c>SendDefaultPii = false</c> too.
     /// This still differs from <c>SendDefaultPii = false</c> in four ways. Failed HTTP request events include
     /// headers: <see cref="DataCollectionOptions.HttpHeaders"/> sets one behavior for those and for the headers of
     /// incoming requests, and <c>SendDefaultPii = false</c> collected only the latter. They also include the URL

@@ -156,7 +156,7 @@ public class SentryLogTests
     [Fact]
     public void SetDefaultAttributes_OptionsServerName_SetsServerAddress()
     {
-        var options = new SentryOptions { ServerName = "my-server" };
+        var options = new SentryOptions { ServerName = "my-server", AttachServerName = false };
         var log = new SentryLog(Timestamp, TraceId, SentryLogLevel.Info, "message");
 
         log.SetDefaultAttributes(options, new Scope(options));
