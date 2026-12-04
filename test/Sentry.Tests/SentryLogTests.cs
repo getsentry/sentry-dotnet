@@ -156,7 +156,7 @@ public class SentryLogTests
     [Fact]
     public void SetDefaultAttributes_OptionsServerName_SetsServerAddress()
     {
-        var options = new SentryOptions { ServerName = "my-server" };
+        var options = new SentryOptions { ServerName = "my-server", AttachServerName = false };
         var log = new SentryLog(Timestamp, TraceId, SentryLogLevel.Info, "message");
 
         log.SetDefaultAttributes(options, new Scope(options));
@@ -167,12 +167,24 @@ public class SentryLogTests
     [Fact]
     public void SetDefaultAttributes_SendDefaultPii_SetsServerAddressToMachineName()
     {
-        var options = new SentryOptions { SendDefaultPii = true };
+        var options = new SentryOptions { AttachServerName = true, SendDefaultPii = true };
         var log = new SentryLog(Timestamp, TraceId, SentryLogLevel.Info, "message");
 
         log.SetDefaultAttributes(options, new Scope(options));
 
         log.Attributes.ShouldContain("server.address", Environment.MachineName);
+    }
+
+    [Fact]
+    public void SetDefaultAttributes_AttachServerNameFalse_OmitsServerAddress()
+    {
+        var options = new SentryOptions { AttachServerName = false, SendDefaultPii = true };
+        options.ConfigureDataCollection();
+        var log = new SentryLog(Timestamp, TraceId, SentryLogLevel.Info, "message");
+
+        log.SetDefaultAttributes(options, new Scope(options));
+
+        log.Attributes.ShouldNotContain<string>("server.address");
     }
 
     [Fact]

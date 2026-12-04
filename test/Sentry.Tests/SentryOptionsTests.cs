@@ -14,6 +14,17 @@ public partial class SentryOptionsTests
     }
 
     [Fact]
+    public void AttachServerName_Default_FalseOnlyOnMobile()
+    {
+        var sut = new SentryOptions();
+#if __MOBILE__
+        Assert.False(sut.AttachServerName);
+#else
+        Assert.True(sut.AttachServerName);
+#endif
+    }
+
+    [Fact]
     public void EnableBackpressureHandling_Default_True()
     {
         var sut = new SentryOptions();

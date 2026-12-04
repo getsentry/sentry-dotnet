@@ -70,12 +70,10 @@ internal class MainSentryEventProcessor : ISentryEventProcessor, ISdkProcessor
             {
                 @event.ServerName = _options.ServerName;
             }
-#pragma warning disable CS0618
-            else if (_options.SendDefaultPii)
+            else if (_options.DataCollectionResolver.AttachServerNameWithLegacyPiiGate)
             {
                 @event.ServerName = Environment.MachineName;
             }
-#pragma warning restore CS0618
         }
 
         @event.Level ??= SentryLevel.Error;
