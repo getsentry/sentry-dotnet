@@ -20,6 +20,8 @@ concurrency:
 jobs:
   classify:
     name: PR classifiers
+    # Submodule bumps always end as incomplete_snapshot: https://github.com/getsentry/sentry-dotnet/issues/6045
+    if: ${{ !(startsWith(github.head_ref, 'deps/modules/') && github.event.pull_request.head.repo.full_name == github.repository) }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
