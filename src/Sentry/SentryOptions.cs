@@ -18,7 +18,7 @@ using Sentry.Android;
 using Sentry.Android.AssemblyReader;
 #endif
 
-#if IOS || MACCATALYST
+#if COCOA
 using ObjCRuntime;
 using Sentry.Cocoa;
 #endif
@@ -176,7 +176,7 @@ public class SentryOptions
                 yield return new AutoSessionTrackingIntegration();
             }
 
-#if IOS || MACCATALYST
+#if COCOA
             if ((_defaultIntegrations & DefaultIntegrations.RuntimeMarshalManagedExceptionIntegration) != 0)
             {
                 yield return new RuntimeMarshalManagedExceptionIntegration();
@@ -1341,7 +1341,7 @@ public class SentryOptions
     /// </summary>
     internal Func<bool>? CrashedLastRun { get; set; }
 
-#if IOS || MACCATALYST
+#if COCOA
     // this event currently isn't being pushed from Android
     /// <summary>
     /// Delegate which is run with event information if the application crashed during last run.
@@ -1558,7 +1558,7 @@ public class SentryOptions
         _integrations = new();
 
         _defaultIntegrations = DefaultIntegrations.AutoSessionTrackingIntegration |
-#if IOS || MACCATALYST
+#if COCOA
                                DefaultIntegrations.RuntimeMarshalManagedExceptionIntegration |
 #else
                                DefaultIntegrations.AppDomainUnhandledExceptionIntegration |
@@ -1588,7 +1588,7 @@ public class SentryOptions
         var reader = new Lazy<IAndroidAssemblyReader?>(() => AndroidHelpers.GetAndroidAssemblyReader(DiagnosticLogger));
         AssemblyReader = name => reader.Value?.TryReadAssembly(name);
 
-#elif __IOS__
+#elif COCOA
         Native = new NativeOptions(this);
 #endif
 
@@ -1945,7 +1945,7 @@ public class SentryOptions
     public void DisableDuplicateEventDetection()
         => RemoveEventProcessor<DuplicateEventDetectionEventProcessor>();
 
-#if IOS || MACCATALYST
+#if COCOA
     /// <summary>
     /// Disables the capture of errors through <see cref="Runtime.MarshalManagedException"/>.
     /// </summary>
@@ -2015,7 +2015,7 @@ public class SentryOptions
     internal enum DefaultIntegrations
     {
         AutoSessionTrackingIntegration = 1 << 0,
-#if IOS || MACCATALYST
+#if COCOA
         RuntimeMarshalManagedExceptionIntegration = 1 << 1,
 #else
         AppDomainUnhandledExceptionIntegration = 1 << 1,
@@ -2076,7 +2076,7 @@ public class SentryOptions
         {
             return null;
         }
-#if IOS || ANDROID // on iOS or Android the app is already sandboxed so there's no risk of sending data from 1 app to another Sentry's DSN
+#if IOS || TVOS || ANDROID // on iOS, tvOS or Android the app is already sandboxed so there's no risk of sending data from 1 app to another Sentry's DSN
         return Path.Combine(CacheDirectoryPath, "Sentry");
 #else
         return Path.Combine(CacheDirectoryPath, "Sentry", Dsn.GetHashString());

@@ -282,7 +282,7 @@ internal class DebugStackTrace : SentryStackTrace
         _nativeDebugImages ??= _options is { InitNativeSdks: true, Native.EnableNdk: true }
             ? Sentry.Android.NativeDebugImages.Load(_options.DiagnosticLogger)
             : new();
-#elif __IOS__ || MACCATALYST
+#elif COCOA
         _nativeDebugImages ??= Sentry.Cocoa.C.LoadDebugImages(_options.DiagnosticLogger);
 #else
         if (!SentryNative.IsAvailable)
