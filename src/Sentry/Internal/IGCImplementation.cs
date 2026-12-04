@@ -6,6 +6,7 @@ namespace Sentry.Internal;
 internal interface IGCImplementation
 {
     public void RegisterForFullGCNotification(int maxGenerationThreshold, int largeObjectHeapThreshold);
+    public GCNotificationStatus WaitForFullGCApproach(TimeSpan timeout);
     public GCNotificationStatus WaitForFullGCComplete(TimeSpan timeout);
     public void CancelFullGCNotification();
     public long TotalAvailableMemoryBytes { get; }

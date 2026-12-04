@@ -12,6 +12,13 @@ internal class SystemGCImplementation : IGCImplementation
     public void RegisterForFullGCNotification(int maxGenerationThreshold, int largeObjectHeapThreshold) =>
         GC.RegisterForFullGCNotification(maxGenerationThreshold, largeObjectHeapThreshold);
 
+    public GCNotificationStatus WaitForFullGCApproach(TimeSpan timeout) =>
+#if NET8_0_OR_GREATER
+        GC.WaitForFullGCApproach(timeout);
+#else
+    GC.WaitForFullGCApproach((int)timeout.TotalMilliseconds);
+#endif
+
     public GCNotificationStatus WaitForFullGCComplete(TimeSpan timeout) =>
 #if NET8_0_OR_GREATER
         GC.WaitForFullGCComplete(timeout);

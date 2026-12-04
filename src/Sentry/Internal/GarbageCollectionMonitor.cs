@@ -19,11 +19,29 @@ internal sealed class GarbageCollectionMonitor
         try
         {
             gc.RegisterForFullGCNotification(MaxGenerationThreshold, LargeObjectHeapThreshold);
+            var timeout = TimeSpan.FromSeconds(1);
+            var gcApproached = false;
             while (!cancellationToken.IsCancellationRequested)
             {
-                if (gc.WaitForFullGCComplete(TimeSpan.FromSeconds(1)) == GCNotificationStatus.Succeeded)
+                // Wait for the approach notification before waiting for completion. Once a full GC has completed,
+                // WaitForFullGCComplete keeps returning Succeeded until the next approach is signaled, so waiting
+                // for completion alone would spin.
+                var status = gcApproached ? gc.WaitForFullGCComplete(timeout) : gc.WaitForFullGCApproach(timeout);
+                switch (status)
                 {
-                    onGarbageCollected?.Invoke();
+                    case GCNotificationStatus.Succeeded when gcApproached:
+                        gcApproached = false;
+                        onGarbageCollected?.Invoke();
+                        break;
+                    case GCNotificationStatus.Succeeded:
+                        gcApproached = true;
+                        break;
+                    case GCNotificationStatus.NotApplicable:
+                        // The registration is per process, so it gets cancelled if another monitor stops (e.g. when
+                        // the SDK is re-initialized). Register again instead of spinning on NotApplicable.
+                        gcApproached = false;
+                        gc.RegisterForFullGCNotification(MaxGenerationThreshold, LargeObjectHeapThreshold);
+                        break;
                 }
             }
         }
