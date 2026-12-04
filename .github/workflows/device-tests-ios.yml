@@ -146,13 +146,13 @@ jobs:
         id: first-integration-test-run
         continue-on-error: true
         timeout-minutes: 40
-        uses: getsentry/github-workflows/sentry-cli/integration-test@36529d71129a14967bea1fb81bcaf2a5943cf877 # 3.5.0
+        uses: getsentry/github-workflows/sentry-cli/integration-test@81aaeda66dce00e85113047badc5581f5a8f5540 # 3.6.0
         with:
           path: integration-test/ios.Tests.ps1
 
       - name: Retry Integration Tests (if previous failed to run)
         if: steps.first-integration-test-run.outcome == 'failure'
         timeout-minutes: 40
-        uses: getsentry/github-workflows/sentry-cli/integration-test@36529d71129a14967bea1fb81bcaf2a5943cf877 # 3.5.0
+        uses: getsentry/github-workflows/sentry-cli/integration-test@81aaeda66dce00e85113047badc5581f5a8f5540 # 3.6.0
         with:
           path: integration-test/ios.Tests.ps1
