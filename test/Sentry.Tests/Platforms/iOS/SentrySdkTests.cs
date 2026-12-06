@@ -394,6 +394,57 @@ public class SentrySdkTests
         native.User.UserId.Should().Be("user-id");
     }
 
+    [Theory]
+    [InlineData("BeforeSend")]
+    [InlineData("Options")]
+    [InlineData("Provider")]
+    public void ProcessOnBeforeSend_HubNotYetInitialized_RunsApplicationFilter(string registration)
+    {
+        var options = new SentryOptions();
+        var called = false;
+        RegisterFilter(options, new Scope(options), registration, evt =>
+        {
+            called = true;
+            evt.User.Email = null;
+            return evt;
+        });
+        using var user = new CocoaSdk.SentryObjCUser { Email = "private@example.com", UserId = "user-id" };
+        using var native = new CocoaSdk.SentryObjCEvent { User = user };
+
+        var result = SentrySdk.ProcessOnBeforeSend(options, native, DisabledHub.Instance);
+
+        called.Should().BeTrue();
+        result.Should().BeSameAs(native);
+        native.User.Email.Should().BeNull();
+        native.User.UserId.Should().Be("user-id");
+    }
+
+    [Theory]
+    [InlineData("BeforeSend")]
+    [InlineData("Options")]
+    [InlineData("Provider")]
+    public void ProcessOnBeforeSend_HubNotYetInitialized_ApplicationFilterDrops_DropsEvent(string registration)
+    {
+        var options = new SentryOptions();
+        RegisterFilter(options, new Scope(options), registration, _ => null!);
+        using var native = new CocoaSdk.SentryObjCEvent();
+
+        var result = SentrySdk.ProcessOnBeforeSend(options, native, DisabledHub.Instance);
+
+        result.Should().BeNull();
+    }
+
+    [Fact]
+    public void ProcessOnBeforeSend_HubNotYetInitialized_NoApplicationFilter_KeepsNativeEvent()
+    {
+        var options = new SentryOptions();
+        using var native = new CocoaSdk.SentryObjCEvent();
+
+        var result = SentrySdk.ProcessOnBeforeSend(options, native, DisabledHub.Instance);
+
+        result.Should().BeSameAs(native);
+    }
+
     [Fact]
     public void ProcessOnBeforeSend_ApplicationProcessors_RunBeforeBeforeSendInOrder()
     {
