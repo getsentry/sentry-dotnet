@@ -444,11 +444,11 @@ public class SentryOptions
     /// Whether to send <see cref="System.Environment.MachineName"/> as the <see cref="ServerName"/> when that isn't set.
     /// </summary>
     /// <remarks>
-    /// The default is <c>false</c> on Android, iOS and Mac Catalyst, where the machine name is the name of the user's
-    /// device, and <c>true</c> elsewhere. Until <see cref="ConfigureDataCollection()"/> is called, events and logs only
-    /// include it when <see cref="SendDefaultPii"/> is also <c>true</c>, except for events in ASP.NET and ASP.NET Core.
+    /// The default is <c>false</c> on Android and iOS, where the machine name is the name of the user's device, and
+    /// <c>true</c> elsewhere. Until <see cref="ConfigureDataCollection()"/> is called, events and logs only include it
+    /// when <see cref="SendDefaultPii"/> is also <c>true</c>, except for events in ASP.NET and ASP.NET Core.
     /// </remarks>
-#if __MOBILE__
+#if ANDROID || IOS
     public bool AttachServerName { get; set; }
 #else
     public bool AttachServerName { get; set; } = true;

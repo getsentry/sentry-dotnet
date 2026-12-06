@@ -17,7 +17,7 @@ public partial class SentryOptionsTests
     public void AttachServerName_Default_FalseOnlyOnMobile()
     {
         var sut = new SentryOptions();
-#if __MOBILE__
+#if ANDROID || IOS
         Assert.False(sut.AttachServerName);
 #else
         Assert.True(sut.AttachServerName);
