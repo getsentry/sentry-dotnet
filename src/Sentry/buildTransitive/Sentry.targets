@@ -202,11 +202,27 @@
     <SentryCLIUploadSymbolType Include="elf" />
   </ItemGroup>
 
+  <!-- Full trimming changes the debug IDs of the app's assemblies. Outside Apple and Android apps it runs during publish,
+       so only the published PDBs match. Partial trimming, the Blazor WebAssembly default, keeps the app's debug IDs. -->
+  <PropertyGroup Condition="
+      '$(PublishTrimmed)' == 'true'
+      and '$(TrimMode)' != 'partial'
+      and '$(PublishAot)' != 'true'
+      and '$(_IsPublishing)' == 'true'
+      and '$(PublishDir)' != ''
+      and '$(CopyOutputSymbolsToPublishDirectory)' != 'false'
+      and !('$(PublishSingleFile)' == 'true' and '$(DebugType)' == 'embedded')
+      and ($([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == '' or $([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows')">
+    <_SentryCLIUploadTrimmedPublish>true</_SentryCLIUploadTrimmedPublish>
+  </PropertyGroup>
+
   <!-- "Standard" managed build -->
   <PropertyGroup Condition="'$(SentryCLIUploadNativeAOT)' != 'true'">
     <SentryCLIUploadNativeAOT>false</SentryCLIUploadNativeAOT>
     <SentryCLIUploadDirectory>$(OutputPath)</SentryCLIUploadDirectory>
     <SentryCLIUploadAfterTargets>Build</SentryCLIUploadAfterTargets>
+    <SentryCLIUploadDirectory Condition="'$(_SentryCLIUploadTrimmedPublish)' == 'true'">$(PublishDir)</SentryCLIUploadDirectory>
+    <SentryCLIUploadAfterTargets Condition="'$(_SentryCLIUploadTrimmedPublish)' == 'true'">Publish</SentryCLIUploadAfterTargets>
   </PropertyGroup>
   <ItemGroup Condition="'$(SentryCLIUploadNativeAOT)' != 'true'">
     <SentryCLIUploadSymbolType Include="pdb" />
@@ -231,8 +247,10 @@
 
     <PropertyGroup>
       <SentryCLIUploadItems>$(SentryCLIUploadDirectory)</SentryCLIUploadItems>
+      <!-- The publish directory may contain spaces, and a trailing backslash would escape the closing quote -->
+      <SentryCLIUploadItems Condition="'$(_SentryCLIUploadTrimmedPublish)' == 'true'">&quot;$(SentryCLIUploadDirectory.TrimEnd('\/'))&quot;</SentryCLIUploadItems>
       <SentryCLIUploadItems Condition="'@(AndroidNativeSymbolFilesExceptDll)' != ''">$(SentryCLIUploadItems) @(AndroidNativeSymbolFilesExceptDll -> '%(Identity)', ' ')</SentryCLIUploadItems>
-      <_SentryCLIUploadTrimmedPdbs Condition="Exists('$(IntermediateOutputPath)linked')">$(IntermediateOutputPath)linked/*.pdb</_SentryCLIUploadTrimmedPdbs>
+      <_SentryCLIUploadTrimmedPdbs Condition="'$(_SentryCLIUploadTrimmedPublish)' != 'true' and Exists('$(IntermediateOutputPath)linked')">$(IntermediateOutputPath)linked/*.pdb</_SentryCLIUploadTrimmedPdbs>
       <_SentryCLIUploadTrimmedPdbs Condition="Exists('$(IntermediateOutputPath)postprocessed-assemblies')">$(IntermediateOutputPath)postprocessed-assemblies/*.pdb</_SentryCLIUploadTrimmedPdbs>
       <_SentryCLIIncludeSources Condition="'$(SentryUploadSources)' == 'true'">--include-sources</_SentryCLIIncludeSources>
     </PropertyGroup>
@@ -270,18 +288,30 @@
         <SentryCLIDebugInfoFile Condition="!Exists('$(SentryCLIDebugInfoFile)')">@(IntermediateAssembly->'$(SentryCLIUploadDirectory)%(FileName)%(Extension)')</SentryCLIDebugInfoFile>
         <SentryCLIUploadSourcesDirectory>$([System.IO.Path]::GetDirectoryName('$(SentryCLIDebugInfoFile)'))</SentryCLIUploadSourcesDirectory>
       </PropertyGroup>
+      <!-- Bundles contain source code, so keep them out of the publish directory -->
+      <ItemGroup Condition="'$(_SentryCLIUploadTrimmedPublish)' == 'true'">
+        <_SentryCLIPublishedDebugInfoFile Include="$(SentryCLIUploadDirectory)*.pdb" />
+        <_SentryCLIPublishedDebugInfoFile Include="$(SentryCLIDebugInfoFile)" Exclude="@(_SentryCLIPublishedDebugInfoFile)" />
+      </ItemGroup>
+      <PropertyGroup Condition="'$(_SentryCLIUploadTrimmedPublish)' == 'true'">
+        <SentryCLIDebugInfoFile>@(_SentryCLIPublishedDebugInfoFile -> '&quot;%(Identity)&quot;', ' ')</SentryCLIDebugInfoFile>
+        <SentryCLIUploadSourcesDirectory>$(IntermediateOutputPath)sentry-source-bundles</SentryCLIUploadSourcesDirectory>
+        <_SentryCLIBundleSourcesOptions>--output &quot;$(SentryCLIUploadSourcesDirectory)&quot;</_SentryCLIBundleSourcesOptions>
+      </PropertyGroup>
+      <RemoveDir Condition="'$(_SentryCLIUploadTrimmedPublish)' == 'true'" Directories="$(SentryCLIUploadSourcesDirectory)" />
+      <MakeDir Condition="'$(_SentryCLIUploadTrimmedPublish)' == 'true' and '$(SentryUploadSymbols)' != 'true'" Directories="$(SentryCLIUploadSourcesDirectory)" />
       <Message Importance="High"
         Condition="'$(SentryUploadSymbols)' != 'true' and '$(SentryUploadSources)' == 'true'"
         Text="Preparing upload to Sentry for project '$(MSBuildProjectName)' ($(Configuration)/$(TargetFramework)): collecting source code referenced by $(SentryCLIDebugInfoFile)" />
       <Exec
         Condition="'$(SentryUploadSymbols)' != 'true' and '$(SentryUploadSources)' == 'true'"
-        Command="&quot;$(SentryCLI)&quot; debug-files bundle-sources $(SentryCLIDebugInfoFile) " IgnoreExitCode="true" ContinueOnError="WarnAndContinue">
+        Command="&quot;$(SentryCLI)&quot; debug-files bundle-sources $(_SentryCLIBundleSourcesOptions) $(SentryCLIDebugInfoFile) " IgnoreExitCode="true" ContinueOnError="WarnAndContinue">
         <Output TaskParameter="ExitCode" PropertyName="_SentryCLIExitCode" />
       </Exec>
       <Warning Condition="'$(_SentryCLIExitCode)' != '0'" Text="Sentry CLI could not upload debug files." />
       <Exec
         Condition="'$(SentryUploadSymbols)' != 'true' and '$(SentryUploadSources)' == 'true' and '$(_SentryCLIExitCode)' == '0'"
-        Command="$(SentryCLIDebugFilesUploadCommand) -t sourcebundle $(SentryCLIUploadSourcesDirectory)"
+        Command="$(SentryCLIDebugFilesUploadCommand) -t sourcebundle &quot;$(SentryCLIUploadSourcesDirectory)&quot;"
         IgnoreExitCode="true" ContinueOnError="WarnAndContinue">
         <Output TaskParameter="ExitCode" PropertyName="_SentryCLIExitCode" />
       </Exec>

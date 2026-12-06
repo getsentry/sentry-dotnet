@@ -172,6 +172,29 @@ BeforeAll {
         $result
     }
 
+    # Match on the PDB GUID: IL stripping rewrites the stamp in the CodeView entries
+    function UploadedPdbsNotMatching($result, [System.IO.FileInfo[]] $assemblies)
+    {
+        $shippedGuids = $assemblies | ForEach-Object {
+            $reader = [System.Reflection.PortableExecutable.PEReader]::new([System.IO.File]::OpenRead($_.FullName))
+            try
+            {
+                $reader.ReadDebugDirectory() | Where-Object Type -EQ CodeView | ForEach-Object {
+                    "$($reader.ReadCodeViewDebugDirectoryData($_).Guid)"
+                }
+            }
+            finally
+            {
+                $reader.Dispose()
+            }
+        }
+        $result.ScriptOutput `
+        | Select-String 'json body: (\{.*"debug_id".*\})$' `
+        | ForEach-Object { ($_.Matches[0].Groups[1].Value | ConvertFrom-Json -AsHashtable).Values } `
+        | Where-Object { $_.name -match '\.(pdb|src\.zip)$' -and $shippedGuids -notcontains $_.debug_id.Substring(0, 36) } `
+        | ForEach-Object { $_.name }
+    }
+
     function AddPackageReference([string] $projectPath, [string] $package)
     {
         Push-Location $projectPath

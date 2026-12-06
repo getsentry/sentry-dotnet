@@ -54,29 +54,10 @@ Describe 'MAUI (<framework>)' -ForEach @(
 
         AddPackageReference $name 'Sentry.Maui'
 
-        # Match on the PDB GUID: IL stripping rewrites the stamp in the bundle's CodeView entries
-        function UploadedPdbsNotInAppBundle($result, [string] $targetFramework)
+        function AppBundleAssemblies([string] $targetFramework)
         {
-            $shippedGuids = Get-ChildItem "$name/bin/Release/$targetFramework" -Recurse -Directory -Filter "$name.app" `
-            | Get-ChildItem -Recurse -Filter '*.dll' `
-            | ForEach-Object {
-                $reader = [System.Reflection.PortableExecutable.PEReader]::new([System.IO.File]::OpenRead($_.FullName))
-                try
-                {
-                    $reader.ReadDebugDirectory() | Where-Object Type -EQ CodeView | ForEach-Object {
-                        "$($reader.ReadCodeViewDebugDirectoryData($_).Guid)"
-                    }
-                }
-                finally
-                {
-                    $reader.Dispose()
-                }
-            }
-            $result.ScriptOutput `
-            | Select-String 'json body: (\{.*"debug_id".*\})$' `
-            | ForEach-Object { ($_.Matches[0].Groups[1].Value | ConvertFrom-Json -AsHashtable).Values } `
-            | Where-Object { $_.name -like '*.pdb' -and $shippedGuids -notcontains $_.debug_id.Substring(0, 36) } `
-            | ForEach-Object { $_.name }
+            Get-ChildItem "$name/bin/Release/$targetFramework" -Recurse -Directory -Filter "$name.app" `
+            | Get-ChildItem -Recurse -Filter '*.dll'
         }
     }
 
@@ -160,7 +141,7 @@ Describe 'MAUI (<framework>)' -ForEach @(
             'Microsoft.Maui.pdb',
             'SentryObjC'
         )
-        UploadedPdbsNotInAppBundle $result "$framework-ios$iosTpv" | Should -BeNullOrEmpty
+        UploadedPdbsNotMatching $result (AppBundleAssemblies "$framework-ios$iosTpv") | Should -BeNullOrEmpty
         # The specific number of debug information files seems to change with different SDK - so we just check for non-zero
         $nonZeroNumberRegex = '[1-9][0-9]*';
         $result.ScriptOutput | Should -AnyElementMatch "Found $nonZeroNumberRegex debug information files \($nonZeroNumberRegex with embedded sources\)"
@@ -194,7 +175,7 @@ Describe 'MAUI (<framework>)' -ForEach @(
             'Microsoft.Maui.pdb',
             'SentryObjC'
         )
-        UploadedPdbsNotInAppBundle $result "$framework-maccatalyst$iosTpv" | Should -BeNullOrEmpty
+        UploadedPdbsNotMatching $result (AppBundleAssemblies "$framework-maccatalyst$iosTpv") | Should -BeNullOrEmpty
     }
 }
 
