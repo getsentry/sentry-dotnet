@@ -15,11 +15,15 @@ public sealed partial class SentryEvent : IEventLike, ISentryJsonSerializable
     private IDictionary<string, string>? _modules;
 
     /// <summary>
-    /// The <see cref="System.Exception"/> used to create this event.
+    /// The <see cref="System.Exception"/> used to create this event, or <c>null</c> if it wasn't created from one.
     /// </summary>
     /// <remarks>
     /// The information from this exception is used by the Sentry SDK
     /// to add the relevant data to the event prior to sending to Sentry.
+    /// <para>
+    /// This is <c>null</c> for events captured from a message, and for native crashes on iOS, Mac Catalyst and Android.
+    /// The type and value of a native crash are in <see cref="SentryExceptions"/>.
+    /// </para>
     /// </remarks>
     public Exception? Exception { get; }
 

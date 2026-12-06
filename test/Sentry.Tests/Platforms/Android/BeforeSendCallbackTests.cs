@@ -72,4 +72,22 @@ public class BeforeSendCallbackTests
         result!.EventId!.ToString().Should().Be(native.EventId!.ToString());
         result.ServerName.Should().BeNull();
     }
+
+    [Fact]
+    public void Execute_NativeCrash_HasSentryExceptionsButNoException()
+    {
+        SentryEvent managed = null;
+        using var javaOptions = new JavaSdk.SentryOptions();
+        using var callback = new BeforeSendCallback((evt, _) => managed = evt, new SentryOptions(), javaOptions);
+        using var crash = new JavaSdk.Protocol.SentryException { Type = "SIGSEGV", Value = "Segfault" };
+        using var native = new JavaSdk.SentryEvent { Exceptions = new[] { crash } };
+        using var hint = new JavaSdk.Hint();
+
+        using var result = callback.Execute(native, hint);
+
+        managed.Exception.Should().BeNull();
+        var exception = managed.SentryExceptions.Should().ContainSingle().Subject;
+        exception.Type.Should().Be("SIGSEGV");
+        exception.Value.Should().Be("Segfault");
+    }
 }
