@@ -90,7 +90,7 @@ internal sealed class MemoryMonitor : IDisposable
             return;
         }
 
-        var command = $"dotnet-gcdump collect -v -p {Environment.ProcessId} -o '{dumpFile}'";
+        var command = BuildDumpCommand(dumpFile, RuntimeInformation.IsOSPlatform(OSPlatform.Windows));
         dumpProcessRunner.Invoke(command);
 
         if (!_options.FileSystem.FileExists(dumpFile))
@@ -103,6 +103,17 @@ internal sealed class MemoryMonitor : IDisposable
         _onDumpCollected(dumpFile);
     }
 
+    internal static string BuildDumpCommand(string dumpFile, bool isWindows)
+    {
+        var quote = isWindows ? '"' : '\'';
+        return $"dotnet-gcdump collect -v -p {Environment.ProcessId} -o {quote}{dumpFile}{quote}";
+    }
+
+    internal static (string FileName, string Arguments) BuildShellInvocation(string command, bool isWindows) =>
+        isWindows
+            ? ("cmd.exe", $"/c \"{command}\"")
+            : ("/bin/bash", $"-c \"{command}\"");
+
     /// <summary>
     /// Default process runner for the memory dump command
     /// </summary>
@@ -113,10 +124,11 @@ internal sealed class MemoryMonitor : IDisposable
     {
         _options.LogDebug($"Starting process: {command}");
         using var process = new Process();
+        var (fileName, arguments) = BuildShellInvocation(command, RuntimeInformation.IsOSPlatform(OSPlatform.Windows));
         process.StartInfo = new ProcessStartInfo
         {
-            FileName = RuntimeInformation.IsOSPlatform(OSPlatform.Windows) ? "cmd.exe" : "/bin/bash",
-            Arguments = $"-c \"{command}\"",
+            FileName = fileName,
+            Arguments = arguments,
             RedirectStandardOutput = true,
             RedirectStandardError = false,
             UseShellExecute = false,

@@ -179,6 +179,40 @@ public class MemoryMonitorTests
     }
 
     [Fact]
+    public void BuildDumpCommand_Windows_UsesDoubleQuotes()
+    {
+        var command = MemoryMonitor.BuildDumpCommand(@"C:\Users\a b\x.gcdump", isWindows: true);
+
+        command.Should().EndWith("-o \"C:\\Users\\a b\\x.gcdump\"");
+    }
+
+    [Fact]
+    public void BuildDumpCommand_NonWindows_UsesSingleQuotes()
+    {
+        var command = MemoryMonitor.BuildDumpCommand("/tmp/a b/x.gcdump", isWindows: false);
+
+        command.Should().EndWith("-o '/tmp/a b/x.gcdump'");
+    }
+
+    [Fact]
+    public void BuildShellInvocation_Windows_UsesCmdSlashC()
+    {
+        var (fileName, arguments) = MemoryMonitor.BuildShellInvocation("dotnet-gcdump collect", isWindows: true);
+
+        fileName.Should().Be("cmd.exe");
+        arguments.Should().StartWith("/c ");
+    }
+
+    [Fact]
+    public void BuildShellInvocation_NonWindows_UsesBashDashC()
+    {
+        var (fileName, arguments) = MemoryMonitor.BuildShellInvocation("dotnet-gcdump collect", isWindows: false);
+
+        fileName.Should().Be("/bin/bash");
+        arguments.Should().StartWith("-c ");
+    }
+
+    [Fact]
     public void TryGetDumpLocation_DirectoryCreationFails_ReturnsNull()
     {
         // Arrange
