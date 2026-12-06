@@ -108,7 +108,7 @@ internal sealed class MemoryMonitor : IDisposable
     /// </summary>
     /// <remarks>
     /// Launches <c>dotnet-gcdump</c> directly (no shell), so quoting is handled by <see cref="ProcessStartInfo.ArgumentList"/>.
-    /// This code may hang the test runners in CI so must be mocked for testing.
+    /// This code hangs the test runners on Windows in CI so must be mocked for testing.
     /// </remarks>
     private void DefaultProcessRunner(string dumpFile)
     {
