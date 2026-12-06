@@ -6,6 +6,7 @@
  */
 #if MEMORY_DUMP_SUPPORTED
 
+using System.ComponentModel;
 using Sentry.Extensibility;
 using Sentry.Internal.Extensions;
 
@@ -90,8 +91,7 @@ internal sealed class MemoryMonitor : IDisposable
             return;
         }
 
-        var command = BuildDumpCommand(dumpFile, RuntimeInformation.IsOSPlatform(OSPlatform.Windows));
-        dumpProcessRunner.Invoke(command);
+        dumpProcessRunner.Invoke(dumpFile);
 
         if (!_options.FileSystem.FileExists(dumpFile))
         {
@@ -103,50 +103,47 @@ internal sealed class MemoryMonitor : IDisposable
         _onDumpCollected(dumpFile);
     }
 
-    internal static string BuildDumpCommand(string dumpFile, bool isWindows)
-    {
-        var quote = isWindows ? '"' : '\'';
-        return $"dotnet-gcdump collect -v -p {Environment.ProcessId} -o {quote}{dumpFile}{quote}";
-    }
-
-    internal static (string FileName, string Arguments) BuildShellInvocation(string command, bool isWindows) =>
-        isWindows
-            ? ("cmd.exe", $"/c \"{command}\"")
-            : ("/bin/bash", $"-c \"{command}\"");
-
     /// <summary>
     /// Default process runner for the memory dump command
     /// </summary>
     /// <remarks>
-    /// This code hangs the test runners on Windows in CI so must be mocked for testing.
+    /// Launches <c>dotnet-gcdump</c> directly (no shell), so quoting is handled by <see cref="ProcessStartInfo.ArgumentList"/>.
+    /// This code may hang the test runners in CI so must be mocked for testing.
     /// </remarks>
-    private void DefaultProcessRunner(string command)
+    private void DefaultProcessRunner(string dumpFile)
     {
-        _options.LogDebug($"Starting process: {command}");
-        using var process = new Process();
-        var (fileName, arguments) = BuildShellInvocation(command, RuntimeInformation.IsOSPlatform(OSPlatform.Windows));
-        process.StartInfo = new ProcessStartInfo
+        _options.LogDebug($"Starting process: dotnet-gcdump collect -v -p {Environment.ProcessId} -o {dumpFile}");
+        try
         {
-            FileName = fileName,
-            Arguments = arguments,
-            RedirectStandardOutput = true,
-            RedirectStandardError = false,
-            UseShellExecute = false,
-            CreateNoWindow = true,
-        };
-        process.Start();
-        while (!process.StandardOutput.EndOfStream)
-        {
-            if (process.StandardOutput.ReadLine() is { } line)
+            using var process = new Process();
+            process.StartInfo = new ProcessStartInfo
             {
-                _options.LogDebug($"gcdump: {line}");
+                FileName = "dotnet-gcdump",
+                ArgumentList = { "collect", "-v", "-p", Environment.ProcessId.ToString(), "-o", dumpFile },
+                RedirectStandardOutput = true,
+                RedirectStandardError = false,
+                UseShellExecute = false,
+                CreateNoWindow = true,
+            };
+            process.Start();
+            while (!process.StandardOutput.EndOfStream)
+            {
+                if (process.StandardOutput.ReadLine() is { } line)
+                {
+                    _options.LogDebug($"gcdump: {line}");
+                }
             }
-        }
 #if NET8_0_OR_GREATER
-        process.WaitForExit(TimeSpan.FromSeconds(5));
+            process.WaitForExit(TimeSpan.FromSeconds(5));
 #else
-        process.WaitForExit(5000);
+            process.WaitForExit(5000);
 #endif
+        }
+        catch (Win32Exception ex)
+        {
+            // Thrown by Process.Start when dotnet-gcdump isn't installed or isn't on the PATH
+            _options.LogError(ex, "Unable to start dotnet-gcdump. Is it installed and on the PATH?");
+        }
     }
 
     internal string? TryGetDumpLocation()
