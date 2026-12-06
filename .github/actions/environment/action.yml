@@ -95,6 +95,8 @@ runs:
     - name: Setup Android SDK
       if: ${{ !matrix.container && env.NO_MOBILE != 'true' }}
       uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+      env:
+        DOTNET_GCgen0size: '4000000' # Stops pwsh crashing on win-arm64: https://github.com/getsentry/sentry-dotnet/issues/6107
       with:
         # Exclude "tools" because the emulator is not needed (nor available for Windows/Linux ARM64)
         packages: platform-tools platforms;android-36 platforms;android-37.0 build-tools;36.0.0
@@ -102,6 +104,8 @@ runs:
 
     - name: Install .NET SDK
       uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+      env:
+        DOTNET_GCgen0size: '4000000' # Stops pwsh crashing on win-arm64: https://github.com/getsentry/sentry-dotnet/issues/6107
       with:
         global-json-file: global.json
         dotnet-version: |
@@ -113,6 +117,8 @@ runs:
     - name: Install .NET 5.0 SDK
       if: ${{ runner.os != 'macOS' || runner.arch != 'ARM64' }}
       uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+      env:
+        DOTNET_GCgen0size: '4000000' # Stops pwsh crashing on win-arm64: https://github.com/getsentry/sentry-dotnet/issues/6107
       with:
         dotnet-version: 5.0.x
 
