@@ -324,6 +324,21 @@ Describe 'Console apps (<framework>) - trimmed publish' -ForEach @(
         Get-ChildItem "trimmed-app/bin/Release/$framework/*/publish" -Recurse -Filter '*.src.zip' | Should -BeNullOrEmpty
     }
 
+    It "uploads symbols that match the published assemblies for a partially trimmed publish without PDBs" {
+        $env:TrimMode = 'partial'
+        $env:TrimmerRemoveSymbols = 'true'
+        try
+        {
+            $result = RunDotnetWithSentryCLI 'publish' 'trimmed-app' $True $False $framework
+        }
+        finally
+        {
+            Remove-Item env:TrimMode, env:TrimmerRemoveSymbols
+        }
+        $result.UploadedDebugFiles() | Sort-Object -Unique | Should -Be @('trimmed-app.pdb', 'trimmed-lib.pdb')
+        UploadedPdbsNotMatching $result (PublishedAssemblies) | Should -BeNullOrEmpty
+    }
+
     It "uploads symbols that match the build output for a build" {
         $result = RunDotnetWithSentryCLI 'build' 'trimmed-app' $True $False $framework
         $result.UploadedDebugFiles() | Sort-Object -Unique | Should -Be @('trimmed-app.pdb', 'trimmed-lib.pdb')
