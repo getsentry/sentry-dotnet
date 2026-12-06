@@ -99,7 +99,10 @@ internal class SystemWebRequestEventProcessor : ISentryEventProcessor, ISdkProce
             }
         }
 
-        @event.ServerName = Environment.MachineName;
+        if (_options.AttachServerName)
+        {
+            @event.ServerName ??= Environment.MachineName;
+        }
 
         if (dataCollection.IncomingRequestBody &&
             PayloadExtractor.ExtractPayload(new SystemWebHttpRequest(context.Request)) is { } body)

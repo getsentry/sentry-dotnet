@@ -168,12 +168,10 @@ public sealed partial class SentryLog
         {
             SetAttribute("server.address", options.ServerName!);
         }
-#pragma warning disable CS0618
-        else if (options.SendDefaultPii)
+        else if (options.DataCollectionResolver.AttachServerNameWithLegacyPiiGate)
         {
             SetAttribute("server.address", Environment.MachineName);
         }
-#pragma warning restore CS0618
 
         // User Attributes
         if (scope?.User is { } user)
