@@ -107,7 +107,6 @@ internal sealed class MemoryMonitor : IDisposable
     /// Default process runner for the memory dump command
     /// </summary>
     /// <remarks>
-    /// Launches <c>dotnet-gcdump</c> directly (no shell), so quoting is handled by <see cref="ProcessStartInfo.ArgumentList"/>.
     /// This code hangs the test runners on Windows in CI so must be mocked for testing.
     /// </remarks>
     private void DefaultProcessRunner(string dumpFile)
@@ -141,7 +140,6 @@ internal sealed class MemoryMonitor : IDisposable
         }
         catch (Win32Exception ex)
         {
-            // Thrown by Process.Start when dotnet-gcdump isn't installed or isn't on the PATH
             _options.LogError(ex, "Unable to start dotnet-gcdump. Is it installed and on the PATH?");
         }
     }
