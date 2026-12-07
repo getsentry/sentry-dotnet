@@ -80,6 +80,20 @@ public class CocoaExtensionsTests
     }
 
     [Fact]
+    public void ToSentryEvent_NativeCrash_HasSentryExceptionsButNoException()
+    {
+        using var crash = new CocoaSdk.SentryObjCException("Signal 11, Code 0", "SIGSEGV");
+        using var native = new CocoaSdk.SentryObjCEvent { Exceptions = [crash] };
+
+        var managed = native.ToSentryEvent();
+
+        managed!.Exception.Should().BeNull();
+        var exception = managed.SentryExceptions.Should().ContainSingle().Subject;
+        exception.Type.Should().Be("SIGSEGV");
+        exception.Value.Should().Be("Signal 11, Code 0");
+    }
+
+    [Fact]
     public void ToCocoaBreadcrumbData_EmptyDictionary_ReturnsNull()
     {
         var source = new Dictionary<string, string>();
