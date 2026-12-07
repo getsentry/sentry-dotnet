@@ -212,6 +212,18 @@ internal class FakeTransport : ITransport
         $result.Envelopes() | Should -Not -AnyElementMatch '"exception":{"values":\[{"type":"(SIGSEGV|EXCEPTION_ACCESS_VIOLATION)"'
     }
 
+    It 'Produces no duplicate native crash (Managed)' {
+        runConsoleApp $true 'Managed' | Should -AnyElementMatch '{"type":"System.ApplicationException","value":"This exception was caused deliberately by SentrySdk.CauseCrash\(CrashType.Managed\)."'
+
+        $result = Invoke-SentryServer {
+            Param([string]$url)
+            runConsoleApp $true '' ($url.Replace('http://', 'http://key@') + '/0')
+        }
+        $result.HasErrors() | Should -BeFalse
+        $result.ScriptOutput | Should -AnyElementMatch "Native SDK reported: 'crashedLastRun': 'False'"
+        $result.Envelopes() | Should -Not -AnyElementMatch '"exception":{"values":\[{"type":"(SIGABRT|EXCEPTION_[A-Z_]+)"'
+    }
+
     Context 'native backend' {
         BeforeAll {
             RegisterLocalPackage 'Sentry.Native'
@@ -267,6 +279,15 @@ internal class FakeTransport : ITransport
             }
             $result.HasErrors() | Should -BeFalse
             $result.ScriptOutput | Should -AnyElementMatch 'Caught a NullReferenceException'
+            $result.ServerStdOut | Should -Not -AnyElementMatch 'POST /api/0/envelope/'
+        }
+
+        It 'Produces no native crash for the managed exception (native backend)' {
+            $result = Invoke-SentryServer {
+                Param([string]$url)
+                runConsoleApp $true 'Managed' ($url.Replace('http://', 'http://key@') + '/0')
+            }
+            $result.ScriptOutput | Should -AnyElementMatch '{"type":"System.ApplicationException","value":"This exception was caused deliberately by SentrySdk.CauseCrash\(CrashType.Managed\)."'
             $result.ServerStdOut | Should -Not -AnyElementMatch 'POST /api/0/envelope/'
         }
     }

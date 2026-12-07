@@ -43,6 +43,15 @@ internal class AppDomainUnhandledExceptionIntegration : ISdkIntegration
         if (e.IsTerminating)
         {
             _hub?.Flush(_options!.ShutdownTimeout);
+
+#if NET8_0_OR_GREATER && !__IOS__ && !ANDROID
+            // Close the native SDK, so that it doesn't capture the runtime's subsequent abort or fail-fast as a duplicate crash.
+            if (SentryNative.IsAvailable)
+            {
+                _options?.LogDebug("Closing native SDK");
+                SentrySdk.CloseNativeSdk();
+            }
+#endif
         }
     }
 }
