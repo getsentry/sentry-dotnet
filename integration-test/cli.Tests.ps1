@@ -186,6 +186,31 @@ Describe 'Console apps (<framework>) - release creation' -ForEach @(
         }
     }
 
+    It "uploads the sources after Sentry has processed the symbols (options: '<options>')" -ForEach @(
+        @{ options = ''; symbolsWait = '--wait'; sourcesWait = '--no-wait' }
+        @{ options = '--wait=60'; symbolsWait = '--wait=60'; sourcesWait = '--wait=60' }
+        @{ options = '--no-wait'; symbolsWait = '--no-wait'; sourcesWait = '--no-wait' }
+    ) {
+        $linked = "./release-app/obj/Release/$framework/linked"
+        New-Item -ItemType Directory $linked -Force | Out-Null
+        'pdb' | Set-Content "$linked/release-app.pdb"
+        try
+        {
+            $calls = (BuildWithSentryCLIStub '/p:SentryUploadSymbols=true', '/p:SentryUploadSources=true', "/p:SentryCLIUploadOptions=$options").CliCalls
+        }
+        finally
+        {
+            Remove-Item $linked -Recurse -Force
+        }
+        $uploads = @($calls -match '^debug-files upload ' -replace '\\', '/' -replace '\s+', ' ' -replace ' for org/project ?$')
+        $uploads | Should -Be @(
+            "debug-files upload $symbolsWait -t pdb -t portablepdb bin/Release/$framework/"
+            "debug-files upload $symbolsWait -t pdb -t portablepdb obj/Release/$framework/linked/release-app.pdb"
+            "debug-files upload $sourcesWait --include-sources -t pdb -t portablepdb bin/Release/$framework/"
+            "debug-files upload $sourcesWait --include-sources -t pdb -t portablepdb obj/Release/$framework/linked/release-app.pdb"
+        )
+    }
+
     It "skips uploads and release creation without failing the build when <reason>" -ForEach @(
         @{ reason = 'there is no auth token'; infoOutput = '"type": null'; infoExitCode = 0; expected = 'The Sentry CLI is not fully configured' }
         @{ reason = 'the CLI rejects its configuration'; infoOutput = 'Error: Refusing to route requests here'; infoExitCode = 13; expected = 'warning : The Sentry CLI could not read its configuration.*Refusing to route' }

@@ -144,9 +144,9 @@
       <_SentryCLIProGuardOptions Condition="'$(_SentryCLIProGuardOptions.Trim())' != ''">$(_SentryCLIProGuardOptions.Trim())</_SentryCLIProGuardOptions>
 
       <SentryCLIDebugFilesUploadCommand>$(SentryCLIBaseCommand) debug-files upload</SentryCLIDebugFilesUploadCommand>
-      <!-- On CI, the CLI waits for Sentry to process the files by default -->
-      <SentryCLIDebugFilesUploadCommand Condition="!$(SentryCLIUploadOptions.Contains('--wait'))">$(SentryCLIDebugFilesUploadCommand) --no-wait</SentryCLIDebugFilesUploadCommand>
       <SentryCLIDebugFilesUploadCommand Condition="'$(SentryCLIUploadOptions.Trim())' != ''">$(SentryCLIDebugFilesUploadCommand) $(SentryCLIUploadOptions.Trim())</SentryCLIDebugFilesUploadCommand>
+      <!-- On CI, the CLI waits for Sentry to process the files by default -->
+      <_SentryCLINoWait Condition="!$(SentryCLIUploadOptions.Contains('-wait'))">--no-wait</_SentryCLINoWait>
       <SentryCLIProGuardMappingUploadCommand>$(SentryCLIBaseCommand) proguard upload $(_SentryCLIProGuardOptions)</SentryCLIProGuardMappingUploadCommand>
       <SentryCLIProGuardMappingUploadCommand Condition="'$(SentryCLIUploadOptions.Trim())' != ''">$(SentryCLIProGuardMappingUploadCommand) $(SentryCLIUploadOptions.Trim())</SentryCLIProGuardMappingUploadCommand>
 
@@ -234,7 +234,6 @@
       <SentryCLIUploadItems Condition="'@(AndroidNativeSymbolFilesExceptDll)' != ''">$(SentryCLIUploadItems) @(AndroidNativeSymbolFilesExceptDll -> '%(Identity)', ' ')</SentryCLIUploadItems>
       <_SentryCLIUploadTrimmedPdbs Condition="Exists('$(IntermediateOutputPath)linked')">$(IntermediateOutputPath)linked/*.pdb</_SentryCLIUploadTrimmedPdbs>
       <_SentryCLIUploadTrimmedPdbs Condition="Exists('$(IntermediateOutputPath)postprocessed-assemblies')">$(IntermediateOutputPath)postprocessed-assemblies/*.pdb</_SentryCLIUploadTrimmedPdbs>
-      <_SentryCLIIncludeSources Condition="'$(SentryUploadSources)' == 'true'">--include-sources</_SentryCLIIncludeSources>
     </PropertyGroup>
     <ItemGroup>
       <_SentryCLIUploadSymbolType Include="@(SentryCLIUploadSymbolType)" />
@@ -252,19 +251,32 @@
       <Message Importance="High"
         Condition="'$(SentryUploadSymbols)' == 'true' and '$(SentryUploadSources)' != 'true'"
         Text="Preparing upload to Sentry for project '$(MSBuildProjectName)' ($(Configuration)/$(TargetFramework)): collecting debug symbols from $(SentryCLIUploadItems) $(_SentryCLIUploadTrimmedPdbs)" />
+      <PropertyGroup>
+        <_SentryCLISymbolsWait>$(_SentryCLINoWait)</_SentryCLISymbolsWait>
+        <!-- Sentry deletes source bundles that it processes before their PDB: https://github.com/getsentry/sentry-dotnet/pull/6109#issuecomment-7488704823 -->
+        <_SentryCLISymbolsWait Condition="'$(SentryUploadSources)' == 'true' and '$(_SentryCLINoWait)' != ''">--wait</_SentryCLISymbolsWait>
+      </PropertyGroup>
+      <ItemGroup Condition="'$(SentryUploadSymbols)' == 'true'">
+        <_SentryCLIUpload Include="build output">
+          <Arguments>@(_SentryCLIUploadSymbolType -> '-t %(Identity)', ' ') $(SentryCLIUploadItems)</Arguments>
+        </_SentryCLIUpload>
+        <_SentryCLIUpload Include="trimmed PDBs" Condition="'@(_SentryCLIUploadTrimmedPdb)' != ''">
+          <Arguments>-t pdb -t portablepdb @(_SentryCLIUploadTrimmedPdb, ' ')</Arguments>
+        </_SentryCLIUpload>
+      </ItemGroup>
       <Exec
-        Condition="'$(SentryUploadSymbols)' == 'true'"
-        Command="$(SentryCLIDebugFilesUploadCommand) @(_SentryCLIUploadSymbolType -> '-t %(Identity)', ' ') $(_SentryCLIIncludeSources) $(SentryCLIUploadItems)"
+        Condition="'%(_SentryCLIUpload.Arguments)' != ''"
+        Command="$(SentryCLIDebugFilesUploadCommand) $(_SentryCLISymbolsWait) %(_SentryCLIUpload.Arguments)"
         EnvironmentVariables="$(_SentryCLIEnvironment)" StdOutEncoding="utf-8" StdErrEncoding="utf-8"
         IgnoreExitCode="true" ContinueOnError="WarnAndContinue">
-        <Output TaskParameter="ExitCode" PropertyName="_SentryCLIExitCode" />
+        <Output TaskParameter="ExitCode" ItemName="_SentryCLIUploadExitCode" />
       </Exec>
       <Exec
-        Condition="'$(SentryUploadSymbols)' == 'true' and '@(_SentryCLIUploadTrimmedPdb)' != ''"
-        Command="$(SentryCLIDebugFilesUploadCommand) -t pdb -t portablepdb $(_SentryCLIIncludeSources) @(_SentryCLIUploadTrimmedPdb, ' ')"
+        Condition="'$(SentryUploadSources)' == 'true' and '%(_SentryCLIUpload.Arguments)' != ''"
+        Command="$(SentryCLIDebugFilesUploadCommand) $(_SentryCLINoWait) --include-sources %(_SentryCLIUpload.Arguments)"
         EnvironmentVariables="$(_SentryCLIEnvironment)" StdOutEncoding="utf-8" StdErrEncoding="utf-8"
         IgnoreExitCode="true" ContinueOnError="WarnAndContinue">
-        <Output TaskParameter="ExitCode" PropertyName="_SentryCLITrimmedPdbsExitCode" />
+        <Output TaskParameter="ExitCode" ItemName="_SentryCLIUploadExitCode" />
       </Exec>
     <!-- } else if (!UploadSymbols && UploadSources) { -->
       <PropertyGroup>
@@ -287,13 +299,13 @@
       </Exec>
       <Exec
         Condition="'$(SentryUploadSymbols)' != 'true' and '$(SentryUploadSources)' == 'true' and '$(_SentryCLIExitCode)' == '0'"
-        Command="$(SentryCLIDebugFilesUploadCommand) -t sourcebundle $(_SentryCLISourceBundle)"
+        Command="$(SentryCLIDebugFilesUploadCommand) $(_SentryCLINoWait) -t sourcebundle $(_SentryCLISourceBundle)"
         EnvironmentVariables="$(_SentryCLIEnvironment)" StdOutEncoding="utf-8" StdErrEncoding="utf-8"
         IgnoreExitCode="true" ContinueOnError="WarnAndContinue">
         <Output TaskParameter="ExitCode" PropertyName="_SentryCLIExitCode" />
       </Exec>
     <!-- } -->
-    <Warning Condition="'$(_SentryCLIExitCode)' != '0' or ('$(_SentryCLITrimmedPdbsExitCode)' != '' and '$(_SentryCLITrimmedPdbsExitCode)' != '0')" Text="Sentry CLI could not upload debug files." />
+    <Warning Condition="'$(_SentryCLIExitCode)' != '0' or ('@(_SentryCLIUploadExitCode)' != '' and '@(_SentryCLIUploadExitCode->Distinct())' != '0')" Text="Sentry CLI could not upload debug files." />
   </Target>
 
   <!-- Only for the application assembly: https://github.com/getsentry/sentry-dotnet/pull/4647 -->
