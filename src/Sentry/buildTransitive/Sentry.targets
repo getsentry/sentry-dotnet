@@ -116,7 +116,7 @@
       <_SentryCLIUserConfig Condition="'$(_SentryCLIUserConfig)' == ''">$([System.Environment]::GetFolderPath(SpecialFolder.UserProfile))/.sentryclirc</_SentryCLIUserConfig>
     </PropertyGroup>
     <ItemGroup>
-      <!-- The properties below take the last value that isn't empty, so the nearest file goes last -->
+      <!-- The last value that isn't empty wins, so the nearest file goes last -->
       <_SentryCLIConfig Include="$(_SentryCLIUserConfig)" Condition="Exists('$(_SentryCLIUserConfig)')" />
       <_SentryCLIConfig Include="$([MSBuild]::GetPathOfFileAbove('.sentryclirc', '$(MSBuildProjectDirectory)'))" />
       <_SentryCLIConfig>
@@ -125,13 +125,16 @@
       </_SentryCLIConfig>
     </ItemGroup>
     <PropertyGroup>
+      <_SentryCLIConfigOrg Condition="'%(_SentryCLIConfig.Org)' != ''">%(_SentryCLIConfig.Org)</_SentryCLIConfigOrg>
+      <_SentryCLIConfigProject Condition="'%(_SentryCLIConfig.Project)' != ''">%(_SentryCLIConfig.Project)</_SentryCLIConfigProject>
+
       <_SentryCLIOrg>$(SentryOrg)</_SentryCLIOrg>
       <_SentryCLIOrg Condition="'$(_SentryCLIOrg)' == ''">$(SENTRY_ORG)</_SentryCLIOrg>
-      <_SentryCLIOrg Condition="'$(_SentryCLIOrg)' == '' and '%(_SentryCLIConfig.Org)' != ''">%(_SentryCLIConfig.Org)</_SentryCLIOrg>
+      <_SentryCLIOrg Condition="'$(_SentryCLIOrg)' == ''">$(_SentryCLIConfigOrg)</_SentryCLIOrg>
       <_SentryCLIOrg Condition="'$(_SentryCLIOrg)' == ''">$([System.Text.RegularExpressions.Regex]::Match($(_SentryCLIOutput), '"org":\s*"([^"]+)"').Groups[1].Value)</_SentryCLIOrg>
       <_SentryCLIProject>$(SentryProject)</_SentryCLIProject>
       <_SentryCLIProject Condition="'$(_SentryCLIProject)' == ''">$(SENTRY_PROJECT)</_SentryCLIProject>
-      <_SentryCLIProject Condition="'$(_SentryCLIProject)' == '' and '%(_SentryCLIConfig.Project)' != ''">%(_SentryCLIConfig.Project)</_SentryCLIProject>
+      <_SentryCLIProject Condition="'$(_SentryCLIProject)' == ''">$(_SentryCLIConfigProject)</_SentryCLIProject>
       <_SentryCLIProject Condition="'$(_SentryCLIProject)' == ''">$([System.Text.RegularExpressions.Regex]::Match($(_SentryCLIOutput), '"project":\s*"([^"]+)"').Groups[1].Value)</_SentryCLIProject>
       <_SentryCLIEnvironment>$(_SentryCLIEnvironment);SENTRY_ORG=$(_SentryCLIOrg);SENTRY_PROJECT=$(_SentryCLIProject)</_SentryCLIEnvironment>
 

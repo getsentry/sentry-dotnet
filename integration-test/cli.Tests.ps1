@@ -204,8 +204,8 @@ Describe 'Sentry CLI download' {
 
         $cdn = "$TestDrive/cdn"
         New-Item -ItemType Directory "$cdn/tampered" | Out-Null
-        Select-Xml "$PSScriptRoot/../src/Sentry/buildTransitive/Sentry.CLI.proj" -XPath '//SentryCLIDownload/@Include' | ForEach-Object {
-            'tampered' | Set-Content "$cdn/tampered/$($_.Node.Value)"
+        'darwin-arm64', 'darwin-x64', 'linux-arm64', 'linux-arm64-musl', 'linux-x64', 'linux-x64-musl', 'windows-arm64.exe', 'windows-x64.exe' | ForEach-Object {
+            'tampered' | Set-Content "$cdn/tampered/sentry-$_.gz"
         }
         $cdnServer = Start-Process python3 -ArgumentList '-m', 'http.server', '8001', '--bind', '127.0.0.1', '--directory', "`"$cdn`"" -PassThru
     }
