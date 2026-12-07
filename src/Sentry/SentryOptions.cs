@@ -623,8 +623,8 @@ public class SentryOptions
     /// crashes. On Android, it does so only when <c>Native.EnableBeforeSend</c> is enabled.
     /// </para>
     /// <para>
-    /// <see cref="SentryEvent.Exception"/> is <c>null</c> for events captured from a message, and for native events such
-    /// as crashes and app hangs, so check it before using it.
+    /// <see cref="SentryEvent.Exception"/> is <c>null</c> for events captured from a message, and can be <c>null</c> for
+    /// native events such as crashes and app hangs, so check it before using it.
     /// </para>
     /// </remarks>
     public void SetBeforeSend(Func<SentryEvent, SentryHint, SentryEvent?> beforeSend)

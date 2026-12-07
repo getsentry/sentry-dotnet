@@ -21,9 +21,9 @@ public sealed partial class SentryEvent : IEventLike, ISentryJsonSerializable
     /// The information from this exception is used by the Sentry SDK
     /// to add the relevant data to the event prior to sending to Sentry.
     /// <para>
-    /// This is <c>null</c> for events captured from a message, and for events that the native SDK on iOS, Mac Catalyst
-    /// or Android captures without an exception object, such as native crashes and app hangs. The type and value of
-    /// those native events are in <see cref="SentryExceptions"/>.
+    /// This is <c>null</c> for events captured from a message, and can be <c>null</c> for events captured by the native
+    /// SDK on iOS, Mac Catalyst or Android, such as native crashes and app hangs. The type and value of those native
+    /// events are in <see cref="SentryExceptions"/>.
     /// </para>
     /// </remarks>
     public Exception? Exception { get; }
