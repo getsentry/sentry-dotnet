@@ -28,10 +28,12 @@ jobs:
             path: modules/sentry-native
           - name: CLI
             path: scripts/update-cli.ps1
+            pattern: '^cli@(?<version>[0-9.]+)$'
     steps:
       - uses: getsentry/github-workflows/updater@81aaeda66dce00e85113047badc5581f5a8f5540 # 3.6.0
         with:
           name: ${{ matrix.name }}
           path: ${{ matrix.path }}
+          pattern: ${{ matrix.pattern }}
           ssh-key: ${{ secrets.CI_DEPLOY_KEY }}
           changelog-entry: false
