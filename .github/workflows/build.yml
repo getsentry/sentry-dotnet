@@ -383,7 +383,7 @@ jobs:
 
   # These run integration tests next to a build leg, against packages built here from only the projects the tests
   # use, which the Sentry-CI-IntegrationTest filters list. CI_PUBLISHING_BUILD only adds the other platforms' native
-  # libraries and sentry-cli binaries, which these tests don't use.
+  # libraries, which these tests don't use.
   # - macos: the MAUI cases build three Release apps, which takes 8-10 minutes. On release branches the macOS leg
   #   runs them too, against the packages it publishes.
   # - linux-x64, win-x64 and win-arm64: every integration test runs here, in parallel with the leg.
