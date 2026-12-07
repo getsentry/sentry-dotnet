@@ -112,36 +112,37 @@ internal sealed class MemoryMonitor : IDisposable
     private void DefaultProcessRunner(string dumpFile)
     {
         _options.LogDebug($"Starting process: dotnet-gcdump collect -v -p {Environment.ProcessId} -o {dumpFile}");
+        using var process = new Process();
+        process.StartInfo = new ProcessStartInfo
+        {
+            FileName = "dotnet-gcdump",
+            ArgumentList = { "collect", "-v", "-p", Environment.ProcessId.ToString(), "-o", dumpFile },
+            RedirectStandardOutput = true,
+            RedirectStandardError = false,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+        };
         try
         {
-            using var process = new Process();
-            process.StartInfo = new ProcessStartInfo
-            {
-                FileName = "dotnet-gcdump",
-                ArgumentList = { "collect", "-v", "-p", Environment.ProcessId.ToString(), "-o", dumpFile },
-                RedirectStandardOutput = true,
-                RedirectStandardError = false,
-                UseShellExecute = false,
-                CreateNoWindow = true,
-            };
             process.Start();
-            while (!process.StandardOutput.EndOfStream)
-            {
-                if (process.StandardOutput.ReadLine() is { } line)
-                {
-                    _options.LogDebug($"gcdump: {line}");
-                }
-            }
-#if NET8_0_OR_GREATER
-            process.WaitForExit(TimeSpan.FromSeconds(5));
-#else
-            process.WaitForExit(5000);
-#endif
         }
         catch (Win32Exception ex)
         {
             _options.LogError(ex, "Unable to start dotnet-gcdump. Is it installed and on the PATH?");
+            return;
         }
+        while (!process.StandardOutput.EndOfStream)
+        {
+            if (process.StandardOutput.ReadLine() is { } line)
+            {
+                _options.LogDebug($"gcdump: {line}");
+            }
+        }
+#if NET8_0_OR_GREATER
+        process.WaitForExit(TimeSpan.FromSeconds(5));
+#else
+        process.WaitForExit(5000);
+#endif
     }
 
     internal string? TryGetDumpLocation()
