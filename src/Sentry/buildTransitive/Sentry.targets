@@ -79,85 +79,81 @@
   </Target>
 
   <Target Name="PrepareSentryCLI" AfterTargets="CheckSentryCLI" Condition="'$(UseSentryCLI)' == 'true'">
-    <!--
-      If Sentry was added via PackageReference, PkgSentry will already be set to the path of the Sentry nuget package.
-      However, older-style projects using packages.config will need us to resolve the path manually.
-    -->
-    <PropertyGroup Condition="'$(SentryCLIDirectory)' == '' And '$(PkgSentry)' == ''">
-      <PkgSentry Condition="$([System.String]::new('%(Reference.Identity)').StartsWith('Sentry,'))">$([System.IO.Directory]::GetParent(%(Reference.HintPath)).Parent.Parent.FullName)</PkgSentry>
+    <PropertyGroup Condition="'$(SentryCLI)' == ''">
+      <_SentryCLIDirectory Condition="'$(SentryCLIDirectory)' != ''">$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '$(SentryCLIDirectory)'))</_SentryCLIDirectory>
+      <!-- Next to the Sentry package, so that the CLI is cached wherever the package is -->
+      <_SentryCLICacheDirectory Condition="'$(NuGetPackageRoot)' != ''">$([MSBuild]::EnsureTrailingSlash('$(NuGetPackageRoot)')).sentry-cli</_SentryCLICacheDirectory>
+      <_SentryCLICacheDirectory Condition="'$(NuGetPackageRoot)' == ''">$([System.Environment]::GetFolderPath(SpecialFolder.LocalApplicationData))/Sentry/sentry-cli</_SentryCLICacheDirectory>
     </PropertyGroup>
-
-    <!-- Sentry CLI comes from the Sentry Nuget package when installed. -->
-    <PropertyGroup Condition="'$(SentryCLIDirectory)' == '' And '$(PkgSentry)' != ''">
-      <SentryCLIDirectory>$(PkgSentry)\tools\</SentryCLIDirectory>
-    </PropertyGroup>
-
-    <!--
-      Choose the correct Sentry CLI executable depending on OS platform and architecture.
-      For Windows on Arm64, we'll use the X64 build for now (which should run via emulation).
-      Switch to a Windows Arm64 build when available. See https://github.com/getsentry/sentry-cli/issues/1426
-    -->
-    <PropertyGroup Condition="'$(SentryCLI)' == '' And '$(SentryCLIDirectory)' != ''">
-      <_OSArchitecture>$([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture)</_OSArchitecture>
-      <SentryCLI Condition="$([MSBuild]::IsOSPlatform('OSX')) And $(_OSArchitecture) == 'Arm64'">$(SentryCLIDirectory)sentry-cli-Darwin-arm64</SentryCLI>
-      <SentryCLI Condition="$([MSBuild]::IsOSPlatform('OSX')) And $(_OSArchitecture) == 'X64'">$(SentryCLIDirectory)sentry-cli-Darwin-x86_64</SentryCLI>
-      <SentryCLI Condition="$([MSBuild]::IsOSPlatform('Linux')) And $(_OSArchitecture) == 'Arm64'">$(SentryCLIDirectory)sentry-cli-Linux-aarch64</SentryCLI>
-      <SentryCLI Condition="$([MSBuild]::IsOSPlatform('Linux')) And $(_OSArchitecture) == 'X86'">$(SentryCLIDirectory)sentry-cli-Linux-i686</SentryCLI>
-      <SentryCLI Condition="$([MSBuild]::IsOSPlatform('Linux')) And $(_OSArchitecture) == 'X64'">$(SentryCLIDirectory)sentry-cli-Linux-x86_64</SentryCLI>
-      <SentryCLI Condition="$([MSBuild]::IsOSPlatform('Windows')) And $(_OSArchitecture) == 'Arm64'">$(SentryCLIDirectory)sentry-cli-Windows-x86_64.exe</SentryCLI>
-      <SentryCLI Condition="$([MSBuild]::IsOSPlatform('Windows')) And $(_OSArchitecture) == 'X86'">$(SentryCLIDirectory)sentry-cli-Windows-i686.exe</SentryCLI>
-      <SentryCLI Condition="$([MSBuild]::IsOSPlatform('Windows')) And $(_OSArchitecture) == 'X64'">$(SentryCLIDirectory)sentry-cli-Windows-x86_64.exe</SentryCLI>
-      <SentryCLI Condition="!Exists('$(SentryCLI)')"/>
-    </PropertyGroup>
+    <MSBuild Condition="'$(SentryCLI)' == ''" Projects="$(MSBuildThisFileDirectory)Sentry.CLI.proj" Targets="GetSentryCLI"
+      Properties="SentryCLIDirectory=$(_SentryCLIDirectory);_SentryCLICacheDirectory=$(_SentryCLICacheDirectory);_SentrySdkRuntimeIdentifier=$(NETCoreSdkPortableRuntimeIdentifier)"
+      RemoveProperties="TargetFramework;RuntimeIdentifier" ContinueOnError="WarnAndContinue">
+      <Output TaskParameter="TargetOutputs" PropertyName="SentryCLI" />
+    </MSBuild>
 
     <!--
       The Sentry configuration can be set manually in MSBuild properties if desired.
-      Otherwise the default configuration will be used, as reported by "sentry-cli info".
-      The defaults can be set either via config file, or environment variables, per: https://docs.sentry.io/product/cli/configuration/
+      Otherwise it comes from environment variables, a .sentryclirc file, or the CLI's own defaults, per: https://docs.sentry.io/product/cli/configuration/
     -->
     <PropertyGroup>
-      <SentryCLIBaseOptions Condition="'$(SentryAuthToken)' != ''">$(SentryCLIBaseOptions) --auth-token $(SentryAuthToken)</SentryCLIBaseOptions>
-      <SentryCLIBaseOptions Condition="'$(SentryUrl)' != ''">$(SentryCLIBaseOptions) --url $(SentryUrl)</SentryCLIBaseOptions>
+      <!-- Without SENTRY_FORCE_ENV_TOKEN, the account from "sentry auth login" wins over the auth token -->
+      <_SentryCLIEnvironment>SENTRY_CLI_NO_UPDATE_CHECK=1;SENTRY_CLI_NO_TELEMETRY=1;SENTRY_FORCE_ENV_TOKEN=1</_SentryCLIEnvironment>
+      <_SentryCLIEnvironment Condition="'$(SentryAuthToken)' != ''">$(_SentryCLIEnvironment);SENTRY_AUTH_TOKEN=$(SentryAuthToken)</_SentryCLIEnvironment>
+      <_SentryCLIEnvironment Condition="'$(SentryUrl)' != ''">$(_SentryCLIEnvironment);SENTRY_HOST=$(SentryUrl);SENTRY_URL=$(SentryUrl)</_SentryCLIEnvironment>
       <SentryCLIBaseCommand>&quot;$(SentryCLI)&quot;</SentryCLIBaseCommand>
       <SentryCLIBaseCommand Condition="'$(SentryCLIBaseOptions.Trim())' != ''">$(SentryCLIBaseCommand) $(SentryCLIBaseOptions.Trim())</SentryCLIBaseCommand>
-
-      <SentryReleaseOptions Condition="'$(SentryOrg)' != ''">$(SentryReleaseOptions) --org $(SentryOrg)</SentryReleaseOptions>
-      <SentryReleaseOptions Condition="'$(SentryProject)' != ''">$(SentryReleaseOptions) --project $(SentryProject)</SentryReleaseOptions>
-
-      <SentrySetCommitOptions Condition="'$(SentrySetCommitOptions)' == ''">--auto</SentrySetCommitOptions>
-      <SentrySetCommitReleaseOptions Condition="'$(SentryOrg)' != ''">$(SentrySetCommitReleaseOptions) --org $(SentryOrg)</SentrySetCommitReleaseOptions>
-      <SentrySetCommitReleaseOptions Condition="'$(SentryProject)' != ''">$(SentrySetCommitReleaseOptions) --project $(SentryProject)</SentrySetCommitReleaseOptions>
-
-      <_SentryCLIProGuardOptions Condition="'$(SentryProGuardUUID)' != ''">$(_SentryCLIProGuardOptions) --uuid &quot;$(SentryProGuardUUID)&quot;</_SentryCLIProGuardOptions>
-      <_SentryCLIProGuardOptions Condition="'$(_SentryCLIProGuardOptions.Trim())' != ''">$(_SentryCLIProGuardOptions.Trim())</_SentryCLIProGuardOptions>
-
-      <SentryCLIUploadOptions Condition="'$(SentryOrg)' != ''">$(SentryCLIUploadOptions) --org $(SentryOrg)</SentryCLIUploadOptions>
-      <SentryCLIUploadOptions Condition="'$(SentryProject)' != ''">$(SentryCLIUploadOptions) --project $(SentryProject)</SentryCLIUploadOptions>
-      <SentryCLIDebugFilesUploadCommand>$(SentryCLIBaseCommand) debug-files upload</SentryCLIDebugFilesUploadCommand>
-      <SentryCLIDebugFilesUploadCommand Condition="'$(SentryCLIUploadOptions.Trim())' != ''">$(SentryCLIDebugFilesUploadCommand) $(SentryCLIUploadOptions.Trim())</SentryCLIDebugFilesUploadCommand>
-      <SentryCLIProGuardMappingUploadCommand>$(SentryCLIBaseCommand) upload-proguard $(_SentryCLIProGuardOptions)</SentryCLIProGuardMappingUploadCommand>
-      <SentryCLIProGuardMappingUploadCommand Condition="'$(SentryCLIUploadOptions.Trim())' != ''">$(SentryCLIProGuardMappingUploadCommand) $(SentryCLIUploadOptions.Trim())</SentryCLIProGuardMappingUploadCommand>
     </PropertyGroup>
 
-    <PropertyGroup Condition="'$(SentryCLI)' != ''">
-      <_SentryCLICommand>$(SentryCLIBaseCommand) info</_SentryCLICommand>
-      <_SentryCLICommand Condition="'$(SentryOrg)' != '' And '$(SentryProject)' != ''">$(_SentryCLICommand) --no-defaults</_SentryCLICommand>
-    </PropertyGroup>
-    <Exec Condition="'$(SentryCLI)' != ''" Command="$(_SentryCLICommand)" IgnoreExitCode="true" IgnoreStandardErrorWarningFormat="true"
-      ConsoleToMsBuild="true" StandardOutputImportance="Low" StandardErrorImportance="Normal">
+    <!-- The human-readable "sentry info" fails for organization auth tokens -->
+    <Exec Condition="'$(SentryCLI)' != ''" Command="$(SentryCLIBaseCommand) info --config-status-json" EnvironmentVariables="$(_SentryCLIEnvironment)"
+      IgnoreExitCode="true" IgnoreStandardErrorWarningFormat="true" ConsoleToMsBuild="true" StandardOutputImportance="Low" StandardErrorImportance="Normal">
       <Output TaskParameter="ExitCode" PropertyName="_SentryCLIExitCode" />
       <Output TaskParameter="ConsoleOutput" PropertyName="_SentryCLIOutput" />
     </Exec>
 
-    <PropertyGroup Condition="'$(_SentryCLIExitCode)' != '0'">
-      <_SentryCLIRequestFailed Condition="$(_SentryCLIOutput.Contains('API request failed'))">true</_SentryCLIRequestFailed>
+    <!-- "sentry info" doesn't report what's in .sentryclirc, and commands that don't get both an organization and a project guess them -->
+    <PropertyGroup>
+      <_SentryCLIUserConfig>$([System.Environment]::GetFolderPath(SpecialFolder.UserProfile))/.sentryclirc</_SentryCLIUserConfig>
     </PropertyGroup>
-    <Warning Condition="'$(_SentryCLIRequestFailed)' != ''"
-      Text="Sentry API request failed.  Either the authentication info is invalid, or the Sentry server could not be reached.  Skipping Sentry uploads and release creation." />
+    <ItemGroup>
+      <_SentryCLIConfig Include="$([MSBuild]::GetPathOfFileAbove('.sentryclirc', '$(MSBuildProjectDirectory)'))" />
+      <_SentryCLIConfig Include="$(_SentryCLIUserConfig)" Condition="Exists('$(_SentryCLIUserConfig)')" />
+      <_SentryCLIConfig>
+        <Org>$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('%(_SentryCLIConfig.Identity)')), '(?m)^\s*\[defaults\][^\[]*?^\s*org\s*=\s*"?([\w.-]+)').Groups[1].Value)</Org>
+        <Project>$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('%(_SentryCLIConfig.Identity)')), '(?m)^\s*\[defaults\][^\[]*?^\s*project\s*=\s*"?([\w.-]+)').Groups[1].Value)</Project>
+      </_SentryCLIConfig>
+    </ItemGroup>
+    <PropertyGroup>
+      <_SentryCLIOrg>$(SentryOrg)</_SentryCLIOrg>
+      <_SentryCLIOrg Condition="'$(_SentryCLIOrg)' == ''">$(SENTRY_ORG)</_SentryCLIOrg>
+      <_SentryCLIOrg Condition="'$(_SentryCLIOrg)' == ''">%(_SentryCLIConfig.Org)</_SentryCLIOrg>
+      <_SentryCLIOrg Condition="'$(_SentryCLIOrg)' == ''">$([System.Text.RegularExpressions.Regex]::Match($(_SentryCLIOutput), '"org":\s*"([^"]+)"').Groups[1].Value)</_SentryCLIOrg>
+      <_SentryCLIProject>$(SentryProject)</_SentryCLIProject>
+      <_SentryCLIProject Condition="'$(_SentryCLIProject)' == ''">$(SENTRY_PROJECT)</_SentryCLIProject>
+      <_SentryCLIProject Condition="'$(_SentryCLIProject)' == ''">%(_SentryCLIConfig.Project)</_SentryCLIProject>
+      <_SentryCLIProject Condition="'$(_SentryCLIProject)' == ''">$([System.Text.RegularExpressions.Regex]::Match($(_SentryCLIOutput), '"project":\s*"([^"]+)"').Groups[1].Value)</_SentryCLIProject>
+      <_SentryCLIEnvironment>$(_SentryCLIEnvironment);SENTRY_ORG=$(_SentryCLIOrg);SENTRY_PROJECT=$(_SentryCLIProject)</_SentryCLIEnvironment>
 
-    <Message Importance="High" Condition="'$(_SentryCLIExitCode)' != '0' And '$(_SentryCLIRequestFailed)' == ''"
+      <SentrySetCommitOptions Condition="'$(SentrySetCommitOptions)' == ''">--auto</SentrySetCommitOptions>
+
+      <_SentryCLIProGuardOptions Condition="'$(SentryProGuardUUID)' != ''">$(_SentryCLIProGuardOptions) --uuid &quot;$(SentryProGuardUUID)&quot;</_SentryCLIProGuardOptions>
+      <_SentryCLIProGuardOptions Condition="'$(_SentryCLIProGuardOptions.Trim())' != ''">$(_SentryCLIProGuardOptions.Trim())</_SentryCLIProGuardOptions>
+
+      <SentryCLIDebugFilesUploadCommand>$(SentryCLIBaseCommand) debug-files upload</SentryCLIDebugFilesUploadCommand>
+      <!-- On CI, the CLI waits for Sentry to process the files by default -->
+      <SentryCLIDebugFilesUploadCommand Condition="!$(SentryCLIUploadOptions.Contains('--wait'))">$(SentryCLIDebugFilesUploadCommand) --no-wait</SentryCLIDebugFilesUploadCommand>
+      <SentryCLIDebugFilesUploadCommand Condition="'$(SentryCLIUploadOptions.Trim())' != ''">$(SentryCLIDebugFilesUploadCommand) $(SentryCLIUploadOptions.Trim())</SentryCLIDebugFilesUploadCommand>
+      <SentryCLIProGuardMappingUploadCommand>$(SentryCLIBaseCommand) proguard upload $(_SentryCLIProGuardOptions)</SentryCLIProGuardMappingUploadCommand>
+      <SentryCLIProGuardMappingUploadCommand Condition="'$(SentryCLIUploadOptions.Trim())' != ''">$(SentryCLIProGuardMappingUploadCommand) $(SentryCLIUploadOptions.Trim())</SentryCLIProGuardMappingUploadCommand>
+
+      <_SentryCLINotConfigured Condition="'$(_SentryCLIOrg)' == '' or '$(_SentryCLIProject)' == '' or $([System.Text.RegularExpressions.Regex]::IsMatch($(_SentryCLIOutput), '&quot;type&quot;:\s*null'))">true</_SentryCLINotConfigured>
+    </PropertyGroup>
+
+    <Warning Condition="'$(SentryCLI)' != '' and '$(_SentryCLIExitCode)' != '0'"
+      Text="The Sentry CLI could not read its configuration.  Skipping Sentry uploads and release creation.  $(_SentryCLIOutput)" />
+    <Message Importance="High" Condition="'$(SentryCLI)' != '' and '$(_SentryCLIExitCode)' == '0' and '$(_SentryCLINotConfigured)' == 'true'"
       Text="The Sentry CLI is not fully configured with authentication, organization, and project.  Skipping Sentry uploads and release creation." />
-    <PropertyGroup Condition="'$(_SentryCLIExitCode)' != '0'">
+    <PropertyGroup Condition="'$(_SentryCLIExitCode)' != '0' or '$(_SentryCLINotConfigured)' == 'true'">
       <SentryCLI />
     </PropertyGroup>
 
@@ -238,6 +234,7 @@
     </PropertyGroup>
     <ItemGroup>
       <_SentryCLIUploadSymbolType Include="@(SentryCLIUploadSymbolType)" />
+      <_SentryCLIUploadTrimmedPdb Include="$(_SentryCLIUploadTrimmedPdbs)" />
     </ItemGroup>
     <!-- Apple apps ship the trimmer's assemblies, whose PDBs each RID's own build uploads, so skip the pre-trim ones -->
     <ItemGroup Condition="'$(TargetPlatformIdentifier)' == 'ios' or '$(TargetPlatformIdentifier)' == 'maccatalyst'">
@@ -254,12 +251,14 @@
       <Exec
         Condition="'$(SentryUploadSymbols)' == 'true'"
         Command="$(SentryCLIDebugFilesUploadCommand) @(_SentryCLIUploadSymbolType -> '-t %(Identity)', ' ') $(_SentryCLIIncludeSources) $(SentryCLIUploadItems)"
+        EnvironmentVariables="$(_SentryCLIEnvironment)" StdOutEncoding="utf-8" StdErrEncoding="utf-8"
         IgnoreExitCode="true" ContinueOnError="WarnAndContinue">
         <Output TaskParameter="ExitCode" PropertyName="_SentryCLIExitCode" />
       </Exec>
       <Exec
-        Condition="'$(SentryUploadSymbols)' == 'true' and '$(_SentryCLIUploadTrimmedPdbs)' != ''"
-        Command="$(SentryCLIDebugFilesUploadCommand) -t pdb -t portablepdb $(_SentryCLIIncludeSources) $(_SentryCLIUploadTrimmedPdbs)"
+        Condition="'$(SentryUploadSymbols)' == 'true' and '@(_SentryCLIUploadTrimmedPdb)' != ''"
+        Command="$(SentryCLIDebugFilesUploadCommand) -t pdb -t portablepdb $(_SentryCLIIncludeSources) @(_SentryCLIUploadTrimmedPdb, ' ')"
+        EnvironmentVariables="$(_SentryCLIEnvironment)" StdOutEncoding="utf-8" StdErrEncoding="utf-8"
         IgnoreExitCode="true" ContinueOnError="WarnAndContinue">
         <Output TaskParameter="ExitCode" PropertyName="_SentryCLITrimmedPdbsExitCode" />
       </Exec>
@@ -275,13 +274,15 @@
         Text="Preparing upload to Sentry for project '$(MSBuildProjectName)' ($(Configuration)/$(TargetFramework)): collecting source code referenced by $(SentryCLIDebugInfoFile)" />
       <Exec
         Condition="'$(SentryUploadSymbols)' != 'true' and '$(SentryUploadSources)' == 'true'"
-        Command="&quot;$(SentryCLI)&quot; debug-files bundle-sources $(SentryCLIDebugInfoFile) " IgnoreExitCode="true" ContinueOnError="WarnAndContinue">
+        Command="&quot;$(SentryCLI)&quot; debug-files bundle-sources $(SentryCLIDebugInfoFile)"
+        EnvironmentVariables="$(_SentryCLIEnvironment)" StdOutEncoding="utf-8" StdErrEncoding="utf-8"
+        IgnoreExitCode="true" ContinueOnError="WarnAndContinue">
         <Output TaskParameter="ExitCode" PropertyName="_SentryCLIExitCode" />
       </Exec>
-      <Warning Condition="'$(_SentryCLIExitCode)' != '0'" Text="Sentry CLI could not upload debug files." />
       <Exec
         Condition="'$(SentryUploadSymbols)' != 'true' and '$(SentryUploadSources)' == 'true' and '$(_SentryCLIExitCode)' == '0'"
         Command="$(SentryCLIDebugFilesUploadCommand) -t sourcebundle $(SentryCLIUploadSourcesDirectory)"
+        EnvironmentVariables="$(_SentryCLIEnvironment)" StdOutEncoding="utf-8" StdErrEncoding="utf-8"
         IgnoreExitCode="true" ContinueOnError="WarnAndContinue">
         <Output TaskParameter="ExitCode" PropertyName="_SentryCLIExitCode" />
       </Exec>
@@ -325,7 +326,9 @@
 
     <Message Importance="High" Text="Preparing to upload Android Proguard mapping to Sentry for '$(MSBuildProjectName)': $(AndroidProguardMappingFile))" />
 
-    <Exec Command="$(SentryCLIProGuardMappingUploadCommand) $(AndroidProguardMappingFile)" IgnoreExitCode="true" ContinueOnError="WarnAndContinue">
+    <Exec Command="$(SentryCLIProGuardMappingUploadCommand) $(AndroidProguardMappingFile)"
+      EnvironmentVariables="$(_SentryCLIEnvironment)" StdOutEncoding="utf-8" StdErrEncoding="utf-8"
+      IgnoreExitCode="true" ContinueOnError="WarnAndContinue">
       <Output TaskParameter="ExitCode" PropertyName="_SentryCLIExitCode" />
     </Exec>
     <Warning Condition="'$(_SentryCLIExitCode)' != '0'" Text="Sentry CLI could not upload proguard mapping." />
@@ -412,11 +415,15 @@
     </SentryGetApplicationVersion>
 
     <Exec ConsoleToMSBuild="true"  Condition="'$(_SentryRelease)' == ''"
-          Command="$(SentryCLIBaseCommand) releases propose-version"
+          Command="$(SentryCLIBaseCommand) release propose-version --json"
+          EnvironmentVariables="$(_SentryCLIEnvironment)"
           IgnoreExitCode="$(SentryAllowFailure)"
           ContinueOnError="$(SentryAllowFailure)">
-      <Output TaskParameter="ConsoleOutput" PropertyName="_SentryRelease"/>
+      <Output TaskParameter="ConsoleOutput" PropertyName="_SentryProposedVersion"/>
     </Exec>
+    <PropertyGroup Condition="'$(_SentryRelease)' == ''">
+      <_SentryRelease>$([System.Text.RegularExpressions.Regex]::Match($(_SentryProposedVersion), '"version":\s*"([^"]+)"').Groups[1].Value)</_SentryRelease>
+    </PropertyGroup>
 
     <Message Importance="High" Text="Sentry Release: $(_SentryRelease)" />
   </Target>
@@ -426,7 +433,8 @@
           Condition="'$(SentryCLI)' != '' and '$(SentryCreateRelease)' == 'true' and '$(_SentryRelease)' != ''">
     <Message Importance="High" Text="Creating Sentry Release: $(_SentryRelease)" />
     <Exec
-      Command="$(SentryCLIBaseCommand) releases new $(_SentryRelease) $(SentryReleaseOptions)"
+      Command="$(SentryCLIBaseCommand) release create $(_SentryRelease) $(SentryReleaseOptions)"
+      EnvironmentVariables="$(_SentryCLIEnvironment)" StdOutEncoding="utf-8" StdErrEncoding="utf-8"
       IgnoreExitCode="true" ContinueOnError="WarnAndContinue">
       <Output TaskParameter="ExitCode" PropertyName="_SentryCLIExitCode" />
     </Exec>
@@ -437,7 +445,8 @@
           Condition="'$(SentryCLI)' != '' and '$(SentrySetCommits)' == 'true' and '$(_SentryRelease)' != ''">
     <Message Importance="High" Text="Setting Sentry commits" />
     <Exec
-      Command="$(SentryCLIBaseCommand) releases set-commits $(SentrySetCommitOptions) $(_SentryRelease) $(SentrySetCommitReleaseOptions)"
+      Command="$(SentryCLIBaseCommand) release set-commits $(SentrySetCommitOptions) $(_SentryRelease) $(SentrySetCommitReleaseOptions)"
+      EnvironmentVariables="$(_SentryCLIEnvironment)" StdOutEncoding="utf-8" StdErrEncoding="utf-8"
       IgnoreExitCode="true" ContinueOnError="WarnAndContinue">
       <Output TaskParameter="ExitCode" PropertyName="_SentryCLIExitCode" />
     </Exec>

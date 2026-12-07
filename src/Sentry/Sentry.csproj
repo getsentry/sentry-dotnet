@@ -95,43 +95,6 @@
     <Using Include="Sentry.Protocol.Envelopes.ISerializable" Alias="ISerializable" />
   </ItemGroup>
 
-  <!-- Download the Sentry CLI during the restore phase. -->
-  <Target Name="DownloadSentryCLI" BeforeTargets="CollectPackageReferences" Condition="'$(SentryCLIDirectory)' != ''">
-
-    <!--
-      Hashes are from https://release-registry.services.sentry.io/apps/sentry-cli/latest
-      Update with each new version.
-    -->
-    <PropertyGroup>
-      <_OSArchitecture>$([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture)</_OSArchitecture>
-    </PropertyGroup>
-    <ItemGroup>
-      <SentryCLIDownload Condition="'$(CI_PUBLISHING_BUILD)' == 'true' Or ($([MSBuild]::IsOSPlatform('OSX')) And $(_OSArchitecture) == 'Arm64')" Include="sentry-cli-Darwin-arm64" FileHash="fa84d80d8b5cd7f03ded6a144224ff62da39b1149e5c65fe594adabb6a7eaeef" />
-      <SentryCLIDownload Condition="'$(CI_PUBLISHING_BUILD)' == 'true' Or ($([MSBuild]::IsOSPlatform('OSX')) And $(_OSArchitecture) == 'X64')" Include="sentry-cli-Darwin-x86_64" FileHash="46b89becaacf4f23975d77c752b4d34820a6e902a072fcffb8093cd192dd61ba" />
-      <SentryCLIDownload Condition="'$(CI_PUBLISHING_BUILD)' == 'true' Or ($([MSBuild]::IsOSPlatform('Linux')) And $(_OSArchitecture) == 'Arm64')" Include="sentry-cli-Linux-aarch64" FileHash="6ee731f3234e7c0fc2b427201cb98ef3042159752adb8c7de3c669e4eef2076f" />
-      <SentryCLIDownload Condition="'$(CI_PUBLISHING_BUILD)' == 'true' Or ($([MSBuild]::IsOSPlatform('Linux')) And $(_OSArchitecture) == 'X86')" Include="sentry-cli-Linux-i686" FileHash="4a87c14db5816d8e2405d5d7b0aa6dd78143b0460e62cad420fc12ab57e49803" />
-      <SentryCLIDownload Condition="'$(CI_PUBLISHING_BUILD)' == 'true' Or ($([MSBuild]::IsOSPlatform('Linux')) And $(_OSArchitecture) == 'X64')" Include="sentry-cli-Linux-x86_64" FileHash="121b4e2464352b77a4c6883b0763a04f829c2ac721d10636b005b1f00aeedf4a" />
-      <SentryCLIDownload Condition="'$(CI_PUBLISHING_BUILD)' == 'true' Or ($([MSBuild]::IsOSPlatform('Windows')) And $(_OSArchitecture) == 'X86')" Include="sentry-cli-Windows-i686.exe" FileHash="4a8cfff0ab2b422ef9d7df9e2564914ddea98423776f12d045b98fce4995301b" />
-      <SentryCLIDownload Condition="'$(CI_PUBLISHING_BUILD)' == 'true' Or ($([MSBuild]::IsOSPlatform('Windows')) And $(_OSArchitecture) != 'X86')" Include="sentry-cli-Windows-x86_64.exe" FileHash="c41011eac2e57abedd5975357496a982e8a401f15c2fdd73894863e6c1b75842" />
-    </ItemGroup>
-
-    <!-- Download the files -->
-    <DownloadFile SourceUrl="https://downloads.sentry-cdn.com/sentry-cli/$(SentryCLIVersion)/%(SentryCLIDownload.Identity)" DestinationFolder="$(SentryCLIDirectory)" Condition="!Exists('$(SentryCLIDirectory)%(Identity)')" Retries="3">
-      <Output TaskParameter="DownloadedFile" ItemName="SentryCLIDownloadedFile" />
-    </DownloadFile>
-
-    <!-- Build will fail if any downloaded files don't match the expected hash. -->
-    <VerifyFileHash File="$(SentryCLIDirectory)%(SentryCLIDownload.Identity)" Hash="%(FileHash)" />
-
-    <!-- Set executable permissions for local usage. -->
-    <Exec Command="chmod +x $(SentryCLIDirectory)*" Condition="!$([MSBuild]::IsOSPlatform('Windows'))" />
-  </Target>
-
-  <!-- Bundle the Sentry CLI into the Sentry Nuget package. -->
-  <ItemGroup Condition="'$(SentryCLIDirectory)' != ''">
-    <None Include="$(SentryCLIDirectory)**" Pack="true" PackagePath="tools\" />
-  </ItemGroup>
-
   <ItemGroup>
     <InternalsVisibleTo Include="Sentry.Android.AssemblyReader.Tests" PublicKey="$(SentryPublicKey)" />
     <InternalsVisibleTo Include="Sentry.AspNet" PublicKey="$(SentryPublicKey)" />
@@ -190,6 +153,8 @@
   <ItemGroup>
     <None Include="buildTransitive\Sentry.targets" Pack="true" PackagePath="buildTransitive\Sentry.targets" />
     <None Include="buildTransitive\Sentry.targets" Pack="true" PackagePath="build\Sentry.targets" />
+    <None Include="buildTransitive\Sentry.CLI.proj" Pack="true" PackagePath="buildTransitive\Sentry.CLI.proj" />
+    <None Include="buildTransitive\Sentry.CLI.proj" Pack="true" PackagePath="build\Sentry.CLI.proj" />
     <None Include="buildTransitive\sentry-proguard.cfg" Pack="true" PackagePath="buildTransitive\sentry-proguard.cfg" />
     <None Include="buildTransitive\sentry-proguard.cfg" Pack="true" PackagePath="build\sentry-proguard.cfg" />
   </ItemGroup>
