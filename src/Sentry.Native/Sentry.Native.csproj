@@ -1,10 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- Opts Native AOT apps into sentry-native's out-of-process native backend -->
+  <!-- Opts apps into sentry-native's out-of-process native backend -->
   <PropertyGroup>
     <TargetFrameworks>$(CurrentTfms)</TargetFrameworks>
     <PackageTags>$(PackageTags);Native;AOT</PackageTags>
-    <Description>Out-of-process native crash handling for Native AOT apps with Sentry - Open-source error tracking that helps developers monitor and fix crashes in real time.</Description>
+    <Description>Out-of-process native crash handling with Sentry - Open-source error tracking that helps developers monitor and fix crashes in real time.</Description>
     <!-- the package ships no assembly, only its dependency on Sentry -->
     <IncludeBuildOutput>false</IncludeBuildOutput>
     <IncludeSymbols>false</IncludeSymbols>
@@ -25,11 +25,17 @@
 
   <!-- The native backend variant that build-sentry-native.ps1 -Backend native builds, for each runtime that is present -->
   <ItemGroup>
-    <_SentryNativeBackendFile Include="..\Sentry\Platforms\Native\sentry-native\*\native\*" />
+    <_SentryNativeBackendFile Include="..\Sentry\Platforms\Native\sentry-native\*\native\*.a;..\Sentry\Platforms\Native\sentry-native\*\native\*.lib;..\Sentry\Platforms\Native\sentry-native\*\native\*.o" />
+    <!-- the shared library and the daemon, which NuGet copies to the output of JIT and Native AOT apps -->
+    <_SentryNativeBackendRuntimeFile Include="..\Sentry\Platforms\Native\sentry-native\*\native\*" Exclude="@(_SentryNativeBackendFile)" />
     <!-- the transform drops RecursiveDir, which NuGet would otherwise append to the package path -->
     <None Include="@(_SentryNativeBackendFile->'%(FullPath)')"
           Pack="true"
           PackagePath="sentry-native\$([System.IO.Path]::GetFileName($([System.IO.Path]::GetDirectoryName($([System.IO.Path]::GetDirectoryName('%(FullPath)'))))))\"
+          Visible="false" />
+    <None Include="@(_SentryNativeBackendRuntimeFile->'%(FullPath)')"
+          Pack="true"
+          PackagePath="runtimes\$([System.IO.Path]::GetFileName($([System.IO.Path]::GetDirectoryName($([System.IO.Path]::GetDirectoryName('%(FullPath)'))))))\native\"
           Visible="false" />
   </ItemGroup>
 

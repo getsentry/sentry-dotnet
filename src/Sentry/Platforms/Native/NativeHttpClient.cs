@@ -1,6 +1,6 @@
 using Sentry.Internal;
 
-// Stryker disable all : only runs in Native AOT apps
+// Stryker disable all : only runs with sentry-native
 namespace Sentry.Native;
 
 /// <summary>

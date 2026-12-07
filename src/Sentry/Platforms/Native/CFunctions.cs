@@ -1,4 +1,5 @@
 using Sentry.Extensibility;
+using Sentry.Internal;
 using Sentry.Internal.Extensions;
 using Sentry.Protocol;
 
@@ -107,11 +108,47 @@ internal static class C
         }
 
         // for the sentry-crash daemon of the native backend
-        // Stryker disable once all : only runs in Native AOT apps
+        // Stryker disable once all : only runs with sentry-native
         if (options.HttpProxy is WebProxy { Address: { } address } proxy)
         {
             options.DiagnosticLogger?.LogDebug("Setting Proxy: {0}", address);
             sentry_options_set_proxy(cOptions, GetProxyUrl(address, proxy.Credentials));
+        }
+
+        // Stryker disable once all : only runs in JIT apps with Sentry.Native
+        if (SentryNative.SharedLibrary != IntPtr.Zero)
+        {
+            // the shared library can't link against the sentry_transport_new_default() that Native AOT apps export
+            options.DiagnosticLogger?.LogDebug("Setting the native transport");
+            sentry_options_set_transport(cOptions, NativeHttpClient.CreateTransport(options));
+
+            // CoreCLR handles managed faults in its signal handlers, which sentry-native must chain to first.
+            // The function is Linux-only, so a DllImport would break Native AOT links on other platforms.
+            if (System.OperatingSystem.IsLinux() &&
+                NativeLibrary.TryGetExport(SentryNative.SharedLibrary, "sentry_options_set_handler_strategy", out var setHandlerStrategy))
+            {
+                options.DiagnosticLogger?.LogDebug("Setting the native handler strategy to chain at start");
+                unsafe
+                {
+                    // SENTRY_HANDLER_STRATEGY_CHAIN_AT_START
+                    ((delegate* unmanaged<IntPtr, int, void>)setHandlerStrategy)(cOptions, 1);
+                }
+            }
+
+            // sentry-native looks for sentry-crash next to the executable, but unpublished apps load the package's native files from runtimes/<rid>/native
+            if (GetHandlerPath(options.FileSystem, AppContext.GetData("NATIVE_DLL_SEARCH_DIRECTORIES") as string) is { } handlerPath)
+            {
+                if (System.OperatingSystem.IsWindows())
+                {
+                    options.DiagnosticLogger?.LogDebug("Setting native HandlerPath on Windows: {0}", handlerPath);
+                    sentry_options_set_handler_pathw(cOptions, handlerPath);
+                }
+                else
+                {
+                    options.DiagnosticLogger?.LogDebug("Setting native HandlerPath: {0}", handlerPath);
+                    sentry_options_set_handler_path(cOptions, handlerPath);
+                }
+            }
         }
 
         // Disabling the native in favor of the C# layer for now
@@ -185,6 +222,15 @@ internal static class C
             url.Password = Uri.EscapeDataString(credential.Password);
         }
         return url.Uri.AbsoluteUri;
+    }
+
+    internal static string? GetHandlerPath(IFileSystem fileSystem, string? searchDirectories)
+    {
+        var name = System.OperatingSystem.IsWindows() ? "sentry-crash.exe" : "sentry-crash";
+        return searchDirectories?
+            .Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries)
+            .Select(dir => Path.Combine(dir, name))
+            .FirstOrDefault(fileSystem.FileExists);
     }
 
     [DllImport("sentry-native")]
@@ -397,6 +443,15 @@ internal static class C
 
     [DllImport("sentry-native")]
     private static extern unsafe void sentry_options_set_logger(IntPtr options, delegate* unmanaged/*[Cdecl]*/<int, IntPtr, IntPtr, IntPtr, void> logger, IntPtr userData);
+
+    [DllImport("sentry-native")]
+    private static extern void sentry_options_set_transport(IntPtr options, IntPtr transport);
+
+    [DllImport("sentry-native")]
+    private static extern void sentry_options_set_handler_path(IntPtr options, string path);
+
+    [DllImport("sentry-native")]
+    private static extern void sentry_options_set_handler_pathw(IntPtr options, [MarshalAs(UnmanagedType.LPWStr)] string path);
 
     // The logger we should forward native messages to. This is referenced by nativeLog() which in turn for.
     private static IDiagnosticLogger? _logger;

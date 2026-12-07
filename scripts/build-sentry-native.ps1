@@ -153,6 +153,30 @@ try
             $transports = @("$buildDir/transport/$transportFile")
         }
         Deploy-Library $transports[0] "$outDir/$transportFile"
+
+        # The shared library for JIT apps, which can't link against the transport that Native AOT apps export
+        $sharedBuildDir = "$buildDir/shared"
+        $sharedArgs = $IsWindows ? @('-D', 'SENTRY_BUILD_RUNTIMESTATIC=ON') : @()
+        cmake `
+            -S $sourceDir `
+            -B $sharedBuildDir `
+            -D CMAKE_BUILD_TYPE=RelWithDebInfo `
+            -D SENTRY_SDK_NAME=sentry.native.dotnet `
+            -D SENTRY_BUILD_SHARED_LIBS=1 `
+            -D SENTRY_BACKEND=$Backend `
+            -D SENTRY_TRANSPORT=none `
+            $sharedArgs `
+            $additionalArgs
+
+        cmake `
+            --build $sharedBuildDir `
+            --config RelWithDebInfo `
+            --target sentry `
+            --parallel
+
+        $sharedLibrary = $IsWindows ? 'RelWithDebInfo/sentry.dll' : $IsMacOS ? 'libsentry.dylib' : 'libsentry.so'
+        $sharedFile = $IsWindows ? 'sentry-native.dll' : $IsMacOS ? 'libsentry-native.dylib' : 'libsentry-native.so'
+        Deploy-Library "$sharedBuildDir/sentry-native/$sharedLibrary" "$outDir/$sharedFile"
     }
 }
 finally

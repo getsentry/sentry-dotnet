@@ -1007,7 +1007,7 @@ static partial class SentrySdk
             case CrashType.Native:
                 if (!SentryNative.IsAvailable)
                 {
-                    CurrentOptions?.LogError("The support for capturing native crashes is limited to AOT compilation on platforms with SentryNative support.");
+                    CurrentOptions?.LogError("The support for capturing native crashes is limited to AOT compilation, or the Sentry.Native package on .NET 10 or later, on platforms with SentryNative support.");
                     return;
                 }
 
