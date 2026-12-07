@@ -15,7 +15,6 @@ AfterAll {
 
 BeforeAll {
     Push-Location $PSScriptRoot
-    $env:SENTRY_LOG_LEVEL = 'debug';
 
     # Local packs reuse released version numbers, so keep them out of the shared NuGet cache
     if (-not (Test-Path env:CI))
@@ -133,6 +132,7 @@ BeforeAll {
                     /p:SentryProject=project `
                     /p:SentryUrl=$url `
                     /p:SentryAuthToken=dummy `
+                    /p:SentryCLIUploadOptions=--json `
                     /p:SentryProGuardUUID=a5fb4278-bcb5-4464-8585-d811dc3c3959 `
                 | ForEach-Object {
                     if ($_ -match "^Time Elapsed ")
@@ -168,8 +168,14 @@ BeforeAll {
             $result.ScriptOutput | Should -AnyElementMatch "$((Get-Item $project).Basename) -> .*$project/bin/Release/$TargetFramework/.*publish.*"
         }
         $result.ScriptOutput | Should -Not -AnyElementMatch "Preparing upload to Sentry for project 'Sentry'"
-        $result.HasErrors() | Should -BeFalse
+        # The CLI copes without these two, which the dummy Sentry server doesn't implement
+        $result.ServerStdErr | Where-Object { $_ -notmatch "no API matched GET '/api/0/(users/me|organizations/org)/'" } | Should -BeNullOrEmpty
         $result
+    }
+
+    function UploadedFiles($result)
+    {
+        $result.UploadedDebugFiles() -replace '^[0-9a-f-]+\.src\.zip$', '<debug-id>.src.zip' | Sort-Object -Unique
     }
 
     function AddPackageReference([string] $projectPath, [string] $package)

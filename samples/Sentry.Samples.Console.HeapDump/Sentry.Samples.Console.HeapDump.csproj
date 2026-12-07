@@ -27,7 +27,7 @@
     <SentryUploadSources>true</SentryUploadSources>
 
     <!--
-    You can automatically create releases via sentry-cli and control their creation via these properties
+    You can automatically create releases via the Sentry CLI and control their creation via these properties
     See https://docs.sentry.io/cli/releases/#creating-releases
     -->
     <SentryCreateRelease>true</SentryCreateRelease>

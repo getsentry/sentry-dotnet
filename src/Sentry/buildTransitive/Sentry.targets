@@ -82,8 +82,8 @@
     <PropertyGroup Condition="'$(SentryCLI)' == ''">
       <_SentryCLIDirectory Condition="'$(SentryCLIDirectory)' != ''">$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '$(SentryCLIDirectory)'))</_SentryCLIDirectory>
       <!-- Next to the Sentry package, so that the CLI is cached wherever the package is -->
-      <_SentryCLICacheDirectory Condition="'$(NuGetPackageRoot)' != ''">$([MSBuild]::EnsureTrailingSlash('$(NuGetPackageRoot)')).sentry-cli</_SentryCLICacheDirectory>
-      <_SentryCLICacheDirectory Condition="'$(NuGetPackageRoot)' == ''">$([System.Environment]::GetFolderPath(SpecialFolder.LocalApplicationData))/Sentry/sentry-cli</_SentryCLICacheDirectory>
+      <_SentryCLICacheDirectory Condition="'$(_SentryCLICacheDirectory)' == '' and '$(NuGetPackageRoot)' != ''">$([MSBuild]::EnsureTrailingSlash('$(NuGetPackageRoot)')).sentry-cli</_SentryCLICacheDirectory>
+      <_SentryCLICacheDirectory Condition="'$(_SentryCLICacheDirectory)' == ''">$([System.Environment]::GetFolderPath(SpecialFolder.LocalApplicationData))/Sentry/sentry-cli</_SentryCLICacheDirectory>
     </PropertyGroup>
     <MSBuild Condition="'$(SentryCLI)' == ''" Projects="$(MSBuildThisFileDirectory)Sentry.CLI.proj" Targets="GetSentryCLI"
       Properties="SentryCLIDirectory=$(_SentryCLIDirectory);_SentryCLICacheDirectory=$(_SentryCLICacheDirectory);_SentrySdkRuntimeIdentifier=$(NETCoreSdkPortableRuntimeIdentifier)"
@@ -267,21 +267,23 @@
         <SentryCLIDebugInfoFile Condition="'$(NativeBinary)' != ''">$(NativeBinary)$(NativeSymbolExt)</SentryCLIDebugInfoFile>
         <SentryCLIDebugInfoFile Condition="'$(NativeBinary)' == '' or !Exists('$(SentryCLIDebugInfoFile)')">@(IntermediateAssembly->'$(SentryCLIUploadDirectory)%(FileName).pdb')</SentryCLIDebugInfoFile>
         <SentryCLIDebugInfoFile Condition="!Exists('$(SentryCLIDebugInfoFile)')">@(IntermediateAssembly->'$(SentryCLIUploadDirectory)%(FileName)%(Extension)')</SentryCLIDebugInfoFile>
-        <SentryCLIUploadSourcesDirectory>$([System.IO.Path]::GetDirectoryName('$(SentryCLIDebugInfoFile)'))</SentryCLIUploadSourcesDirectory>
+        <_SentryCLISourceBundle>$([System.IO.Path]::ChangeExtension('$(SentryCLIDebugInfoFile)', '.src.zip'))</_SentryCLISourceBundle>
+        <!-- The bundle-sources command needs the file inside the .dSYM folder -->
+        <SentryCLIDebugInfoFile Condition="$(SentryCLIDebugInfoFile.EndsWith('.dSYM'))">$(SentryCLIDebugInfoFile)/Contents/Resources/DWARF/$([System.IO.Path]::GetFileNameWithoutExtension('$(SentryCLIDebugInfoFile)'))</SentryCLIDebugInfoFile>
       </PropertyGroup>
       <Message Importance="High"
         Condition="'$(SentryUploadSymbols)' != 'true' and '$(SentryUploadSources)' == 'true'"
         Text="Preparing upload to Sentry for project '$(MSBuildProjectName)' ($(Configuration)/$(TargetFramework)): collecting source code referenced by $(SentryCLIDebugInfoFile)" />
       <Exec
         Condition="'$(SentryUploadSymbols)' != 'true' and '$(SentryUploadSources)' == 'true'"
-        Command="&quot;$(SentryCLI)&quot; debug-files bundle-sources $(SentryCLIDebugInfoFile)"
+        Command="&quot;$(SentryCLI)&quot; debug-files bundle-sources $(SentryCLIDebugInfoFile) --output $(_SentryCLISourceBundle)"
         EnvironmentVariables="$(_SentryCLIEnvironment)" StdOutEncoding="utf-8" StdErrEncoding="utf-8"
         IgnoreExitCode="true" ContinueOnError="WarnAndContinue">
         <Output TaskParameter="ExitCode" PropertyName="_SentryCLIExitCode" />
       </Exec>
       <Exec
         Condition="'$(SentryUploadSymbols)' != 'true' and '$(SentryUploadSources)' == 'true' and '$(_SentryCLIExitCode)' == '0'"
-        Command="$(SentryCLIDebugFilesUploadCommand) -t sourcebundle $(SentryCLIUploadSourcesDirectory)"
+        Command="$(SentryCLIDebugFilesUploadCommand) -t sourcebundle $(_SentryCLISourceBundle)"
         EnvironmentVariables="$(_SentryCLIEnvironment)" StdOutEncoding="utf-8" StdErrEncoding="utf-8"
         IgnoreExitCode="true" ContinueOnError="WarnAndContinue">
         <Output TaskParameter="ExitCode" PropertyName="_SentryCLIExitCode" />

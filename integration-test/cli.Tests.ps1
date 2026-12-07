@@ -17,21 +17,17 @@ Describe 'Console apps (<framework>) - normal build' -ForEach @(
 
     It "uploads symbols and sources" {
         $result = RunDotnetWithSentryCLI 'build' 'console-app' $True $True $framework
-        $result.UploadedDebugFiles() | Sort-Object -Unique | Should -Be @('console-app.pdb')
-        $result.ScriptOutput | Should -AnyElementMatch 'Found 1 debug information file \(1 with embedded sources\)'
-        $result.ScriptOutput | Should -AnyElementMatch 'Resolved source code for 0 debug information files'
+        UploadedFiles $result | Should -Be @('<debug-id>.src.zip', 'console-app.pdb')
     }
 
     It "uploads symbols" {
         $result = RunDotnetWithSentryCLI 'build' 'console-app' $True $False $framework
-        $result.UploadedDebugFiles() | Sort-Object -Unique | Should -Be @('console-app.pdb')
-        $result.ScriptOutput | Should -AnyElementMatch 'Found 1 debug information file \(1 with embedded sources\)'
+        UploadedFiles $result | Should -Be @('console-app.pdb')
     }
 
     It "uploads sources" {
         $result = RunDotnetWithSentryCLI 'build' 'console-app' $False $True $framework
-        $result.ScriptOutput | Should -AnyElementMatch 'Skipping embedded source file: .*/console-app/Program.cs'
-        $result.UploadedDebugFiles() | Should -BeNullOrEmpty
+        UploadedFiles $result | Should -Be @('console-app.src.zip')
     }
 
     It "uploads nothing when disabled" {
@@ -47,7 +43,7 @@ Describe 'Console apps (<framework>) - normal build' -ForEach @(
         try
         {
             $result = RunDotnetWithSentryCLI 'build' 'console-app' $True $False $framework
-            $result.UploadedDebugFiles() | Sort-Object -Unique | Should -Be @('console-app.pdb')
+            UploadedFiles $result | Should -Be @('console-app.pdb')
         }
         finally
         {
@@ -75,35 +71,24 @@ Describe 'Console apps (<framework>) - release creation' -ForEach @(
 '@ | Set-Content release-app/release-app.csproj
 
         $cliLog = Join-Path $PSScriptRoot 'release-app' 'sentry-cli.log'
-        if ($IsWindows)
-        {
-            $cliStub = Join-Path $PSScriptRoot 'release-app' 'sentry-cli.cmd'
-            "@echo %* >> `"$cliLog`"" | Set-Content $cliStub
-        }
-        else
-        {
-            $cliStub = Join-Path $PSScriptRoot 'release-app' 'sentry-cli.sh'
-            "#!/bin/sh`necho `"`$*`" >> `"$cliLog`"" | Set-Content $cliStub
-            chmod +x $cliStub
-        }
 
-        function NewSentryCLIStubFailingInfo([string] $cliError)
+        function NewSentryCLIStub([string] $infoOutput, [int] $infoExitCode = 0)
         {
             if ($IsWindows)
             {
-                $stub = Join-Path $PSScriptRoot 'release-app' 'sentry-cli-failing.cmd'
-                "@echo %* >> `"$cliLog`"`n@if `"%1`"==`"info`" (echo $cliError 1>&2 & exit 1)" | Set-Content $stub
+                $stub = Join-Path $PSScriptRoot 'release-app' 'sentry-cli.cmd'
+                "@echo %* for %SENTRY_ORG%/%SENTRY_PROJECT% >> `"$cliLog`"`n@if `"%1`"==`"info`" (echo $infoOutput& exit $infoExitCode)" | Set-Content $stub
             }
             else
             {
-                $stub = Join-Path $PSScriptRoot 'release-app' 'sentry-cli-failing.sh'
-                "#!/bin/sh`necho `"`$*`" >> `"$cliLog`"`nif [ `"`$1`" = info ]; then echo '$cliError' >&2; exit 1; fi" | Set-Content $stub
+                $stub = Join-Path $PSScriptRoot 'release-app' 'sentry-cli.sh'
+                "#!/bin/sh`necho `"`$* for `$SENTRY_ORG/`$SENTRY_PROJECT`" >> `"$cliLog`"`nif [ `"`$1`" = info ]; then echo '$infoOutput'; exit $infoExitCode; fi" | Set-Content $stub
                 chmod +x $stub
             }
             $stub
         }
 
-        function BuildWithSentryCLIStub([string[]] $properties, [string] $extraSource, [string] $stub = $cliStub)
+        function BuildWithSentryCLIStub([string[]] $properties, [string] $extraSource, [string] $org = 'org', [string] $stub = (NewSentryCLIStub '"type": "token"'))
         {
             Remove-Item $cliLog -ErrorAction SilentlyContinue
             $extraSourcePath = Join-Path $PSScriptRoot 'release-app' 'Extra.cs'
@@ -115,7 +100,7 @@ Describe 'Console apps (<framework>) - release creation' -ForEach @(
             $env:SentryCLI = $stub
             try
             {
-                $output = dotnet build release-app -c Release --nologo --framework $framework @properties | ForEach-Object { Write-Host "  $_"; $_ }
+                $output = dotnet build release-app -c Release --nologo --framework $framework /p:SentryOrg=$org /p:SentryProject=project @properties | ForEach-Object { Write-Host "  $_"; $_ }
                 $LASTEXITCODE | Should -Be 0
             }
             finally
@@ -132,24 +117,24 @@ Describe 'Console apps (<framework>) - release creation' -ForEach @(
 
     It "creates a release named after the informational version" {
         (BuildWithSentryCLIStub '/p:SentryCreateRelease=true').CliCalls |
-            Should -AnyElementMatch '^releases new release-app@1\.2\.3\+abcdef\s*$'
+            Should -AnyElementMatch '^release create release-app@1\.2\.3\+abcdef\s+for org/project\s*$'
     }
 
     It "creates a release when MSBuild can't load the type of another assembly attribute" {
         (BuildWithSentryCLIStub '/p:SentryCreateRelease=true', '/p:UserSecretsId=sentry-test').CliCalls |
-            Should -AnyElementMatch '^releases new release-app@1\.2\.3\+abcdef\s*$'
+            Should -AnyElementMatch '^release create release-app@1\.2\.3\+abcdef\s+for org/project\s*$'
     }
 
     It "creates a release named after the assembly version when there's no informational version" {
         $result = BuildWithSentryCLIStub '/p:SentryCreateRelease=true', '/p:GenerateAssemblyInformationalVersionAttribute=false', '/p:FileVersion=7.7.7.7'
-        $result.CliCalls | Should -AnyElementMatch '^releases new release-app@1\.0\.0\.0\s*$'
+        $result.CliCalls | Should -AnyElementMatch '^release create release-app@1\.0\.0\.0\s+for org/project\s*$'
         $result.Output | Should -Not -AnyElementMatch 'may report .* at runtime'
     }
 
     It "creates a release named after a hand-written informational version that matches the file version" {
         $result = BuildWithSentryCLIStub @('/p:SentryCreateRelease=true', '/p:GenerateAssemblyInformationalVersionAttribute=false', '/p:FileVersion=7.7.7.7') `
             -extraSource '[assembly: System.Reflection.AssemblyInformationalVersion("7.7.7.7")]'
-        $result.CliCalls | Should -AnyElementMatch '^releases new release-app@7\.7\.7\.7\s*$'
+        $result.CliCalls | Should -AnyElementMatch '^release create release-app@7\.7\.7\.7\s+for org/project\s*$'
         if ($IsWindows)
         {
             $result.Output | Should -AnyElementMatch 'may report 1\.0\.0\.0 at runtime'
@@ -161,34 +146,81 @@ Describe 'Console apps (<framework>) - release creation' -ForEach @(
             -extraSource 'public static class AppVersion { public static string? Get() => System.Reflection.CustomAttributeExtensions.GetCustomAttribute<System.Reflection.AssemblyInformationalVersionAttribute>(typeof(AppVersion).Assembly)?.InformationalVersion; }'
         if ($IsWindows)
         {
-            $result.CliCalls | Should -AnyElementMatch '^releases new release-app@7\.7\.7\.7\s*$'
+            $result.CliCalls | Should -AnyElementMatch '^release create release-app@7\.7\.7\.7\s+for org/project\s*$'
             $result.Output | Should -AnyElementMatch 'may report 1\.0\.0\.0 at runtime'
         }
         else
         {
-            $result.CliCalls | Should -AnyElementMatch '^releases new release-app@1\.0\.0\.0\s*$'
+            $result.CliCalls | Should -AnyElementMatch '^release create release-app@1\.0\.0\.0\s+for org/project\s*$'
         }
     }
 
     It "creates a release named after an informational version that matches the file version" {
         (BuildWithSentryCLIStub '/p:SentryCreateRelease=true', '/p:InformationalVersion=7.7.7.7', '/p:FileVersion=7.7.7.7').CliCalls |
-            Should -AnyElementMatch '^releases new release-app@7\.7\.7\.7\s*$'
+            Should -AnyElementMatch '^release create release-app@7\.7\.7\.7\s+for org/project\s*$'
     }
 
     It "creates a release and sets commits when only SentrySetCommits is enabled" {
         $calls = (BuildWithSentryCLIStub '/p:SentrySetCommits=true').CliCalls
-        $calls | Should -AnyElementMatch '^releases new release-app@1\.2\.3\+abcdef\s*$'
-        $calls | Should -AnyElementMatch '^releases set-commits --auto release-app@1\.2\.3\+abcdef\s*$'
+        $calls | Should -AnyElementMatch '^release create release-app@1\.2\.3\+abcdef\s+for org/project\s*$'
+        $calls | Should -AnyElementMatch '^release set-commits --auto release-app@1\.2\.3\+abcdef\s+for org/project\s*$'
+    }
+
+    It "uses the organization from .sentryclirc when only the project is set in MSBuild" {
+        $config = Join-Path $PSScriptRoot 'release-app' '.sentryclirc'
+        "[auth]`ntoken=dummy`n[defaults]`nproject = other`norg = config-org" | Set-Content $config
+        try
+        {
+            (BuildWithSentryCLIStub '/p:SentryCreateRelease=true' -org '').CliCalls |
+                Should -AnyElementMatch '^release create release-app@1\.2\.3\+abcdef\s+for config-org/project\s*$'
+        }
+        finally
+        {
+            Remove-Item $config
+        }
     }
 
     It "skips uploads and release creation without failing the build when <reason>" -ForEach @(
-        @{ reason = 'there is no auth token'; cliError = 'error: Auth token is required for this request.'; expected = 'The Sentry CLI is not fully configured' }
-        @{ reason = 'the Sentry API request fails'; cliError = 'error: API request failed'; expected = 'warning : Sentry API request failed' }
+        @{ reason = 'there is no auth token'; infoOutput = '"type": null'; infoExitCode = 0; expected = 'The Sentry CLI is not fully configured' }
+        @{ reason = 'the CLI rejects its configuration'; infoOutput = 'Error: Refusing to route requests here'; infoExitCode = 13; expected = 'warning : The Sentry CLI could not read its configuration.*Refusing to route' }
     ) {
-        $result = BuildWithSentryCLIStub '/p:SentryCreateRelease=true', '/p:SentryUploadSymbols=true' -stub (NewSentryCLIStubFailingInfo $cliError)
+        $result = BuildWithSentryCLIStub '/p:SentryCreateRelease=true', '/p:SentryUploadSymbols=true' -stub (NewSentryCLIStub $infoOutput $infoExitCode)
         $result.Output | Should -AnyElementMatch $expected
         $result.CliCalls | Should -HaveCount 1
         $result.CliCalls | Should -AnyElementMatch '^info\b'
+    }
+}
+
+Describe 'Sentry CLI download' {
+    BeforeAll {
+        ResetLocalPackages
+        DotnetNew 'console' 'download-app' $latestFramework
+
+        $cdn = "$TestDrive/cdn"
+        New-Item -ItemType Directory "$cdn/tampered" | Out-Null
+        'darwin-arm64', 'darwin-x64', 'linux-arm64', 'linux-x64', 'windows-arm64.exe', 'windows-x64.exe' | ForEach-Object {
+            'tampered' | Set-Content "$cdn/tampered/sentry-$_.gz"
+        }
+        $cdnServer = Start-Process python3 -ArgumentList '-m', 'http.server', '8001', '--bind', '127.0.0.1', '--directory', "`"$cdn`"" -PassThru
+    }
+
+    AfterAll {
+        $cdnServer | Stop-Process -Force
+    }
+
+    It "skips uploads without failing the build when <reason>" -ForEach @(
+        @{ reason = "the CLI isn't there"; path = 'missing'; expected = 'Failed to download file' }
+        @{ reason = "the CLI doesn't match its hash"; path = 'tampered'; expected = 'File hash mismatch' }
+    ) {
+        $cache = "$TestDrive/$path-cache"
+        $output = dotnet build download-app -c Release --nologo --framework $latestFramework `
+            /p:SentryUploadSymbols=true /p:_SentryCLIDownloadUrl=http://127.0.0.1:8001/$path /p:_SentryCLICacheDirectory=$cache `
+        | ForEach-Object { Write-Host "  $_"; $_ }
+        $LASTEXITCODE | Should -Be 0
+        $output | Should -AnyElementMatch $expected
+        $output | Should -AnyElementMatch 'warning : Could not download the Sentry CLI'
+        $output | Should -Not -AnyElementMatch 'Preparing upload to Sentry'
+        Get-ChildItem $cache -Recurse -File -ErrorAction SilentlyContinue | Should -BeNullOrEmpty
     }
 }
 
@@ -198,6 +230,10 @@ Describe 'Console apps (<framework>) - native AOT publish' -ForEach @(
     BeforeAll {
         ResetLocalPackages
         DotnetNew 'console' 'console-app' $framework
+
+        # On macOS, only the dwarf is uploaded from dSYM so it has the same name as the actual executable.
+        $debugFiles = $IsWindows ? @('console-app.pdb') : $IsLinux ? @('console-app', 'console-app.dbg') : @('console-app')
+        $debugFileCount = $IsWindows ? 1 : 2
     }
 
     BeforeEach {
@@ -207,46 +243,21 @@ Describe 'Console apps (<framework>) - native AOT publish' -ForEach @(
     It "uploads symbols and sources" {
         $result = RunDotnetWithSentryCLI 'publish' 'console-app' $True $True $framework
         $result.ScriptOutput | Should -AnyElementMatch "Preparing upload to Sentry for project 'console-app'"
-        if ($IsWindows)
-        {
-            $result.UploadedDebugFiles() | Sort-Object -Unique | Should -Be @("console-app.pdb")
-            $result.ScriptOutput | Should -AnyElementMatch 'Found 1 debug information file'
-            $result.ScriptOutput | Should -AnyElementMatch 'Resolved source code for 1 debug information file'
-        }
-        else
-        {
-            # On macOS, only the dwarf is uploaded from dSYM so it has the same name as the actual executable.
-            $debugExtension = $IsLinux ? '.dbg' : ''
-            $result.UploadedDebugFiles() | Sort-Object -Unique | Should -Be (@(
-                    'console-app', "console-app$debugExtension") | Sort-Object -Unique)
-            $result.ScriptOutput | Should -AnyElementMatch 'Found 2 debug information files'
-            $result.ScriptOutput | Should -AnyElementMatch 'Resolved source code for 1 debug information file'
-        }
+        UploadedFiles $result | Should -Be (@('<debug-id>.src.zip') + $debugFiles)
+        $result.ScriptOutput | Should -AnyElementMatch "`"filesUploaded`": $($debugFileCount + 1)"
     }
 
     It "uploads symbols without --framework" {
         $result = RunDotnetWithSentryCLI 'publish' 'console-app' $True $False $framework -OmitFrameworkArgument
         $result.ScriptOutput | Should -AnyElementMatch "Preparing upload to Sentry for project 'console-app' \(Release/$framework\): collecting debug symbols from .*/publish/"
-        if ($IsWindows)
-        {
-            $result.UploadedDebugFiles() | Sort-Object -Unique | Should -Be @("console-app.pdb")
-            $result.ScriptOutput | Should -AnyElementMatch 'Found 1 debug information file'
-        }
-        else
-        {
-            # On macOS, only the dwarf is uploaded from dSYM so it has the same name as the actual executable.
-            $debugExtension = $IsLinux ? '.dbg' : ''
-            $result.UploadedDebugFiles() | Sort-Object -Unique | Should -Be (@(
-                    'console-app', "console-app$debugExtension") | Sort-Object -Unique)
-            $result.ScriptOutput | Should -AnyElementMatch 'Found 2 debug information files'
-        }
+        UploadedFiles $result | Should -Be $debugFiles
+        $result.ScriptOutput | Should -AnyElementMatch "`"filesUploaded`": $debugFileCount"
     }
 
     It "uploads sources" {
         $result = RunDotnetWithSentryCLI 'publish' 'console-app' $False $True $framework
         $result.ScriptOutput | Should -AnyElementMatch "Preparing upload to Sentry for project 'console-app'"
-        $sourceBundle = 'console-app.src.zip'
-        $result.UploadedDebugFiles() | Sort-Object -Unique | Should -Be @($sourceBundle)
+        UploadedFiles $result | Should -Be @('console-app.src.zip')
     }
 
     It "uploads nothing when disabled" {
