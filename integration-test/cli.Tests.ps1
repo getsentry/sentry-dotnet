@@ -166,13 +166,19 @@ Describe 'Console apps (<framework>) - release creation' -ForEach @(
         $calls | Should -AnyElementMatch '^release set-commits --auto release-app@1\.2\.3\+abcdef\s+for org/project\s*$'
     }
 
-    It "uses the organization from .sentryclirc when only the project is set in MSBuild" {
+    It "uses the organization from .sentryclirc when <reason>" -ForEach @(
+        @{ reason = "only the project's file has one"; projectOrg = 'org = project-org'; userOrg = ''; expected = 'project-org' }
+        @{ reason = "only the user's file has one"; projectOrg = ''; userOrg = 'org = user-org'; expected = 'user-org' }
+        @{ reason = 'both files have one'; projectOrg = 'org = project-org'; userOrg = 'org = user-org'; expected = 'project-org' }
+    ) {
         $config = Join-Path $PSScriptRoot 'release-app' '.sentryclirc'
-        "[auth]`ntoken=dummy`n[defaults]`nproject = other`norg = config-org" | Set-Content $config
+        $userConfig = "$TestDrive/user.sentryclirc"
+        "[auth]`ntoken=dummy`n[defaults]`nproject = other`n$projectOrg" | Set-Content $config
+        "[auth]`ntoken=dummy`n[defaults]`nproject = other`n$userOrg" | Set-Content $userConfig
         try
         {
-            (BuildWithSentryCLIStub '/p:SentryCreateRelease=true' -org '').CliCalls |
-                Should -AnyElementMatch '^release create release-app@1\.2\.3\+abcdef\s+for config-org/project\s*$'
+            (BuildWithSentryCLIStub '/p:SentryCreateRelease=true', "/p:_SentryCLIUserConfig=$userConfig" -org '').CliCalls |
+                Should -AnyElementMatch "^release create release-app@1\.2\.3\+abcdef\s+for $expected/project\s*$"
         }
         finally
         {
