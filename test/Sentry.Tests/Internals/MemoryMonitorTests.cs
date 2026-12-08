@@ -8,7 +8,7 @@ public class MemoryMonitorTests
 
     private class Fixture
     {
-        private IGCImplementation GCImplementation { get; set; }
+        public IGCImplementation GCImplementation { get; set; }
 
         public SentryOptions Options { get; set; } = new() { Dsn = ValidDsn };
 
@@ -69,6 +69,27 @@ public class MemoryMonitorTests
         // Assert
         _fixture.Options.DiagnosticLogger.DidNotReceive()
             .Log(SentryLevel.Error, Arg.Any<string>(), Arg.Any<Exception>(), Arg.Any<object[]>());
+    }
+
+    [Fact]
+    public void Dispose_MonitorRunning_StopsMonitor()
+    {
+        // Arrange
+        var started = new ManualResetEventSlim(false);
+        var stopped = new ManualResetEventSlim(false);
+        var gc = Fixture.MockGCImplementation();
+        gc.When(x => x.RegisterForFullGCNotification(Arg.Any<int>(), Arg.Any<int>())).Do(_ => started.Set());
+        gc.When(x => x.CancelFullGCNotification()).Do(_ => stopped.Set());
+        _fixture.GCImplementation = gc;
+        _fixture.Options.EnableHeapDumps(NeverTrigger);
+        var sut = _fixture.GetSut();
+        started.Wait(TimeSpan.FromSeconds(5)).Should().BeTrue();
+
+        // Act
+        sut.Dispose();
+
+        // Assert
+        stopped.Wait(TimeSpan.FromSeconds(5)).Should().BeTrue();
     }
 
     [Fact]
