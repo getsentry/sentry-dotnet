@@ -30,6 +30,7 @@ public class SentryMetricEmitterOverloadResolutionTests
     [InlineData(LanguageVersion.CSharp7_3)]
     [InlineData(LanguageVersion.CSharp9)]
     [InlineData(LanguageVersion.CSharp12)]
+    [InlineData(LanguageVersion.CSharp13)]
     [InlineData(LanguageVersion.Latest)]
     public void Emit_ArrayAttributes_IsNotAmbiguous(LanguageVersion languageVersion)
     {
