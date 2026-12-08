@@ -339,6 +339,39 @@ Describe 'Console apps (<framework>) - trimmed publish' -ForEach @(
         UploadedPdbsNotMatching $result (PublishedAssemblies) | Should -BeNullOrEmpty
     }
 
+    Context "when the app's PDB isn't published" {
+        BeforeAll {
+            $env:CopyOutputSymbolsToPublishDirectory = 'false'
+        }
+
+        AfterAll {
+            Remove-Item env:CopyOutputSymbolsToPublishDirectory
+        }
+
+        It "uploads <name> that match the published assemblies" -ForEach @(
+            @{ name = 'symbols'; symbols = $True; sources = $False; expected = @('trimmed-app.pdb', 'trimmed-lib.pdb') }
+            @{ name = 'symbols and sources'; symbols = $True; sources = $True; expected = @('trimmed-app.pdb', 'trimmed-lib.pdb') }
+            @{ name = 'sources'; symbols = $False; sources = $True; expected = @('trimmed-app.src.zip', 'trimmed-lib.src.zip') }
+        ) {
+            $result = RunDotnetWithSentryCLI 'publish' 'trimmed-app' $symbols $sources $framework
+            $result.UploadedDebugFiles() | Sort-Object -Unique | Should -Be $expected
+            UploadedPdbsNotMatching $result (PublishedAssemblies) | Should -BeNullOrEmpty
+            # The SDK still publishes the PDBs of referenced projects
+            Get-ChildItem "trimmed-app/bin/Release/$framework/*/publish" -Recurse -Include '*.pdb', '*.src.zip' |
+                ForEach-Object Name | Should -Be 'trimmed-lib.pdb'
+        }
+
+        It "uploads symbols that match the published assemblies after a code change" {
+            RunDotnetWithSentryCLI 'publish' 'trimmed-app' $False $False $framework | Out-Null
+            'public class AddedAgain { public int Unused() => 4; }' | Add-Content trimmed-app/Program.cs
+            'public class AddedAgain { public int Unused() => 4; }' | Add-Content trimmed-lib/Class1.cs
+
+            $result = RunDotnetWithSentryCLI 'publish' 'trimmed-app' $True $False $framework
+            $result.UploadedDebugFiles() | Sort-Object -Unique | Should -Be @('trimmed-app.pdb', 'trimmed-lib.pdb')
+            UploadedPdbsNotMatching $result (PublishedAssemblies) | Should -BeNullOrEmpty
+        }
+    }
+
     It "uploads symbols that match the build output for a build" {
         $result = RunDotnetWithSentryCLI 'build' 'trimmed-app' $True $False $framework
         $result.UploadedDebugFiles() | Sort-Object -Unique | Should -Be @('trimmed-app.pdb', 'trimmed-lib.pdb')

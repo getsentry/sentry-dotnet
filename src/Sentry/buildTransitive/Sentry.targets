@@ -203,14 +203,13 @@
   </ItemGroup>
 
   <!-- Full trimming changes the debug IDs of the app's assemblies. Outside Apple and Android apps it runs during publish,
-       so only the published PDBs match. Partial trimming, the Blazor WebAssembly default, keeps the app's debug IDs. -->
+       so only the trimmer's PDBs match. Partial trimming, the Blazor WebAssembly default, keeps the app's debug IDs. -->
   <PropertyGroup Condition="
       '$(PublishTrimmed)' == 'true'
       and '$(TrimMode)' != 'partial'
       and '$(PublishAot)' != 'true'
       and '$(_IsPublishing)' == 'true'
       and '$(PublishDir)' != ''
-      and '$(CopyOutputSymbolsToPublishDirectory)' != 'false'
       and !('$(PublishSingleFile)' == 'true' and '$(DebugType)' == 'embedded')
       and ($([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == '' or $([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows')">
     <_SentryCLIUploadTrimmedPublish>true</_SentryCLIUploadTrimmedPublish>
@@ -222,6 +221,7 @@
     <SentryCLIUploadDirectory>$(OutputPath)</SentryCLIUploadDirectory>
     <SentryCLIUploadAfterTargets>Build</SentryCLIUploadAfterTargets>
     <SentryCLIUploadDirectory Condition="'$(_SentryCLIUploadTrimmedPublish)' == 'true'">$(PublishDir)</SentryCLIUploadDirectory>
+    <SentryCLIUploadDirectory Condition="'$(_SentryCLIUploadTrimmedPublish)' == 'true' and '$(CopyOutputSymbolsToPublishDirectory)' == 'false'">$(IntermediateOutputPath)linked/</SentryCLIUploadDirectory>
     <SentryCLIUploadAfterTargets Condition="'$(_SentryCLIUploadTrimmedPublish)' == 'true'">Publish</SentryCLIUploadAfterTargets>
   </PropertyGroup>
   <ItemGroup Condition="'$(SentryCLIUploadNativeAOT)' != 'true'">
