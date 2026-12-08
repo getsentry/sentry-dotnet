@@ -198,6 +198,58 @@ public class SentryChatClientTests : IDisposable
         Assert.Equal(SentryAIConstants.SpanOperations.InvokeAgent, agentSpan.Data[SentryAIConstants.SpanAttributes.OperationName]);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ToolLoop_AgentSpanAccumulatesTokenUsageOfAllChatCalls(bool streaming)
+    {
+        // Arrange
+        var transaction = _fixture.Hub.StartTransaction("test-tool-loop", "test");
+        _fixture.Hub.ConfigureScope(scope => scope.Transaction = transaction);
+        // Simulate FunctionInvokingChatClient's Activity
+        using var listener = SentryAIActivityListener.CreateListener(_fixture.Hub);
+        using var activity = _fixture.Source.StartActivity(SentryAIConstants.FICCActivityNames[0]);
+        var sentryChatClient = _fixture.GetSut();
+        var chatOptions = new ChatOptions { Tools = [] };
+
+        static ChatResponse Response(long input, long output) => new(new ChatMessage(ChatRole.Assistant, "ok"))
+        {
+            Usage = new UsageDetails { InputTokenCount = input, OutputTokenCount = output }
+        };
+        var first = Response(100, 10);
+        var second = Response(200, 20);
+
+        _fixture.InnerClient.GetResponseAsync(Arg.Any<IList<ChatMessage>>(), Arg.Any<ChatOptions>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(first), Task.FromResult(second));
+        _fixture.InnerClient.GetStreamingResponseAsync(Arg.Any<IList<ChatMessage>>(), Arg.Any<ChatOptions>(), Arg.Any<CancellationToken>())
+            .Returns(first.ToChatResponseUpdates().ToAsyncEnumerable(), second.ToChatResponseUpdates().ToAsyncEnumerable());
+
+        // Act
+        for (var i = 0; i < 2; i++)
+        {
+            if (streaming)
+            {
+                await foreach (var _ in sentryChatClient.GetStreamingResponseAsync([new ChatMessage(ChatRole.User, "hi")], chatOptions))
+                {
+                }
+            }
+            else
+            {
+                await sentryChatClient.GetResponseAsync([new ChatMessage(ChatRole.User, "hi")], chatOptions);
+            }
+        }
+        activity!.Stop();
+
+        // Assert
+        var agentSpan = Assert.Single(transaction.Spans, s => s.Operation == SentryAIConstants.SpanAttributes.InvokeAgentOperation);
+        Assert.Equal(300L, agentSpan.Data[SentryAIConstants.SpanAttributes.UsageInputTokens]);
+        Assert.Equal(30L, agentSpan.Data[SentryAIConstants.SpanAttributes.UsageOutputTokens]);
+        Assert.Equal(330L, agentSpan.Data[SentryAIConstants.SpanAttributes.UsageTotalTokens]);
+
+        var chatSpans = transaction.Spans.Where(s => s.Operation == SentryAIConstants.SpanAttributes.ChatOperation);
+        Assert.Equal([110L, 220L], chatSpans.Select(s => (long)s.Data[SentryAIConstants.SpanAttributes.UsageTotalTokens]!).Order());
+    }
+
     [Fact]
     public async Task CompleteAsync_WithToolsOutsideToolLoop_StartsAgentSpanFromHub()
     {
