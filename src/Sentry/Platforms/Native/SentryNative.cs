@@ -26,12 +26,10 @@ internal static class SentryNative
 
     static SentryNative()
     {
-#if NET10_0_OR_GREATER
         if (IsEnabled && NativeLibrary.TryLoad("sentry-native", typeof(SentryNative).Assembly, null, out var handle))
         {
             SharedLibrary = handle;
         }
-#endif
         IsAvailableCore = (AotHelper.IsTrimmed || SharedLibrary != IntPtr.Zero) && !SentryRuntime.Current.IsBrowserWasm();
     }
 #else
