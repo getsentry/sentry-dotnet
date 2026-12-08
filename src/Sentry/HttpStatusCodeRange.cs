@@ -92,4 +92,22 @@ public readonly record struct HttpStatusCodeRange
     /// <param name="statusCode">Status code to check.</param>
     /// <returns>True if the range contains the given status code.</returns>
     public bool Contains(HttpStatusCode statusCode) => Contains((int)statusCode);
+
+    internal static HttpStatusCodeRange Parse(string value)
+    {
+        var parts = value.Split('-');
+        if (parts.Length <= 2
+            && TryParseStatusCode(parts[0], out var start)
+            && TryParseStatusCode(parts[parts.Length - 1], out var end)
+            && start <= end)
+        {
+            return new HttpStatusCodeRange(start, end);
+        }
+
+        throw new FormatException(
+            $"'{value}' is not a valid HTTP status code or range. Expected a single code (e.g. '404') or an inclusive range (e.g. '500-599').");
+    }
+
+    private static bool TryParseStatusCode(string value, out int statusCode) =>
+        int.TryParse(value, NumberStyles.AllowLeadingWhite | NumberStyles.AllowTrailingWhite, CultureInfo.InvariantCulture, out statusCode);
 }
