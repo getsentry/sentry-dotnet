@@ -19,6 +19,8 @@ internal sealed class GarbageCollectionMonitor
         try
         {
             gc.RegisterForFullGCNotification(MaxGenerationThreshold, LargeObjectHeapThreshold);
+            // The waits below don't take a cancellation token, but cancelling the notification makes them return.
+            using var registration = cancellationToken.Register(gc.CancelFullGCNotification);
             var timeout = TimeSpan.FromSeconds(1);
             var gcApproached = false;
             while (!cancellationToken.IsCancellationRequested)
