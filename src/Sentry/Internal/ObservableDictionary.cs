@@ -1,7 +1,7 @@
 namespace Sentry.Internal;
 
 internal sealed class ObservableDictionary<TKey, TValue>(IDictionary<TKey, TValue> inner, Action onChanged)
-    : IDictionary<TKey, TValue>
+    : IDictionary<TKey, TValue>, IReadOnlyDictionary<TKey, TValue>
     where TKey : notnull
 {
     public TValue this[TKey key]
@@ -22,6 +22,10 @@ internal sealed class ObservableDictionary<TKey, TValue>(IDictionary<TKey, TValu
     public ICollection<TKey> Keys => inner.Keys;
 
     public ICollection<TValue> Values => inner.Values;
+
+    IEnumerable<TKey> IReadOnlyDictionary<TKey, TValue>.Keys => Keys;
+
+    IEnumerable<TValue> IReadOnlyDictionary<TKey, TValue>.Values => Values;
 
     public int Count => inner.Count;
 

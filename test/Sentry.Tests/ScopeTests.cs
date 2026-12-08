@@ -337,8 +337,10 @@ public class ScopeTests
         scope.User.Other["plan"] = "free";
         scope.User.Other["plan"] = "free";
         scope.User.Other.Add("region", "eu");
-        scope.User.Other.Remove("plan");
+        scope.User.Other.Add(new KeyValuePair<string, string>("seats", "5"));
         scope.User.Other.Remove("missing");
+        scope.User.Other.Remove("plan");
+        scope.User.Other.Remove(new KeyValuePair<string, string>("seats", "5"));
         scope.User.Other.Clear();
 
         // Assert
@@ -346,6 +348,8 @@ public class ScopeTests
         {
             new Dictionary<string, string> { ["plan"] = "free" },
             new Dictionary<string, string> { ["plan"] = "free", ["region"] = "eu" },
+            new Dictionary<string, string> { ["plan"] = "free", ["region"] = "eu", ["seats"] = "5" },
+            new Dictionary<string, string> { ["region"] = "eu", ["seats"] = "5" },
             new Dictionary<string, string> { ["region"] = "eu" },
             new Dictionary<string, string>()
         }, o => o.WithStrictOrdering());
@@ -398,6 +402,22 @@ public class ScopeTests
 
         // Assert
         observed.Last().Should().Equal(new Dictionary<string, string> { ["plan"] = "pro" });
+    }
+
+    [Fact]
+    public void Apply_EventUserOtherReadBefore_EventReceivesOther()
+    {
+        // Arrange
+        var scope = new Scope(new SentryOptions());
+        scope.User.Other["plan"] = "pro";
+        var evt = new SentryEvent();
+        evt.User.Other.Should().BeEmpty();
+
+        // Act
+        scope.Apply(evt);
+
+        // Assert
+        evt.User.Other.Should().Equal(new Dictionary<string, string> { ["plan"] = "pro" });
     }
 
     private static Scope CreateScopeObservingUserOther(List<Dictionary<string, string>> observed)

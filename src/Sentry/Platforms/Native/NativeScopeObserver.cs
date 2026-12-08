@@ -1,5 +1,6 @@
 using Sentry.Internal;
 
+// Stryker disable all : only runs in Native AOT apps
 namespace Sentry.Native;
 
 /// <summary>
