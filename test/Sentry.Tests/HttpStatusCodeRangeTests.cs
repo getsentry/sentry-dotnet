@@ -91,6 +91,7 @@ public class HttpStatusCodeRangeTests
     [InlineData("404", 404, 404)]
     [InlineData("0", 0, 0)]
     [InlineData("-1", -1, -1)]
+    [InlineData("404-404", 404, 404)]
     [InlineData("305-399", 305, 399)]
     [InlineData(" 305 - 399 ", 305, 399)]
     public void TryParse_ValidValue_ReturnsRange(string value, int start, int end)
