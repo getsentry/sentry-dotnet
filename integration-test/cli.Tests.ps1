@@ -285,8 +285,8 @@ Describe 'macOS apps (<framework>) - native AOT publish' -ForEach @(
         }
     }
 
-    It "uploads the dSYM" {
-        $result = RunDotnetWithSentryCLI 'publish' $name $True $False $framework
+    It "uploads the dSYM without --framework" {
+        $result = RunDotnetWithSentryCLI 'publish' $name $True $False $framework -OmitFrameworkArgument
         $result.ScriptOutput | Should -AnyElementMatch "trying to parse dif .*$name\.app\.dSYM/Contents/Resources/DWARF/$name"
         $result.UploadedDebugFiles() | Should -Contain $name
         $result.UploadedDebugFiles() | Should -Not -Contain "$name.pdb"
