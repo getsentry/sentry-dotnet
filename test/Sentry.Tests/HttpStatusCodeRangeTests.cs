@@ -89,24 +89,24 @@ public class HttpStatusCodeRangeTests
 
     [Theory]
     [InlineData("404", 404, 404)]
+    [InlineData("0", 0, 0)]
+    [InlineData("-1", -1, -1)]
     [InlineData("305-399", 305, 399)]
     [InlineData(" 305 - 399 ", 305, 399)]
-    public void Parse_ValidValue_ReturnsRange(string value, int start, int end)
+    public void TryParse_ValidValue_ReturnsRange(string value, int start, int end)
     {
-        HttpStatusCodeRange.Parse(value).Should().Be(new HttpStatusCodeRange(start, end));
+        HttpStatusCodeRange.TryParse(value, out var range).Should().BeTrue();
+        range.Should().Be(new HttpStatusCodeRange(start, end));
     }
 
     [Theory]
     [InlineData("")]
     [InlineData("abc")]
-    [InlineData("-404")]
     [InlineData("404-")]
     [InlineData("400-404-410")]
     [InlineData("399-305")]
-    public void Parse_InvalidValue_ThrowsFormatException(string value)
+    public void TryParse_InvalidValue_ReturnsFalse(string value)
     {
-        var act = () => HttpStatusCodeRange.Parse(value);
-
-        act.Should().Throw<FormatException>().WithMessage($"'{value}'*");
+        HttpStatusCodeRange.TryParse(value, out _).Should().BeFalse();
     }
 }
