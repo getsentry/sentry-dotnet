@@ -207,6 +207,7 @@
   <PropertyGroup Condition="
       '$(PublishTrimmed)' == 'true'
       and '$(TrimMode)' != 'partial'
+      and '$(RunILLink)' != 'false'
       and '$(PublishAot)' != 'true'
       and '$(_IsPublishing)' == 'true'
       and '$(PublishDir)' != ''
