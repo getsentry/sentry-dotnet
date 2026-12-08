@@ -370,6 +370,20 @@ Describe 'Console apps (<framework>) - trimmed publish' -ForEach @(
             $result.UploadedDebugFiles() | Sort-Object -Unique | Should -Be @('trimmed-app.pdb', 'trimmed-lib.pdb')
             UploadedPdbsNotMatching $result (PublishedAssemblies) | Should -BeNullOrEmpty
         }
+
+        It "uploads symbols that match the published assemblies when trimming is skipped" {
+            $env:RunILLink = 'false'
+            try
+            {
+                $result = RunDotnetWithSentryCLI 'publish' 'trimmed-app' $True $False $framework
+            }
+            finally
+            {
+                Remove-Item env:RunILLink
+            }
+            $result.UploadedDebugFiles() | Sort-Object -Unique | Should -Be @('trimmed-app.pdb', 'trimmed-lib.pdb')
+            UploadedPdbsNotMatching $result (PublishedAssemblies) | Should -BeNullOrEmpty
+        }
     }
 
     It "uploads symbols that match the build output for a build" {
