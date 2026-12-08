@@ -6,6 +6,7 @@
  */
 #if MEMORY_DUMP_SUPPORTED
 
+using System.ComponentModel;
 using Sentry.Extensibility;
 using Sentry.Internal.Extensions;
 
@@ -90,8 +91,7 @@ internal sealed class MemoryMonitor : IDisposable
             return;
         }
 
-        var command = $"dotnet-gcdump collect -v -p {Environment.ProcessId} -o '{dumpFile}'";
-        dumpProcessRunner.Invoke(command);
+        dumpProcessRunner.Invoke(dumpFile);
 
         if (!_options.FileSystem.FileExists(dumpFile))
         {
@@ -109,20 +109,28 @@ internal sealed class MemoryMonitor : IDisposable
     /// <remarks>
     /// This code hangs the test runners on Windows in CI so must be mocked for testing.
     /// </remarks>
-    private void DefaultProcessRunner(string command)
+    private void DefaultProcessRunner(string dumpFile)
     {
-        _options.LogDebug($"Starting process: {command}");
+        _options.LogDebug($"Starting process: dotnet-gcdump collect -v -p {Environment.ProcessId} -o {dumpFile}");
         using var process = new Process();
         process.StartInfo = new ProcessStartInfo
         {
-            FileName = RuntimeInformation.IsOSPlatform(OSPlatform.Windows) ? "cmd.exe" : "/bin/bash",
-            Arguments = $"-c \"{command}\"",
+            FileName = "dotnet-gcdump",
+            ArgumentList = { "collect", "-v", "-p", Environment.ProcessId.ToString(), "-o", dumpFile },
             RedirectStandardOutput = true,
             RedirectStandardError = false,
             UseShellExecute = false,
             CreateNoWindow = true,
         };
-        process.Start();
+        try
+        {
+            process.Start();
+        }
+        catch (Win32Exception ex)
+        {
+            _options.LogError(ex, "Unable to start dotnet-gcdump. Is it installed and on the PATH?");
+            return;
+        }
         while (!process.StandardOutput.EndOfStream)
         {
             if (process.StandardOutput.ReadLine() is { } line)
