@@ -6,8 +6,9 @@ internal class HttpContextScopeStackContainer : IScopeStackContainer
 {
     private const string FieldName = "__SentryScopeStack";
 
-    //Internal for testing
-    internal KeyValuePair<Scope, ISentryClient>[]? FallbackStack;
+    // Used when there is no HttpContext. Flows with the async context, so threads that don't share
+    // an execution flow don't share a scope stack.
+    private readonly AsyncLocal<KeyValuePair<Scope, ISentryClient>[]?> _fallbackStack = new();
 
     public KeyValuePair<Scope, ISentryClient>[]? Stack
     {
@@ -17,7 +18,7 @@ internal class HttpContextScopeStackContainer : IScopeStackContainer
             {
                 return currentContext.Items[FieldName] as KeyValuePair<Scope, ISentryClient>[];
             }
-            return FallbackStack;
+            return _fallbackStack.Value;
         }
         set
         {
@@ -27,7 +28,7 @@ internal class HttpContextScopeStackContainer : IScopeStackContainer
             }
             else
             {
-                FallbackStack = value;
+                _fallbackStack.Value = value;
             }
         }
     }
