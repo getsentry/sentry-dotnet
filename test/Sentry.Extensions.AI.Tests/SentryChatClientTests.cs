@@ -222,7 +222,7 @@ public class SentryChatClientTests : IDisposable
         _fixture.InnerClient.GetResponseAsync(Arg.Any<IList<ChatMessage>>(), Arg.Any<ChatOptions>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(first), Task.FromResult(second));
         _fixture.InnerClient.GetStreamingResponseAsync(Arg.Any<IList<ChatMessage>>(), Arg.Any<ChatOptions>(), Arg.Any<CancellationToken>())
-            .Returns(first.ToChatResponseUpdates().ToAsyncEnumerable(), second.ToChatResponseUpdates().ToAsyncEnumerable());
+            .Returns(CreateStreamingUpdatesAsync(first), CreateStreamingUpdatesAsync(second));
 
         // Act
         for (var i = 0; i < 2; i++)
@@ -247,7 +247,7 @@ public class SentryChatClientTests : IDisposable
         Assert.Equal(330L, agentSpan.Data[SentryAIConstants.SpanAttributes.UsageTotalTokens]);
 
         var chatSpans = transaction.Spans.Where(s => s.Operation == SentryAIConstants.SpanAttributes.ChatOperation);
-        Assert.Equal([110L, 220L], chatSpans.Select(s => (long)s.Data[SentryAIConstants.SpanAttributes.UsageTotalTokens]!).Order());
+        Assert.Equal([110L, 220L], chatSpans.Select(s => (long)s.Data[SentryAIConstants.SpanAttributes.UsageTotalTokens]!).OrderBy(x => x));
     }
 
     [Fact]
@@ -331,6 +331,15 @@ public class SentryChatClientTests : IDisposable
         yield return new ChatResponseUpdate(ChatRole.System, "Hello");
         await Task.Yield();
         throw exception;
+    }
+
+    private static async IAsyncEnumerable<ChatResponseUpdate> CreateStreamingUpdatesAsync(ChatResponse response)
+    {
+        await Task.Yield();
+        foreach (var update in response.ToChatResponseUpdates())
+        {
+            yield return update;
+        }
     }
 
     private static async IAsyncEnumerable<ChatResponseUpdate> CreateTestStreamingUpdatesAsync()
