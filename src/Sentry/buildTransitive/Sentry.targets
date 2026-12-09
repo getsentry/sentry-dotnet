@@ -230,7 +230,7 @@
     <SentryCLIUploadNativeAOT>false</SentryCLIUploadNativeAOT>
     <SentryCLIUploadDirectory>$(OutputPath)</SentryCLIUploadDirectory>
     <SentryCLIUploadAfterTargets>Build</SentryCLIUploadAfterTargets>
-    <SentryCLIUploadDirectory Condition="'$(_SentryCLIUploadTrimmedPublish)' == 'true'">$(PublishDir)</SentryCLIUploadDirectory>
+    <SentryCLIUploadDirectory Condition="'$(_SentryCLIUploadTrimmedPublish)' == 'true'">$([MSBuild]::EnsureTrailingSlash('$(PublishDir)'))</SentryCLIUploadDirectory>
     <SentryCLIUploadDirectory Condition="'$(_SentryCLIUploadTrimmedPublish)' == 'true' and '$(CopyOutputSymbolsToPublishDirectory)' == 'false'">$(IntermediateOutputPath)linked/</SentryCLIUploadDirectory>
     <SentryCLIUploadAfterTargets Condition="'$(_SentryCLIUploadTrimmedPublish)' == 'true'">Publish</SentryCLIUploadAfterTargets>
   </PropertyGroup>

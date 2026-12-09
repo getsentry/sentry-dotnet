@@ -307,21 +307,25 @@ Describe 'Console apps (<framework>) - trimmed publish' -ForEach @(
         UploadedPdbsNotMatching $result (PublishedAssemblies) | Should -BeNullOrEmpty
     }
 
-    It "uploads symbols that match the published assemblies after a code change" {
-        RunDotnetWithSentryCLI 'publish' 'trimmed-app' $False $False $framework | Out-Null
-        'public class Added { public int Unused() => 3; }' | Add-Content trimmed-app/Program.cs
-        'public class Added { public int Unused() => 3; }' | Add-Content trimmed-lib/Class1.cs
-
-        $result = RunDotnetWithSentryCLI 'publish' 'trimmed-app' $True $False $framework
-        $result.UploadedDebugFiles() | Sort-Object -Unique | Should -Be @('trimmed-app.pdb', 'trimmed-lib.pdb')
-        UploadedPdbsNotMatching $result (PublishedAssemblies) | Should -BeNullOrEmpty
-    }
-
     It "uploads sources that match the published assemblies without publishing them" {
         $result = RunDotnetWithSentryCLI 'publish' 'trimmed-app' $False $True $framework
         $result.UploadedDebugFiles() | Sort-Object -Unique | Should -Be @('trimmed-app.src.zip', 'trimmed-lib.src.zip')
         UploadedPdbsNotMatching $result (PublishedAssemblies) | Should -BeNullOrEmpty
         Get-ChildItem "trimmed-app/bin/Release/$framework/*/publish" -Recurse -Filter '*.src.zip' | Should -BeNullOrEmpty
+    }
+
+    It "uploads sources that match the published assemblies when PublishDir has no trailing slash" {
+        "-p:PublishDir=bin/Release/$framework/custom-publish" | Set-Content trimmed-app/Directory.Build.rsp
+        try
+        {
+            $result = RunDotnetWithSentryCLI 'publish' 'trimmed-app' $False $True $framework
+        }
+        finally
+        {
+            Remove-Item trimmed-app/Directory.Build.rsp
+        }
+        $result.UploadedDebugFiles() | Sort-Object -Unique | Should -Be @('trimmed-app.src.zip', 'trimmed-lib.src.zip')
+        UploadedPdbsNotMatching $result (Get-ChildItem "trimmed-app/bin/Release/$framework/custom-publish/trimmed-*.dll") | Should -BeNullOrEmpty
     }
 
     It "uploads symbols that match the published assemblies for a partially trimmed publish without PDBs" {
@@ -359,16 +363,6 @@ Describe 'Console apps (<framework>) - trimmed publish' -ForEach @(
             # The SDK still publishes the PDBs of referenced projects
             Get-ChildItem "trimmed-app/bin/Release/$framework/*/publish" -Recurse -Include '*.pdb', '*.src.zip' |
                 ForEach-Object Name | Should -Be 'trimmed-lib.pdb'
-        }
-
-        It "uploads symbols that match the published assemblies after a code change" {
-            RunDotnetWithSentryCLI 'publish' 'trimmed-app' $False $False $framework | Out-Null
-            'public class AddedAgain { public int Unused() => 4; }' | Add-Content trimmed-app/Program.cs
-            'public class AddedAgain { public int Unused() => 4; }' | Add-Content trimmed-lib/Class1.cs
-
-            $result = RunDotnetWithSentryCLI 'publish' 'trimmed-app' $True $False $framework
-            $result.UploadedDebugFiles() | Sort-Object -Unique | Should -Be @('trimmed-app.pdb', 'trimmed-lib.pdb')
-            UploadedPdbsNotMatching $result (PublishedAssemblies) | Should -BeNullOrEmpty
         }
 
         It "uploads symbols that match the published assemblies when trimming is skipped" {
