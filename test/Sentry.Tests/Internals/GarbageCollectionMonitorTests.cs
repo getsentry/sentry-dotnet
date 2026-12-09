@@ -24,7 +24,43 @@ public class GarbageCollectionMonitorTests
 
         // Assert
         task.Status.Should().Be(TaskStatus.RanToCompletion);
-        gc.Received(1).CancelFullGCNotification();
+        gc.Received().CancelFullGCNotification();
+    }
+
+    [SkippableTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task MonitorGarbageCollection_CancelledWhileWaiting_StopsWithoutWaitingForTimeout(bool gcApproached)
+    {
+        // Arrange
+        using var waiting = new ManualResetEventSlim(false);
+        using var notificationCancelled = new ManualResetEventSlim(false);
+        var gc = Substitute.For<IGCImplementation>();
+        gc.When(x => x.CancelFullGCNotification()).Do(_ => notificationCancelled.Set());
+
+        GCNotificationStatus WaitUntilCancelled()
+        {
+            waiting.Set();
+            return notificationCancelled.Wait(TimeSpan.FromSeconds(30))
+                ? GCNotificationStatus.Canceled
+                : GCNotificationStatus.Timeout;
+        }
+
+        gc.WaitForFullGCApproach(Arg.Any<TimeSpan>())
+            .Returns(_ => gcApproached ? GCNotificationStatus.Succeeded : WaitUntilCancelled());
+        gc.WaitForFullGCComplete(Arg.Any<TimeSpan>()).Returns(_ => WaitUntilCancelled());
+
+        using var cancellationTokenSource = new CancellationTokenSource();
+        var task = GarbageCollectionMonitor.Start(() => { }, cancellationTokenSource.Token, gc);
+        waiting.Wait(TimeSpan.FromSeconds(5)).Should().BeTrue();
+
+        // Act
+        await cancellationTokenSource.CancelAsync();
+        var completed = await Task.WhenAny(task, Task.Delay(TimeSpan.FromSeconds(10)));
+
+        // Assert
+        completed.Should().BeSameAs(task);
+        await task;
     }
 
     [SkippableFact]

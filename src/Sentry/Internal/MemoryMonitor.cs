@@ -183,9 +183,9 @@ internal sealed class MemoryMonitor : IDisposable
     public void Dispose()
     {
         // Important no exceptions can be thrown from this method as it's called when disposing the Hub
-        _cancellationTokenSource.Cancel();
         try
         {
+            _cancellationTokenSource.Cancel();
             _monitorTask?.Wait(500); // This should complete very quickly (possibly before we even wait)
         }
         catch (AggregateException ex) when (ex.InnerExceptions.All(e => e is OperationCanceledException))
