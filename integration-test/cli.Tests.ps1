@@ -255,6 +255,138 @@ Describe 'Console apps (<framework>) - native AOT publish' -ForEach @(
     }
 }
 
+Describe 'Console apps (<framework>) - trimmed publish' -ForEach @(
+    foreach ($fw in $currentFrameworks) { @{ framework = $fw } }
+) {
+    BeforeAll {
+        ResetLocalPackages
+        DotnetNew 'console' 'trimmed-app' $framework
+        # The Sentry CLI doesn't bundle sources that the PDB embeds or that Source Link covers
+        @'
+<Project>
+  <PropertyGroup>
+    <PublishTrimmed>true</PublishTrimmed>
+    <UseCurrentRuntimeIdentifier>true</UseCurrentRuntimeIdentifier>
+    <SelfContained>true</SelfContained>
+    <EnableSourceLink>false</EnableSourceLink>
+    <EmbedUntrackedSources>false</EmbedUntrackedSources>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../trimmed-lib/trimmed-lib.csproj" />
+  </ItemGroup>
+</Project>
+'@ | Set-Content trimmed-app/Directory.Build.props
+        'Console.WriteLine(new TrimmedLib().Used());' | Set-Content trimmed-app/Program.cs
+
+        New-Item -ItemType Directory trimmed-lib -Force | Out-Null
+        @"
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>$framework</TargetFramework>
+    <EnableSourceLink>false</EnableSourceLink>
+    <EmbedUntrackedSources>false</EmbedUntrackedSources>
+  </PropertyGroup>
+</Project>
+"@ | Set-Content trimmed-lib/trimmed-lib.csproj
+        'public class TrimmedLib { public int Used() => 1; public int Unused() => 2; }' | Set-Content trimmed-lib/Class1.cs
+
+        function PublishedAssemblies()
+        {
+            Get-ChildItem "trimmed-app/bin/Release/$framework/*/publish/trimmed-*.dll"
+        }
+    }
+
+    BeforeEach {
+        Remove-Item trimmed-*/bin, trimmed-*/obj -Recurse -Force -ErrorAction SilentlyContinue
+    }
+
+    It "uploads symbols and sources that match the published assemblies" {
+        $result = RunDotnetWithSentryCLI 'publish' 'trimmed-app' $True $True $framework
+        $result.UploadedDebugFiles() | Sort-Object -Unique | Should -Be @('trimmed-app.pdb', 'trimmed-lib.pdb')
+        $result.ScriptOutput | Should -AnyElementMatch 'Resolved source code for 2 debug information files'
+        UploadedPdbsNotMatching $result (PublishedAssemblies) | Should -BeNullOrEmpty
+    }
+
+    It "uploads sources that match the published assemblies without publishing them" {
+        $result = RunDotnetWithSentryCLI 'publish' 'trimmed-app' $False $True $framework
+        $result.UploadedDebugFiles() | Sort-Object -Unique | Should -Be @('trimmed-app.src.zip', 'trimmed-lib.src.zip')
+        UploadedPdbsNotMatching $result (PublishedAssemblies) | Should -BeNullOrEmpty
+        Get-ChildItem "trimmed-app/bin/Release/$framework/*/publish" -Recurse -Filter '*.src.zip' | Should -BeNullOrEmpty
+    }
+
+    It "uploads sources that match the published assemblies when PublishDir has no trailing slash" {
+        "-p:PublishDir=bin/Release/$framework/custom-publish" | Set-Content trimmed-app/Directory.Build.rsp
+        try
+        {
+            $result = RunDotnetWithSentryCLI 'publish' 'trimmed-app' $False $True $framework
+        }
+        finally
+        {
+            Remove-Item trimmed-app/Directory.Build.rsp
+        }
+        $result.UploadedDebugFiles() | Sort-Object -Unique | Should -Be @('trimmed-app.src.zip', 'trimmed-lib.src.zip')
+        UploadedPdbsNotMatching $result (Get-ChildItem "trimmed-app/bin/Release/$framework/custom-publish/trimmed-*.dll") | Should -BeNullOrEmpty
+    }
+
+    It "uploads symbols that match the published assemblies for a partially trimmed publish without PDBs" {
+        $env:TrimMode = 'partial'
+        $env:TrimmerRemoveSymbols = 'true'
+        try
+        {
+            $result = RunDotnetWithSentryCLI 'publish' 'trimmed-app' $True $False $framework
+        }
+        finally
+        {
+            Remove-Item env:TrimMode, env:TrimmerRemoveSymbols
+        }
+        $result.UploadedDebugFiles() | Sort-Object -Unique | Should -Be @('trimmed-app.pdb', 'trimmed-lib.pdb')
+        UploadedPdbsNotMatching $result (PublishedAssemblies) | Should -BeNullOrEmpty
+    }
+
+    Context "when the app's PDB isn't published" {
+        BeforeAll {
+            $env:CopyOutputSymbolsToPublishDirectory = 'false'
+        }
+
+        AfterAll {
+            Remove-Item env:CopyOutputSymbolsToPublishDirectory
+        }
+
+        It "uploads <name> that match the published assemblies" -ForEach @(
+            @{ name = 'symbols'; symbols = $True; sources = $False; expected = @('trimmed-app.pdb', 'trimmed-lib.pdb') }
+            @{ name = 'symbols and sources'; symbols = $True; sources = $True; expected = @('trimmed-app.pdb', 'trimmed-lib.pdb') }
+            @{ name = 'sources'; symbols = $False; sources = $True; expected = @('trimmed-app.src.zip', 'trimmed-lib.src.zip') }
+        ) {
+            $result = RunDotnetWithSentryCLI 'publish' 'trimmed-app' $symbols $sources $framework
+            $result.UploadedDebugFiles() | Sort-Object -Unique | Should -Be $expected
+            UploadedPdbsNotMatching $result (PublishedAssemblies) | Should -BeNullOrEmpty
+            # The SDK still publishes the PDBs of referenced projects
+            Get-ChildItem "trimmed-app/bin/Release/$framework/*/publish" -Recurse -Include '*.pdb', '*.src.zip' |
+                ForEach-Object Name | Should -Be 'trimmed-lib.pdb'
+        }
+
+        It "uploads symbols that match the published assemblies when trimming is skipped" {
+            $env:RunILLink = 'false'
+            try
+            {
+                $result = RunDotnetWithSentryCLI 'publish' 'trimmed-app' $True $False $framework
+            }
+            finally
+            {
+                Remove-Item env:RunILLink
+            }
+            $result.UploadedDebugFiles() | Sort-Object -Unique | Should -Be @('trimmed-app.pdb', 'trimmed-lib.pdb')
+            UploadedPdbsNotMatching $result (PublishedAssemblies) | Should -BeNullOrEmpty
+        }
+    }
+
+    It "uploads symbols that match the build output for a build" {
+        $result = RunDotnetWithSentryCLI 'build' 'trimmed-app' $True $False $framework
+        $result.UploadedDebugFiles() | Sort-Object -Unique | Should -Be @('trimmed-app.pdb', 'trimmed-lib.pdb')
+        UploadedPdbsNotMatching $result (Get-ChildItem "trimmed-app/bin/Release/$framework/*/trimmed-*.dll") | Should -BeNullOrEmpty
+    }
+}
+
 Describe 'macOS apps (<framework>) - native AOT publish' -ForEach @(
     foreach ($fw in $currentFrameworks) { @{ framework = "$fw-macos" } }
 ) -Skip:(!$IsMacOS) {
