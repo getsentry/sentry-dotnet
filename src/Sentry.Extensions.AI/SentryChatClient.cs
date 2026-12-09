@@ -133,7 +133,6 @@ internal sealed class SentryChatClient : DelegatingChatClient
 
         agentSpan.Status = chatSpan.Status;
 
-        // SentryAIActivityListener finishes the span of FunctionInvokingChatClient (FICC) when its activity stops
         if (!isFICCSpan)
         {
             agentSpan.Finish();
