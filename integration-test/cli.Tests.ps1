@@ -254,3 +254,41 @@ Describe 'Console apps (<framework>) - native AOT publish' -ForEach @(
         $result.UploadedDebugFiles() | Should -BeNullOrEmpty
     }
 }
+
+Describe 'macOS apps (<framework>) - native AOT publish' -ForEach @(
+    foreach ($fw in $currentFrameworks) { @{ framework = "$fw-macos" } }
+) -Skip:(!$IsMacOS) {
+    BeforeAll {
+        ResetLocalPackages
+        $name = 'macos-app'
+        DotnetNew 'console' $name ($framework -replace '-macos$')
+        (Get-Content $name/$name.csproj) -replace '<TargetFramework>[^<]+</TargetFramework>', "<TargetFramework>$framework</TargetFramework>" | Set-Content $name/$name.csproj
+        'AppKit.NSApplication.Init();' | Set-Content $name/Program.cs
+        # CI has the Xcode version for the latest framework only
+        @'
+<Project>
+  <PropertyGroup>
+    <PublishAot>true</PublishAot>
+    <ApplicationId>io.sentry.dotnet.macosapp</ApplicationId>
+    <ValidateXcodeVersion>false</ValidateXcodeVersion>
+  </PropertyGroup>
+</Project>
+'@ | Out-File $name/Directory.Build.props
+
+        if (Test-Path env:CI)
+        {
+            dotnet workload restore $name/$name.csproj | ForEach-Object { Write-Host $_ }
+            if ($LASTEXITCODE -ne 0)
+            {
+                throw "Failed to restore workloads."
+            }
+        }
+    }
+
+    It "uploads the dSYM without --framework" {
+        $result = RunDotnetWithSentryCLI 'publish' $name $True $False $framework -OmitFrameworkArgument
+        $result.ScriptOutput | Should -AnyElementMatch "trying to parse dif .*$name\.app\.dSYM/Contents/Resources/DWARF/$name"
+        $result.UploadedDebugFiles() | Should -Contain $name
+        $result.UploadedDebugFiles() | Should -Not -Contain "$name.pdb"
+    }
+}
