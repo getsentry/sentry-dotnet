@@ -121,16 +121,17 @@ internal sealed class SentryChatClient : DelegatingChatClient
 
     private void AfterResponseCleanup(ISpan chatSpan, ISpan agentSpan, bool isFICCSpan, Exception? exception = null)
     {
-        // If there was an exception, we finish all spans and return
         if (exception != null)
         {
             chatSpan.Finish(exception);
-            agentSpan.Finish(exception);
             _hub.CaptureException(exception);
-            return;
+        }
+        else
+        {
+            chatSpan.Finish(SpanStatus.Ok);
         }
 
-        chatSpan.Finish(SpanStatus.Ok);
+        agentSpan.Status = chatSpan.Status;
 
         // SentryAIActivityListener finishes the span of FunctionInvokingChatClient (FICC) when its activity stops
         if (!isFICCSpan)

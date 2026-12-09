@@ -319,6 +319,34 @@ public class SentryChatClientTests : IDisposable
     }
 
     [Fact]
+    public async Task ToolLoop_ContinuesAfterFailedChatCall_AgentSpanStaysOpenAndRecovers()
+    {
+        // Arrange
+        var transaction = _fixture.Hub.StartTransaction("test-tool-loop", "test");
+        _fixture.Hub.ConfigureScope(scope => scope.Transaction = transaction);
+        using var ficcActivity = SentryInstrumentedFunctionTests.StartFICCActivity(_fixture.Hub);
+        var agentSpan = ficcActivity.GetFICCSpan()!;
+        _fixture.InnerClient.GetResponseAsync(Arg.Any<IList<ChatMessage>>(), Arg.Any<ChatOptions>(), Arg.Any<CancellationToken>())
+            .Returns(
+                Task.FromException<ChatResponse>(new InvalidOperationException("Failed in a tool")),
+                Task.FromResult(new ChatResponse(new ChatMessage(ChatRole.Assistant, "ok"))));
+        var sentryChatClient = _fixture.GetSut();
+
+        // Act
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            sentryChatClient.GetResponseAsync([new ChatMessage(ChatRole.User, "hi")]));
+        var statusAfterFailure = agentSpan.Status;
+        var finishedAfterFailure = agentSpan.IsFinished;
+        await sentryChatClient.GetResponseAsync([new ChatMessage(ChatRole.User, "hi")], new ChatOptions { Tools = [] });
+
+        // Assert
+        statusAfterFailure.Should().Be(SpanStatus.InternalError);
+        finishedAfterFailure.Should().BeFalse();
+        agentSpan.Status.Should().Be(SpanStatus.Ok);
+        agentSpan.IsFinished.Should().BeFalse();
+    }
+
+    [Fact]
     public async Task ToolLoop_ChatCallInChildActivity_DoesNotFinishAgentSpan()
     {
         // Arrange
