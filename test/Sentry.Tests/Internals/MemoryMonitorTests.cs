@@ -179,6 +179,24 @@ public class MemoryMonitorTests
     }
 
     [Fact]
+    public void CaptureMemoryDump_PassesDumpFilePathToRunner()
+    {
+        // Arrange
+        _fixture.Options.EnableHeapDumps(AlwaysTrigger);
+        _fixture.Options.FileSystem = new FakeFileSystem();
+        using var sut = _fixture.GetSut();
+        string received = string.Empty;
+        void Runner(string arg) => received = arg;
+
+        // Act
+        sut.CaptureMemoryDump(Runner);
+
+        // Assert - the runner gets the bare file path (no shell command line to quote)
+        received.Should().EndWith(".gcdump");
+        received.Should().NotContain("dotnet-gcdump");
+    }
+
+    [Fact]
     public void TryGetDumpLocation_DirectoryCreationFails_ReturnsNull()
     {
         // Arrange

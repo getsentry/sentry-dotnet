@@ -165,7 +165,7 @@ BeforeAll {
         }
         elseif ($action -eq "publish")
         {
-            $result.ScriptOutput | Should -AnyElementMatch "$((Get-Item $project).Basename) -> .*$project/bin/Release/$TargetFramework/.*publish.*"
+            $result.ScriptOutput | Should -AnyElementMatch "($((Get-Item $project).Basename) -> |Created the package: ).*$project/bin/Release/$TargetFramework/.*publish.*"
         }
         $result.ScriptOutput | Should -Not -AnyElementMatch "Preparing upload to Sentry for project 'Sentry'"
         $result.HasErrors() | Should -BeFalse

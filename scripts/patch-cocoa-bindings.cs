@@ -39,6 +39,10 @@ var tree = CSharpSyntaxTree.ParseText(code);
 var nodes = tree.GetCompilationUnitRoot()
     .WithNamespace("Sentry.CocoaSdk")
     .RemoveClass("CFunctions")
+    // bgen drops the nullability of Func<> return types, but honours [return: NullAllowed] on named delegates.
+    .FuncToNullableDelegate("SentryObjCOptions", "BeforeBreadcrumb", "SentryBeforeBreadcrumbCallback")
+    .FuncToNullableDelegate("SentryObjCOptions", "BeforeSend", "SentryBeforeSendEventCallback")
+    .FuncToNullableDelegate("SentryObjCOptions", "TracesSampler", "SentryTracesSamplerCallback")
     // Make enums, interfaces, and delegates internal
     .AsInternal("Sentry*", "internal")
     .WithAttribute("*Sentry*", "Internal")
@@ -464,6 +468,36 @@ internal static class FilterExtensions
             .OfType<PropertyDeclarationSyntax>()
             .Where(node => node.Identifier.Matches(property) && node.HasParent(type));
         return root.ReplaceNodes(nodes, (node, _) => node.WithType(SyntaxFactory.ParseTypeName(newType)));
+    }
+
+    public static CompilationUnitSyntax FuncToNullableDelegate(
+        this CompilationUnitSyntax root,
+        string type,
+        string property,
+        string delegateName)
+    {
+        var func = root.DescendantNodes()
+            .OfType<PropertyDeclarationSyntax>()
+            .Where(node => node.Identifier.Matches(property) && node.HasParent(type))
+            .Select(node => node.Type)
+            .OfType<GenericNameSyntax>()
+            .SingleOrDefault(node => node.Identifier.Matches("Func"));
+        if (func is null)
+        {
+            return root;
+        }
+
+        var types = func.TypeArgumentList.Arguments;
+        var parameters = types.SkipLast(1).Select((arg, i) => $"{arg} arg{i}");
+        var returnType = types.Last().ToString().TrimEnd('?');
+        var declaration = SyntaxFactory.ParseMemberDeclaration(
+            $"[return: NullAllowed]\ndelegate {returnType} {delegateName}({string.Join(", ", parameters)});")!
+            .WithLeadingTrivia(SyntaxFactory.LineFeed)
+            .WithTrailingTrivia(SyntaxFactory.LineFeed);
+
+        root = root.ChangePropertyType(type, property, delegateName);
+        var ns = root.Members.OfType<FileScopedNamespaceDeclarationSyntax>().Single();
+        return root.ReplaceNode(ns, ns.WithMembers(ns.Members.Insert(0, declaration)));
     }
 
     public static CompilationUnitSyntax ChangeGenericTypeArgument(

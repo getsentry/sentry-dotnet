@@ -196,6 +196,15 @@
          https://github.com/getsentry/sentry-dotnet/pull/5529#discussion_r3974672374 -->
     <SentryCLIUploadAfterTargets Condition="$([MSBuild]::IsTargetFrameworkCompatible('$(TargetFramework)', 'net11.0'))">Publish</SentryCLIUploadAfterTargets>
   </PropertyGroup>
+  <!-- Before .NET 11, the macOS workload has no _CopyAotSymbols, only creates dSYMs when archiving, and leaves them in the output directory -->
+  <PropertyGroup Condition="
+      '$(SentryCLIUploadNativeAOT)' == 'true'
+      and $([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'macos'
+      and !$([MSBuild]::IsTargetFrameworkCompatible('$(TargetFramework)', 'net11.0'))">
+    <SentryCLIUploadDirectory>$(OutputPath)</SentryCLIUploadDirectory>
+    <SentryCLIUploadAfterTargets>Publish</SentryCLIUploadAfterTargets>
+    <NoDSymUtil Condition="'$(NoDSymUtil)' == '' and '$(SentryUploadSymbols)' == 'true'">false</NoDSymUtil>
+  </PropertyGroup>
   <ItemGroup Condition="'$(SentryCLIUploadNativeAOT)' == 'true'">
     <SentryCLIUploadSymbolType Include="pdb" />
     <SentryCLIUploadSymbolType Include="dsym" />
@@ -251,8 +260,8 @@
       <!-- The publish directory may contain spaces, and a trailing backslash would escape the closing quote -->
       <SentryCLIUploadItems Condition="'$(_SentryCLIUploadTrimmedPublish)' == 'true'">&quot;$(SentryCLIUploadDirectory.TrimEnd('\/'))&quot;</SentryCLIUploadItems>
       <SentryCLIUploadItems Condition="'@(AndroidNativeSymbolFilesExceptDll)' != ''">$(SentryCLIUploadItems) @(AndroidNativeSymbolFilesExceptDll -> '%(Identity)', ' ')</SentryCLIUploadItems>
-      <_SentryCLIUploadTrimmedPdbs Condition="'$(_SentryCLIUploadTrimmedPublish)' != 'true' and Exists('$(IntermediateOutputPath)linked')">$(IntermediateOutputPath)linked/*.pdb</_SentryCLIUploadTrimmedPdbs>
-      <_SentryCLIUploadTrimmedPdbs Condition="Exists('$(IntermediateOutputPath)postprocessed-assemblies')">$(IntermediateOutputPath)postprocessed-assemblies/*.pdb</_SentryCLIUploadTrimmedPdbs>
+      <_SentryCLIUploadTrimmedPdbs Condition="'$(SentryCLIUploadNativeAOT)' != 'true' and '$(_SentryCLIUploadTrimmedPublish)' != 'true' and Exists('$(IntermediateOutputPath)linked')">$(IntermediateOutputPath)linked/*.pdb</_SentryCLIUploadTrimmedPdbs>
+      <_SentryCLIUploadTrimmedPdbs Condition="'$(SentryCLIUploadNativeAOT)' != 'true' and Exists('$(IntermediateOutputPath)postprocessed-assemblies')">$(IntermediateOutputPath)postprocessed-assemblies/*.pdb</_SentryCLIUploadTrimmedPdbs>
       <_SentryCLIIncludeSources Condition="'$(SentryUploadSources)' == 'true'">--include-sources</_SentryCLIIncludeSources>
     </PropertyGroup>
     <ItemGroup>
