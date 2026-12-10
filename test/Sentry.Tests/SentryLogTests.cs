@@ -514,6 +514,30 @@ public class SentryLogTests
     }
 
     [Fact]
+    public void WriteTo_NonFiniteAttributes_AsString()
+    {
+        var log = new SentryLog(Timestamp, TraceId, SentryLogLevel.Trace, "message");
+        log.SetAttribute("float.nan", float.NaN);
+        log.SetAttribute("float.positive-infinity", float.PositiveInfinity);
+        log.SetAttribute("double.nan", double.NaN);
+        log.SetAttribute("double.negative-infinity", double.NegativeInfinity);
+
+        var document = log.ToJsonDocument(static (obj, writer, logger) => obj.WriteTo(writer, logger), _output);
+        var attributes = document.RootElement.GetProperty("attributes");
+        Assert.Collection(attributes.EnumerateObject().ToArray(),
+            property => property.AssertAttributeString("float.nan", json => json.GetString(), "NaN"),
+            property => property.AssertAttributeString("float.positive-infinity", json => json.GetString(), "Infinity"),
+            property => property.AssertAttributeString("double.nan", json => json.GetString(), "NaN"),
+            property => property.AssertAttributeString("double.negative-infinity", json => json.GetString(), "-Infinity")
+        );
+        _output.Entries.Should().HaveCount(4).And.AllSatisfy(entry =>
+        {
+            entry.Level.Should().Be(SentryLevel.Warning);
+            entry.Message.Should().Match("Non-finite value*is not supported*type double*");
+        });
+    }
+
+    [Fact]
     public void WriteTo_Attributes_AsJson()
     {
         var log = new SentryLog(Timestamp, TraceId, SentryLogLevel.Trace, "message");
