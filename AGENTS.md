@@ -312,7 +312,7 @@ foreach (var item in envelope.Items)
 internal static SentryStackFrame ParseNativeAOTToString(string info)
 ```
 
-(that last one is real, from `src/Sentry/Internal/DebugStackTrace.cs` — it records an upstream
+(that last one is real, from `src/Sentry/Internal/DebugStackTrace.NativeAot.cs` — it records an upstream
 runtime limitation the code itself can't convey.)
 
 **This applies to the library, not to `samples/`.** Samples are documentation: people read them

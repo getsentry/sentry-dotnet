@@ -6,7 +6,7 @@ namespace Sentry.Internal;
 
 internal partial class DebugStackTrace
 {
-    private Dictionary<long, DebugImage>? _nativeDebugImages;
+    internal Dictionary<long, DebugImage>? NativeDebugImages { get; set; }
     private HashSet<long> _usedNativeDebugImages = new();
 
     private static readonly Regex RegexNativeAOTInfo = new(@"^(.+)\.([^.]+\(.*\)) ?\+ ?0x",
@@ -51,20 +51,20 @@ internal partial class DebugStackTrace
         frame.InstructionAddress = stackFrame.GetNativeIP();
 
 #if __ANDROID__
-        _nativeDebugImages ??= _options is { InitNativeSdks: true, Native.EnableNdk: true }
+        NativeDebugImages ??= _options is { InitNativeSdks: true, Native.EnableNdk: true }
             ? Sentry.Android.NativeDebugImages.Load(_options.DiagnosticLogger)
             : new();
 #elif __IOS__ || MACCATALYST
-        _nativeDebugImages ??= Sentry.Cocoa.C.LoadDebugImages(_options.DiagnosticLogger);
+        NativeDebugImages ??= Sentry.Cocoa.C.LoadDebugImages(_options.DiagnosticLogger);
 #else
         if (!SentryNative.IsAvailable)
         {
-            _nativeDebugImages ??= new();
+            NativeDebugImages ??= new();
         }
-        _nativeDebugImages ??= Sentry.Native.C.LoadDebugImages(_options.DiagnosticLogger);
+        NativeDebugImages ??= Sentry.Native.C.LoadDebugImages(_options.DiagnosticLogger);
 #endif
 
-        if (!_usedNativeDebugImages.Contains(imageAddress) && _nativeDebugImages.TryGetValue(imageAddress, out var debugImage))
+        if (!_usedNativeDebugImages.Contains(imageAddress) && NativeDebugImages.TryGetValue(imageAddress, out var debugImage))
         {
             _usedNativeDebugImages.Add(imageAddress);
             DebugImages.Add(debugImage);
