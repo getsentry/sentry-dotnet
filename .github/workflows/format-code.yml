@@ -5,6 +5,10 @@ on:
       - 'src/**'
       - 'test/**'
       - 'samples/**'
+      - '**/*.ps1'
+      - '**/*.psm1'
+      - '**/*.psd1'
+      - '**/*.sh'
       - '.github/workflows/format-code.yml'
 
 concurrency:
@@ -51,6 +55,11 @@ jobs:
         # Android base type - breaking those TFMs.
         run: dotnet format Sentry.slnx --no-restore --report ./dotnet-format-report --exclude ./modules ./**/*OptionsSetup.cs ./test/Sentry.Tests/AttributeReaderTests.cs ./test/Sentry.MauiTrimTest/Platforms
 
+      - name: Format Scripts
+        run: |
+          brew install shfmt
+          pwsh ./scripts/format-scripts.ps1
+
       - name: Upload Format Report
         if: ${{ always() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -77,6 +86,7 @@ jobs:
             if [[ $(git status) != *"nothing to commit"* ]]; then
               echo "::error::Formatting issues found. Please run the following command locally and push the result:"
               echo "::error::  dotnet format Sentry.slnx --no-restore --exclude ./modules ./**/*OptionsSetup.cs ./test/Sentry.Tests/AttributeReaderTests.cs ./test/Sentry.MauiTrimTest/Platforms"
+              echo "::error::  pwsh ./scripts/format-scripts.ps1"
               exit 1
             fi
             echo "All code formatted correctly."
