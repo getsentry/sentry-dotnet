@@ -1,4 +1,5 @@
 using Sentry.Extensibility;
+using Sentry.Internal;
 using Sentry.Internal.Extensions;
 
 namespace Sentry;
@@ -86,12 +87,12 @@ public sealed class SentryUser : ISentryJsonSerializable
     /// </summary>
     public IDictionary<string, string> Other
     {
-        get => _other ??= new Dictionary<string, string>();
+        get => _other ??= Observe(new Dictionary<string, string>());
         set
         {
             if (_other != value)
             {
-                _other = value;
+                _other = value is null ? null : Observe(value);
                 PropertyChanged?.Invoke(this);
             }
         }
@@ -120,10 +121,14 @@ public sealed class SentryUser : ISentryJsonSerializable
         user.Email ??= Email;
         user.IpAddress ??= IpAddress;
 
-        user._other ??= _other?.ToDictionary(
-            entry => entry.Key,
-            entry => entry.Value);
+        if (user._other is null or { Count: 0 } && _other?.Count > 0)
+        {
+            user.Other = _other.ToDict();
+        }
     }
+
+    private ObservableDictionary<string, string> Observe(IDictionary<string, string> other) =>
+        new(other, () => PropertyChanged?.Invoke(this));
 
     internal bool HasAnyData() =>
         Id is not null ||
@@ -164,7 +169,7 @@ public sealed class SentryUser : ISentryJsonSerializable
             Username = username,
             Email = email,
             IpAddress = ip,
-            _other = other?.WhereNotNullValue().ToDict()
+            Other = other?.WhereNotNullValue().ToDict()!
         };
     }
 }
