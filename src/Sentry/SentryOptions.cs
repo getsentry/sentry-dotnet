@@ -995,7 +995,7 @@ public class SentryOptions
     /// If set to <i>null</i>, caching will not be used.
     /// </summary>
     /// <remarks>
-    /// Defaults to the app's cache directory on Android and iOS, and to <i>null</i> on other platforms.
+    /// Defaults to the app's cache directory on Android, iOS and Mac Catalyst, and to <i>null</i> on other platforms.
     /// </remarks>
     public string? CacheDirectoryPath { get; set; }
 
