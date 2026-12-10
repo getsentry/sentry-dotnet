@@ -1608,12 +1608,10 @@ public class SentryOptions
         var reader = new Lazy<IAndroidAssemblyReader?>(() => AndroidHelpers.GetAndroidAssemblyReader(DiagnosticLogger));
         AssemblyReader = name => reader.Value?.TryReadAssembly(name);
 
-        // A default the user can override. To force a value, set it in SentrySdk.InitSentryAndroidSdk instead.
         CacheDirectoryPath = global::Android.App.Application.Context.CacheDir?.AbsolutePath;
 #elif __IOS__
         Native = new NativeOptions(this);
 
-        // A default the user can override. To force a value, set it in SentrySdk.InitSentryCocoaSdk instead.
         CacheDirectoryPath = Foundation.NSSearchPath
             .GetDirectories(Foundation.NSSearchPathDirectory.CachesDirectory, Foundation.NSSearchPathDomain.User)
             .FirstOrDefault();
