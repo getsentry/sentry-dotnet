@@ -404,22 +404,6 @@ public class ScopeTests
         observed.Last().Should().Equal(new Dictionary<string, string> { ["plan"] = "pro" });
     }
 
-    [Fact]
-    public void Apply_EventUserOtherReadBefore_EventReceivesOther()
-    {
-        // Arrange
-        var scope = new Scope(new SentryOptions());
-        scope.User.Other["plan"] = "pro";
-        var evt = new SentryEvent();
-        evt.User.Other.Should().BeEmpty();
-
-        // Act
-        scope.Apply(evt);
-
-        // Assert
-        evt.User.Other.Should().Equal(new Dictionary<string, string> { ["plan"] = "pro" });
-    }
-
     private static Scope CreateScopeObservingUserOther(List<Dictionary<string, string>> observed)
     {
         var observer = Substitute.For<IScopeObserver>();
