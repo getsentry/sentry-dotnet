@@ -4,6 +4,8 @@ $global:longTermFramework = 'net10.0'
 $global:previousFramework = 'net10.0'
 $global:latestFramework = 'net11.0'
 $global:currentFrameworks = @($previousFramework, $latestFramework)
+# MSBuild reads the environment variable as the SentryUseCLIv4 property
+$global:sentryCLIv4 = $env:SentryUseCLIv4 -eq 'true'
 
 AfterAll {
     Pop-Location
@@ -15,6 +17,10 @@ AfterAll {
 
 BeforeAll {
     Push-Location $PSScriptRoot
+    if (-not $sentryCLIv4)
+    {
+        $env:SENTRY_LOG_LEVEL = 'debug';
+    }
 
     # Local packs reuse released version numbers, so keep them out of the shared NuGet cache
     if (-not (Test-Path env:CI))
@@ -116,6 +122,7 @@ BeforeAll {
     {
         $rootDir = $PSScriptRoot
         $frameworkArgs = $OmitFrameworkArgument ? @() : @('--framework', $TargetFramework)
+        $cliArgs = $sentryCLIv4 ? @('/p:SentryCLIUploadOptions=--json') : @()
 
         $result = Invoke-SentryServer {
             Param([string]$url)
@@ -132,7 +139,7 @@ BeforeAll {
                     /p:SentryProject=project `
                     /p:SentryUrl=$url `
                     /p:SentryAuthToken=dummy `
-                    /p:SentryCLIUploadOptions=--json `
+                    @cliArgs `
                     /p:SentryProGuardUUID=a5fb4278-bcb5-4464-8585-d811dc3c3959 `
                 | ForEach-Object {
                     if ($_ -match "^Time Elapsed ")
@@ -165,10 +172,10 @@ BeforeAll {
         }
         elseif ($action -eq "publish")
         {
-            $result.ScriptOutput | Should -AnyElementMatch "$((Get-Item $project).Basename) -> .*$project/bin/Release/$TargetFramework/.*publish.*"
+            $result.ScriptOutput | Should -AnyElementMatch "($((Get-Item $project).Basename) -> |Created the package: ).*$project/bin/Release/$TargetFramework/.*publish.*"
         }
         $result.ScriptOutput | Should -Not -AnyElementMatch "Preparing upload to Sentry for project 'Sentry'"
-        # The CLI copes without these two, which the dummy Sentry server doesn't implement
+        # Sentry CLI 4 copes without these two, which the dummy Sentry server doesn't implement
         $result.ServerStdErr | Where-Object { $_ -notmatch "no API matched GET '/api/0/(users/me|organizations/org)/'" } | Should -BeNullOrEmpty
         $result
     }
@@ -176,6 +183,45 @@ BeforeAll {
     function UploadedFiles($result)
     {
         $result.UploadedDebugFiles() -replace '^[0-9a-f-]+\.src\.zip$', '<debug-id>.src.zip' | Sort-Object -Unique
+    }
+
+    # Sentry CLI 4 uploads sources in bundles named after the debug ID
+    function WithSourceBundle([string[]] $files)
+    {
+        ($sentryCLIv4 ? @($files) + '<debug-id>.src.zip' : $files) | Sort-Object -Unique
+    }
+
+    # Match on the PDB GUID: IL stripping rewrites the stamp in the CodeView entries
+    function UploadedPdbsNotMatching($result, [System.IO.FileInfo[]] $assemblies)
+    {
+        $shippedGuids = $assemblies | ForEach-Object {
+            $reader = [System.Reflection.PortableExecutable.PEReader]::new([System.IO.File]::OpenRead($_.FullName))
+            try
+            {
+                $reader.ReadDebugDirectory() | Where-Object Type -EQ CodeView | ForEach-Object {
+                    "$($reader.ReadCodeViewDebugDirectoryData($_).Guid)"
+                }
+            }
+            finally
+            {
+                $reader.Dispose()
+            }
+        }
+        if ($sentryCLIv4)
+        {
+            $uploaded = ($result.ScriptOutput -join "`n" | Select-String '"name": "([^"]+)",\s*"debugId": "([^"]+)"' -AllMatches).Matches `
+            | ForEach-Object { @{ name = $_.Groups[1].Value; debug_id = $_.Groups[2].Value } }
+            $uploaded | Should -Not -BeNullOrEmpty
+        }
+        else
+        {
+            $uploaded = $result.ScriptOutput `
+            | Select-String 'json body: (\{.*"debug_id".*\})$' `
+            | ForEach-Object { ($_.Matches[0].Groups[1].Value | ConvertFrom-Json -AsHashtable).Values }
+        }
+        $uploaded `
+        | Where-Object { $_.name -match '\.(pdb|src\.zip)$' -and $shippedGuids -notcontains $_.debug_id.Substring(0, 36) } `
+        | ForEach-Object { $_.name }
     }
 
     function AddPackageReference([string] $projectPath, [string] $package)

@@ -279,6 +279,10 @@ public partial class SentryOptions
         /// This is an experimental feature and is imperfect, as the .NET SDK and the embedded Android SDK don't
         /// implement all of the same features that may be present in the event graph. Some optional elements may
         /// be stripped away during the round-tripping between the two SDKs.  Use with caution.
+        /// <para>
+        /// <see cref="SentryEvent.Exception"/> is <c>null</c> for native crashes, so the callback must check it before
+        /// using it. If the callback throws, the crash is not sent.
+        /// </para>
         /// </remarks>
         public bool EnableBeforeSend { get; set; } = false;
 

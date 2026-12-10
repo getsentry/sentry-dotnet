@@ -54,38 +54,18 @@ Describe 'MAUI (<framework>)' -ForEach @(
 
         AddPackageReference $name 'Sentry.Maui'
 
-        # Match on the PDB GUID: IL stripping rewrites the stamp in the bundle's CodeView entries
-        function UploadedPdbsNotInAppBundle($result, [string] $targetFramework)
+        function AppBundleAssemblies([string] $targetFramework)
         {
-            $shippedGuids = Get-ChildItem "$name/bin/Release/$targetFramework" -Recurse -Directory -Filter "$name.app" `
-            | Get-ChildItem -Recurse -Filter '*.dll' `
-            | ForEach-Object {
-                $reader = [System.Reflection.PortableExecutable.PEReader]::new([System.IO.File]::OpenRead($_.FullName))
-                try
-                {
-                    $reader.ReadDebugDirectory() | Where-Object Type -EQ CodeView | ForEach-Object {
-                        "$($reader.ReadCodeViewDebugDirectoryData($_).Guid)"
-                    }
-                }
-                finally
-                {
-                    $reader.Dispose()
-                }
-            }
-            $uploadedPdbs = $result.ScriptOutput -join "`n" | Select-String '"name": "([^"]+\.pdb)",\s*"debugId": "([^"]+)"' -AllMatches
-            $uploadedPdbs | Should -Not -BeNullOrEmpty
-            $uploadedPdbs.Matches `
-            | Where-Object { $shippedGuids -notcontains $_.Groups[2].Value.Substring(0, 36) } `
-            | ForEach-Object { $_.Groups[1].Value }
+            Get-ChildItem "$name/bin/Release/$targetFramework" -Recurse -Directory -Filter "$name.app" `
+            | Get-ChildItem -Recurse -Filter '*.dll'
         }
     }
 
     It "uploads symbols and sources for an Android build" {
         $result = RunDotnetWithSentryCLI 'build' 'maui-app' $True $True "$framework-android$androidTpv"
         Write-Host "UploadedDebugFiles: $($result.UploadedDebugFiles() | Out-String)"
-        UploadedFiles $result | Should -Be @(
+        UploadedFiles $result | Should -Be @(WithSourceBundle @(
             '/proguard/a5fb4278-bcb5-4464-8585-d811dc3c3959.txt',
-            '<debug-id>.src.zip',
             'libsentry-android.so',
             'libsentry.so',
             'libsentrysupplemental.so',
@@ -93,7 +73,14 @@ Describe 'MAUI (<framework>)' -ForEach @(
             'libxamarin-app.dbg.so',
             'libxamarin-app.so',
             'maui-app.pdb'
-        )
+        ))
+        # The exact count differs per SDK version (went from 23 to 25 in .NET 11)
+        # So only assert it's non-zero (same as we do for iOS)
+        $nonZeroNumberRegex = '[1-9][0-9]*';
+        if (-not $sentryCLIv4)
+        {
+            $result.ScriptOutput | Should -AnyElementMatch "Found $nonZeroNumberRegex debug information files \($nonZeroNumberRegex with embedded sources\)"
+        }
     }
 
     It "adds the Sentry ProGuard rules to untrimmed Android builds only" {
@@ -132,8 +119,7 @@ Describe 'MAUI (<framework>)' -ForEach @(
     It "uploads symbols and sources for an iOS build" -Skip:(!$IsMacOS) {
         $result = RunDotnetWithSentryCLI 'build' 'maui-app' $True $True "$framework-ios$iosTpv"
         Write-Host "UploadedDebugFiles: $($result.UploadedDebugFiles() | Out-String)"
-        UploadedFiles $result | Should -Be @(
-            '<debug-id>.src.zip',
+        UploadedFiles $result | Should -Be @(WithSourceBundle @(
             'libclrjit.dylib',
             'libcoreclr.dylib',
             'libmscordaccore.dylib',
@@ -157,15 +143,20 @@ Describe 'MAUI (<framework>)' -ForEach @(
             'Microsoft.Maui.Graphics.pdb',
             'Microsoft.Maui.pdb',
             'SentryObjC'
-        )
-        UploadedPdbsNotInAppBundle $result "$framework-ios$iosTpv" | Should -BeNullOrEmpty
+        ))
+        UploadedPdbsNotMatching $result (AppBundleAssemblies "$framework-ios$iosTpv") | Should -BeNullOrEmpty
+        # The specific number of debug information files seems to change with different SDK - so we just check for non-zero
+        $nonZeroNumberRegex = '[1-9][0-9]*';
+        if (-not $sentryCLIv4)
+        {
+            $result.ScriptOutput | Should -AnyElementMatch "Found $nonZeroNumberRegex debug information files \($nonZeroNumberRegex with embedded sources\)"
+        }
     }
 
     It "uploads symbols and sources for a Mac Catalyst build" -Skip:(!$IsMacOS) {
         $result = RunDotnetWithSentryCLI 'build' 'maui-app' $True $True "$framework-maccatalyst$iosTpv"
         Write-Host "UploadedDebugFiles: $($result.UploadedDebugFiles() | Out-String)"
-        UploadedFiles $result | Should -Be @(
-            '<debug-id>.src.zip',
+        UploadedFiles $result | Should -Be @(WithSourceBundle @(
             'libclrjit.dylib',
             'libcoreclr.dylib',
             'libmscordaccore.dylib',
@@ -189,8 +180,8 @@ Describe 'MAUI (<framework>)' -ForEach @(
             'Microsoft.Maui.Graphics.pdb',
             'Microsoft.Maui.pdb',
             'SentryObjC'
-        )
-        UploadedPdbsNotInAppBundle $result "$framework-maccatalyst$iosTpv" | Should -BeNullOrEmpty
+        ))
+        UploadedPdbsNotMatching $result (AppBundleAssemblies "$framework-maccatalyst$iosTpv") | Should -BeNullOrEmpty
     }
 }
 
