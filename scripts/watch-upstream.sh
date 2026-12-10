@@ -16,8 +16,8 @@
 set -euo pipefail
 
 if [ $# -ne 3 ]; then
-  echo "Usage: $0 <upstream-repo> <upstream-path> <local-path>" >&2
-  exit 1
+    echo "Usage: $0 <upstream-repo> <upstream-path> <local-path>" >&2
+    exit 1
 fi
 
 UPSTREAM_REPO="$1"
@@ -34,10 +34,10 @@ UPSTREAM_URL="${GITHUB_SERVER_URL}/${UPSTREAM_REPO}/tree/${DEFAULT_BRANCH}/${UPS
 
 # Get the latest commit SHA affecting the tracked path.
 LATEST_SHA=$(gh api "repos/${UPSTREAM_REPO}/commits?path=${UPSTREAM_PATH}&per_page=1" \
-  --jq '.[0].sha')
+    --jq '.[0].sha')
 if [ -z "${LATEST_SHA}" ] || [ "${LATEST_SHA}" = "null" ]; then
-  echo "No commits found for path '${UPSTREAM_PATH}' in ${UPSTREAM_REPO}. Check the path is correct." >&2
-  exit 1
+    echo "No commits found for path '${UPSTREAM_PATH}' in ${UPSTREAM_REPO}. Check the path is correct." >&2
+    exit 1
 fi
 LATEST_SHORT="${LATEST_SHA:0:7}"
 echo "Latest upstream commit: ${LATEST_SHA} (${LATEST_SHORT})"
@@ -46,37 +46,37 @@ echo "Latest upstream commit: ${LATEST_SHA} (${LATEST_SHORT})"
 # tracks this exact upstream commit SHA. The SHA in the title makes it unique.
 ISSUE_LABEL="upstream-watch"
 EXISTING_ISSUE=$(gh issue list \
-  --label "$ISSUE_LABEL" \
-  --state all \
-  --search "\"${UPSTREAM_REPO} ${UPSTREAM_PATH} @ ${LATEST_SHORT}\"" \
-  --json number,title \
-  --jq '.[0].number // empty')
+    --label "$ISSUE_LABEL" \
+    --state all \
+    --search "\"${UPSTREAM_REPO} ${UPSTREAM_PATH} @ ${LATEST_SHORT}\"" \
+    --json number,title \
+    --jq '.[0].number // empty')
 
 if [ -n "$EXISTING_ISSUE" ]; then
-  echo "An issue (#${EXISTING_ISSUE}) already tracks upstream commit ${LATEST_SHORT} for ${UPSTREAM_REPO}/${UPSTREAM_PATH}. Skipping."
-  exit 0
+    echo "An issue (#${EXISTING_ISSUE}) already tracks upstream commit ${LATEST_SHORT} for ${UPSTREAM_REPO}/${UPSTREAM_PATH}. Skipping."
+    exit 0
 fi
 
 echo "No existing issue found for commit ${LATEST_SHORT}. Creating one..."
 
 # Ensure the label exists (idempotent).
 gh label create "$ISSUE_LABEL" \
-  --description "Upstream vendored code has changed — review required" \
-  --color "E4E669" 2>/dev/null || true
+    --description "Upstream vendored code has changed — review required" \
+    --color "E4E669" 2>/dev/null || true
 
 COMMIT_URL="${GITHUB_SERVER_URL}/${UPSTREAM_REPO}/commit/${LATEST_SHA}"
 HISTORY_URL="${GITHUB_SERVER_URL}/${UPSTREAM_REPO}/commits/${DEFAULT_BRANCH}/${UPSTREAM_PATH}"
 
 if [ -n "${GITHUB_RUN_ID:-}" ] && [ -n "${GH_REPO:-}" ]; then
-  FOOTER="> _Automatically opened by the [Watch Upstream Changes](${GITHUB_SERVER_URL}/${GH_REPO}/actions/runs/${GITHUB_RUN_ID}) workflow._"
+    FOOTER="> _Automatically opened by the [Watch Upstream Changes](${GITHUB_SERVER_URL}/${GH_REPO}/actions/runs/${GITHUB_RUN_ID}) workflow._"
 else
-  FOOTER="> _Manually triggered via watch-upstream.sh._"
+    FOOTER="> _Manually triggered via watch-upstream.sh._"
 fi
 
 gh issue create \
-  --title "Upstream change detected: ${UPSTREAM_REPO} ${UPSTREAM_PATH} @ ${LATEST_SHORT}" \
-  --label "$ISSUE_LABEL" \
-  --body "## Upstream Change Detected
+    --title "Upstream change detected: ${UPSTREAM_REPO} ${UPSTREAM_PATH} @ ${LATEST_SHORT}" \
+    --label "$ISSUE_LABEL" \
+    --body "## Upstream Change Detected
 
 The code at [\`${UPSTREAM_REPO}/${UPSTREAM_PATH}\`](${UPSTREAM_URL}) has a new commit since our last review.
 

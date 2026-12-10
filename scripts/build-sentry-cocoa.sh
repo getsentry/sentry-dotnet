@@ -31,7 +31,7 @@ trap 'if [[ "$(cat "$PID_FILE" 2>/dev/null)" == "$$" ]]; then rm -f "$PID_FILE";
 
 # Serialize concurrent invocations; parallel builds race on DerivedData / SPM caches.
 TMP_FILE=$(mktemp "$PID_FILE.tmp.XXXXXX")
-echo $$ > "$TMP_FILE"
+echo $$ >"$TMP_FILE"
 while ! ln "$TMP_FILE" "$PID_FILE" 2>/dev/null; do
     build_pid=$(cat "$PID_FILE" 2>/dev/null || true)
     if [[ -n "$build_pid" ]] && ! kill -0 "$build_pid" 2>/dev/null; then
@@ -61,7 +61,9 @@ echo "::endgroup::"
 
 # build-xcframework-sentryobjc.sh writes the assembled xcframework to the submodule root.
 xcf="$FRAMEWORK.xcframework"
-[ -d "$xcf" ] || { echo "Expected $PWD/$xcf was not produced" >&2; exit 1; }
+[ -d "$xcf" ] || {
+    echo "Expected $PWD/$xcf was not produced" >&2; exit 1
+}
 
 # Re-slice into just the platforms the .NET SDK ships, matching the download layout:
 #   Build-ios (device + simulator), Build-maccatalyst.
@@ -81,5 +83,5 @@ find "Carthage/Build-ios/$FRAMEWORK.xcframework/ios-arm64" -name '*.h' -exec cp 
 find Carthage/Build* \( -name Headers -o -name PrivateHeaders -o -name Modules \) -exec rm -rf {} +
 rm -rf XCFrameworkBuildPath "$FRAMEWORK.xcframework"
 
-echo "$build_stamp" > Carthage/.built-from-sha
+echo "$build_stamp" >Carthage/.built-from-sha
 popd >/dev/null
