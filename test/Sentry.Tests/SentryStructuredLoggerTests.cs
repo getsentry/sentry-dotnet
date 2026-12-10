@@ -289,6 +289,7 @@ public partial class SentryStructuredLoggerTests : IDisposable
         scope.User = new SentryUser { Id = "scope-user-id" };
         _fixture.Hub.SubstituteConfigureScope(scope);
         _fixture.Options.Environment = "options-environment";
+        _fixture.Options.ServerName = "options-server";
 
         SentryLog capturedLog = null!;
         _fixture.Options.SetBeforeSendLog((SentryLog log) =>
@@ -301,12 +302,14 @@ public partial class SentryStructuredLoggerTests : IDisposable
         logger.LogInfo(static log =>
         {
             log.SetAttribute("sentry.environment", "custom-environment");
+            log.SetAttribute("server.address", "custom-server");
             log.SetAttribute("user.id", "custom-user-id");
         }, "A message");
         logger.Flush();
 
         capturedLog.Should().NotBeNull();
         capturedLog.Attributes.ShouldContain("sentry.environment", "custom-environment");
+        capturedLog.Attributes.ShouldContain("server.address", "custom-server");
         capturedLog.Attributes.ShouldContain("user.id", "custom-user-id");
     }
 
