@@ -30,7 +30,7 @@ try
         }
     }
 
-    $shellScripts = git ls-files '*.sh' ':!modules'
+    $shellScripts = git ls-files '*.sh' '.githooks/*' ':!modules'
     shfmt --write --list $shellScripts
     if ($LASTEXITCODE -ne 0)
     {

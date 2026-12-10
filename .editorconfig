@@ -21,6 +21,9 @@ charset = utf-8
 [*.sh]
 end_of_line = lf
 indent_size = 4
+[.githooks/*]
+end_of_line = lf
+indent_size = 4
 [*.{cmd, bat, ps1}]
 end_of_line = crlf
 
