@@ -428,6 +428,11 @@ jobs:
             slnf: Sentry-CI-IntegrationTest.slnf
             tests: integration-test/cli*.Tests.ps1
             cliv4: true
+          - os: windows-11-vs2026-arm
+            rid: win-arm64
+            slnf: Sentry-CI-IntegrationTest.slnf
+            tests: integration-test/cli*.Tests.ps1
+            cliv4: true
 
     steps:
       - name: Checkout
