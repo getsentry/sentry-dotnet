@@ -992,8 +992,15 @@ public class SentryOptions
 
     /// <summary>
     /// Path to the root directory used for storing events locally for resilience.
-    /// If set to <i>null</i>, caching will not be used.
+    /// If set to <i>null</i>, managed event caching will not be used.
     /// </summary>
+    /// <remarks>
+    /// When the native crash backend is enabled, sentry-native still caches crashes
+    /// independently. Without this path it uses <c>.sentry-native</c> under the current
+    /// working directory. When this path is set, its native cache is located in a
+    /// <c>SentryNative</c> subdirectory. Choose a writable directory to avoid permission
+    /// prompts, for example when the working directory is under Documents on macOS.
+    /// </remarks>
     public string? CacheDirectoryPath { get; set; }
 
     /// <summary>

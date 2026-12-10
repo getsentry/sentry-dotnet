@@ -105,6 +105,12 @@ public sealed partial class SentryEvent : IEventLike, ISentryJsonSerializable
     /// <summary>
     /// The Sentry Debug Meta Images interface.
     /// </summary>
+    /// <remarks>
+    /// For native crash frames, the SDK collects the loaded native module list once and
+    /// sentry-native caches it. Native libraries loaded after that initial collection are
+    /// absent from this list, so their frames may not symbolicate until the module cache is
+    /// refreshed.
+    /// </remarks>
     /// <see href="https://develop.sentry.dev/sdk/event-payloads/debugmeta#debug-images"/>
     public List<DebugImage>? DebugImages
     {
