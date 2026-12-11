@@ -43,6 +43,20 @@ public class SentryAspNetOptionsExtensionsTests :
     }
 
     [Fact]
+    public void AddAspNet_AttachServerNameFalse_LogsIncludeMachineName()
+    {
+        var options = new SentryOptions { AttachServerName = false };
+        options.ConfigureDataCollection();
+        options.AddAspNet();
+        var log = new SentryLog(DateTimeOffset.UtcNow, SentryId.Create(), SentryLogLevel.Info, "message");
+
+        log.SetDefaultAttributes(options, new Scope(options));
+
+        Assert.True(log.TryGetAttribute("server.address", out var serverAddress));
+        Assert.Equal(Environment.MachineName, serverAddress);
+    }
+
+    [Fact]
     public void AddAspNet_UsedMoreThanOnce_RegisterOnce()
     {
         var options = new SentryOptions();

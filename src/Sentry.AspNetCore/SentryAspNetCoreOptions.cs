@@ -116,6 +116,7 @@ public class SentryAspNetCoreOptions : SentryHostOptions
     {
         // Don't report Environment.UserName as the user.
         IsEnvironmentUser = false;
+        AlwaysAttachServerName = true;
         SetSdk(Constants.SdkName, SentryMiddleware.NameAndVersion);
     }
 }

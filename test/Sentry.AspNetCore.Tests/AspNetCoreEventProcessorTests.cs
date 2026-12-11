@@ -1,16 +1,8 @@
-using Microsoft.Extensions.Options;
-
 namespace Sentry.AspNetCore.Tests;
 
 public class AspNetCoreEventProcessorTests
 {
-    private readonly SentryAspNetCoreOptions _options = new();
-    private readonly AspNetCoreEventProcessor _sut;
-
-    public AspNetCoreEventProcessorTests()
-    {
-        _sut = new AspNetCoreEventProcessor(Options.Create(_options));
-    }
+    private readonly AspNetCoreEventProcessor _sut = new();
 
     [Fact]
     public void Process_ServerName_NotOverwritten()
@@ -32,16 +24,5 @@ public class AspNetCoreEventProcessorTests
         _ = _sut.Process(target);
 
         Assert.Equal(Environment.MachineName, target.ServerName);
-    }
-
-    [Fact]
-    public void Process_AttachServerNameFalse_ServerNameNotSet()
-    {
-        _options.AttachServerName = false;
-        var target = new SentryEvent();
-
-        _ = _sut.Process(target);
-
-        Assert.Null(target.ServerName);
     }
 }

@@ -141,10 +141,7 @@ internal static class ScopeExtensions
             scope.Request.Env["REMOTE_ADDR"] = ipAddress;
         }
 
-        if (options.AttachServerName)
-        {
-            scope.Request.Env["SERVER_NAME"] = Environment.MachineName;
-        }
+        scope.Request.Env["SERVER_NAME"] = Environment.MachineName;
         scope.Request.Env["SERVER_PORT"] = context.Connection.LocalPort.ToString();
 
         if (context.Response.Headers.TryGetValue("Server", out var server))
