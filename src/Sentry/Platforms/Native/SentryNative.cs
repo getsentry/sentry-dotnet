@@ -21,9 +21,16 @@ internal static class SentryNative
 
     internal static bool IsAvailable => IsEnabled && IsAvailableCore;
 
+    // the shared library of the Sentry.Native package, which JIT apps load instead of linking sentry-native statically
+    internal static IntPtr SharedLibrary { get; }
+
     static SentryNative()
     {
-        IsAvailableCore = AotHelper.IsTrimmed && !SentryRuntime.Current.IsBrowserWasm();
+        if (IsEnabled && NativeLibrary.TryLoad("sentry-native", typeof(SentryNative).Assembly, null, out var handle))
+        {
+            SharedLibrary = handle;
+        }
+        IsAvailableCore = (AotHelper.IsTrimmed || SharedLibrary != IntPtr.Zero) && !SentryRuntime.Current.IsBrowserWasm();
     }
 #else
     // This is a compile-time const so that the irrelevant code is removed during compilation.

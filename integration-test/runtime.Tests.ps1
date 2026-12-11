@@ -35,6 +35,17 @@ if (args.Length > 1 && args[1] == "CaughtNullReference")
         Console.WriteLine("Caught a NullReferenceException");
     }
 }
+else if (args.Length > 1 && args[1] == "CaughtDivideByZero")
+{
+    try
+    {
+        Console.WriteLine(1 / (Environment.GetEnvironmentVariable("SENTRY_UNDEFINED_VARIABLE")?.Length ?? 0));
+    }
+    catch (DivideByZeroException)
+    {
+        Console.WriteLine("Caught a DivideByZeroException");
+    }
+}
 else if (args.Length > 1 && args[1] == "FailFast")
 {
     Environment.FailFast("Failing fast deliberately");
@@ -214,6 +225,18 @@ internal class FakeTransport : ITransport
         $result.Envelopes() | Should -Not -AnyElementMatch '"exception":{"values":\[{"type":"(SIGSEGV|EXCEPTION_ACCESS_VIOLATION)"'
     }
 
+    It 'Produces no duplicate native crash (Managed)' {
+        runConsoleApp $true 'Managed' | Should -AnyElementMatch '{"type":"System.ApplicationException","value":"This exception was caused deliberately by SentrySdk.CauseCrash\(CrashType.Managed\)."'
+
+        $result = Invoke-SentryServer {
+            Param([string]$url)
+            runConsoleApp $true '' ($url.Replace('http://', 'http://key@') + '/0')
+        }
+        $result.HasErrors() | Should -BeFalse
+        $result.ScriptOutput | Should -AnyElementMatch "Native SDK reported: 'crashedLastRun': 'False'"
+        $result.Envelopes() | Should -Not -AnyElementMatch '"exception":{"values":\[{"type":"(SIGABRT|EXCEPTION_[A-Z_]+)"'
+    }
+
     Context 'native backend' {
         BeforeAll {
             RegisterLocalPackage 'Sentry.Native'
@@ -221,6 +244,15 @@ internal class FakeTransport : ITransport
             # The native link doesn't rerun when only the backend's libraries change
             Remove-Item -Recurse -Force -ErrorAction SilentlyContinue "console-app/obj/Release/$framework/*/native"
             publishConsoleApp
+
+            if ($IsWindows)
+            {
+                # WER ignores crashes in processes that inherit SEM_NOGPFAULTERRORBOX
+                $kernel32 = Add-Type -PassThru -Name Kernel32 -Namespace Win32 -MemberDefinition '
+                    [DllImport("kernel32.dll")] public static extern uint GetErrorMode();
+                    [DllImport("kernel32.dll")] public static extern uint SetErrorMode(uint mode);'
+                $kernel32::SetErrorMode($kernel32::GetErrorMode() -band -bnot 0x2) | Out-Null
+            }
         }
 
         It 'publish directory contains expected files (native backend)' {
@@ -237,10 +269,10 @@ internal class FakeTransport : ITransport
             $items | ForEach-Object { $_.Name } | Sort-Object -Unique | Should -Be ($expected | Sort-Object -Unique)
         }
 
-        It 'Sends the native crash in the crashing run (native backend)' {
+        It 'Sends the native crash in the crashing run (native backend, AOT=<aot>)' -ForEach @(@{ aot = $true }, @{ aot = $false }) {
             $result = Invoke-SentryServer {
                 Param([string]$url)
-                runConsoleApp $true 'Native' ($url.Replace('http://', 'http://key@') + '/0')
+                runConsoleApp $aot 'Native' ($url.Replace('http://', 'http://key@') + '/0')
             }
             # sentry-server.py can't print the envelope, because its minidump isn't valid UTF-8
             $result.ServerStdOut | Should -AnyElementMatch 'POST /api/0/envelope/'
@@ -248,12 +280,6 @@ internal class FakeTransport : ITransport
         }
 
         It 'Sends the fast-fail crash in the crashing run (native backend)' -Skip:(!$IsWindows) {
-            # WER ignores crashes in processes that inherit SEM_NOGPFAULTERRORBOX
-            $kernel32 = Add-Type -PassThru -Name Kernel32 -Namespace Win32 -MemberDefinition '
-                [DllImport("kernel32.dll")] public static extern uint GetErrorMode();
-                [DllImport("kernel32.dll")] public static extern uint SetErrorMode(uint mode);'
-            $kernel32::SetErrorMode($kernel32::GetErrorMode() -band -bnot 0x2) | Out-Null
-
             $result = Invoke-SentryServer {
                 Param([string]$url)
                 runConsoleApp $true 'FailFast' ($url.Replace('http://', 'http://key@') + '/0')
@@ -262,13 +288,32 @@ internal class FakeTransport : ITransport
             $result.ServerStdOut | Should -AnyElementMatch 'POST /api/0/envelope/'
         }
 
-        It 'Produces no spurious native crash (NullReferenceException, native backend)' {
+        It 'Produces no spurious native crash (NullReferenceException, native backend, AOT=<aot>)' -ForEach @(@{ aot = $true }, @{ aot = $false }) {
             $result = Invoke-SentryServer {
                 Param([string]$url)
-                runConsoleApp $true 'CaughtNullReference' ($url.Replace('http://', 'http://key@') + '/0')
+                runConsoleApp $aot 'CaughtNullReference' ($url.Replace('http://', 'http://key@') + '/0')
             }
             $result.HasErrors() | Should -BeFalse
             $result.ScriptOutput | Should -AnyElementMatch 'Caught a NullReferenceException'
+            $result.ServerStdOut | Should -Not -AnyElementMatch 'POST /api/0/envelope/'
+        }
+
+        It 'Produces no spurious native crash (DivideByZeroException, native backend, AOT=<aot>)' -ForEach @(@{ aot = $true }, @{ aot = $false }) {
+            $result = Invoke-SentryServer {
+                Param([string]$url)
+                runConsoleApp $aot 'CaughtDivideByZero' ($url.Replace('http://', 'http://key@') + '/0')
+            }
+            $result.HasErrors() | Should -BeFalse
+            $result.ScriptOutput | Should -AnyElementMatch 'Caught a DivideByZeroException'
+            $result.ServerStdOut | Should -Not -AnyElementMatch 'POST /api/0/envelope/'
+        }
+
+        It 'Produces no native crash for the managed exception (native backend, AOT=<aot>)' -ForEach @(@{ aot = $true }, @{ aot = $false }) {
+            $result = Invoke-SentryServer {
+                Param([string]$url)
+                runConsoleApp $aot 'Managed' ($url.Replace('http://', 'http://key@') + '/0')
+            }
+            $result.ScriptOutput | Should -AnyElementMatch '{"type":"System.ApplicationException","value":"This exception was caused deliberately by SentrySdk.CauseCrash\(CrashType.Managed\)."'
             $result.ServerStdOut | Should -Not -AnyElementMatch 'POST /api/0/envelope/'
         }
     }

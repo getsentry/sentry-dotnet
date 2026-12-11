@@ -15,6 +15,8 @@
     <FrameworkSupportsNative Condition="'$(RuntimeIdentifier)' == 'linux-x64' or '$(RuntimeIdentifier)' == 'linux-arm64' or '$(RuntimeIdentifier)' == 'linux-musl-x64' or '$(RuntimeIdentifier)' == 'linux-musl-arm64'">true</FrameworkSupportsNative>
     <!-- macOS -->
     <FrameworkSupportsNative Condition="'$(RuntimeIdentifier)' == 'osx-x64' or '$(RuntimeIdentifier)' == 'osx-arm64'">true</FrameworkSupportsNative>
+    <!-- JIT apps without a RID load the shared library of the Sentry.Native package -->
+    <FrameworkSupportsNative Condition="'$(_SentryNativePackageDirectory)' != '' and '$(RuntimeIdentifier)' == ''">true</FrameworkSupportsNative>
     <!-- net8.0 or greater -->
     <FrameworkSupportsNative Condition="'$(TargetFramework)' == '' or !$([MSBuild]::IsTargetFrameworkCompatible('$(TargetFramework)', 'net8.0')) or !('$(OutputType)' == 'Exe' or '$(OutputType)' == 'WinExe')">false</FrameworkSupportsNative>
     <!-- WASM -->
@@ -55,6 +57,13 @@
     <UnmanagedEntryPointsAssembly Include="Sentry" />
   </ItemGroup>
 
+  <!-- Native AOT apps link sentry-native statically instead -->
+  <Target Name="_SentryRemoveNativeSharedLibrary" AfterTargets="ComputeResolvedFilesToPublishList" Condition="'$(PublishAot)' == 'true' and '$(_SentryNativePackageDirectory)' != ''">
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="'%(Filename)' == 'libsentry-native' or '%(Filename)' == 'sentry-native'" />
+    </ItemGroup>
+  </Target>
+
   <ItemGroup Condition="'$(FrameworkSupportsNative)' == 'true' and ('$(RuntimeIdentifier)' == 'win-x64' or '$(RuntimeIdentifier)' == 'win-arm64')">
     <DirectPInvoke Include="sentry-native" />
     <!-- See: https://github.com/getsentry/sentry-dotnet/pull/4111 -->
@@ -65,12 +74,6 @@
     <NativeLibrary Include="Gdi32.lib" />
     <NativeLibrary Include="Synchronization.lib" />
     <NativeLibrary Include="shlwapi.lib;version.lib" Condition="'$(_SentryNativePackageDirectory)' != ''" />
-    <None Include="$(_SentryNativeDirectory)$(RuntimeIdentifier)\sentry-crash.exe;$(_SentryNativeDirectory)$(RuntimeIdentifier)\sentry-wer.dll;$(_SentryNativeDirectory)$(RuntimeIdentifier)\sentry-crash-transport.dll"
-          Condition="'$(_SentryNativePackageDirectory)' != ''"
-          CopyToOutputDirectory="PreserveNewest"
-          CopyToPublishDirectory="PreserveNewest"
-          Link="%(Filename)%(Extension)"
-          Visible="false" />
   </ItemGroup>
 
   <ItemGroup Condition="'$(FrameworkSupportsNative)' == 'true' and ('$(RuntimeIdentifier)' == 'linux-x64' or '$(RuntimeIdentifier)' == 'linux-arm64' or
@@ -79,12 +82,6 @@
     <NativeLibrary Include="$(_SentryNativeDirectory)$(RuntimeIdentifier)\sentry-preload.o" />
     <NativeLibrary Include="$(_SentryNativeDirectory)$(RuntimeIdentifier)\libsentry-native.a" />
     <NativeLibrary Include="$(_SentryNativeDirectory)$(RuntimeIdentifier)\libunwind.a" />
-    <None Include="$(_SentryNativeDirectory)$(RuntimeIdentifier)\sentry-crash;$(_SentryNativeDirectory)$(RuntimeIdentifier)\sentry-crash-transport.so"
-          Condition="'$(_SentryNativePackageDirectory)' != ''"
-          CopyToOutputDirectory="PreserveNewest"
-          CopyToPublishDirectory="PreserveNewest"
-          Link="%(Filename)%(Extension)"
-          Visible="false" />
   </ItemGroup>
 
   <ItemGroup Condition="'$(FrameworkSupportsNative)' == 'true' and ('$(RuntimeIdentifier)' == 'osx-x64' or '$(RuntimeIdentifier)' == 'osx-arm64')">
@@ -92,11 +89,5 @@
     <NativeLibrary Include="$(_SentryNativeDirectory)osx\sentry-preload.o" />
     <NativeLibrary Include="$(_SentryNativeDirectory)osx\libsentry-native.a" />
     <LinkerArg Include="-Wl,-framework,CoreFoundation;-Wl,-framework,Security" Condition="'$(_SentryNativePackageDirectory)' != ''" />
-    <None Include="$(_SentryNativeDirectory)osx\sentry-crash;$(_SentryNativeDirectory)osx\sentry-crash-transport.dylib"
-          Condition="'$(_SentryNativePackageDirectory)' != ''"
-          CopyToOutputDirectory="PreserveNewest"
-          CopyToPublishDirectory="PreserveNewest"
-          Link="%(Filename)%(Extension)"
-          Visible="false" />
   </ItemGroup>
 </Project>

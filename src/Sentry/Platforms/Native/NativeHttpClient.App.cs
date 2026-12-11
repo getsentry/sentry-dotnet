@@ -1,6 +1,6 @@
 using Sentry.Extensibility;
 
-// Stryker disable all : only runs in Native AOT apps
+// Stryker disable all : only runs with sentry-native
 namespace Sentry.Native;
 
 internal sealed partial class NativeHttpClient
@@ -20,6 +20,8 @@ internal sealed partial class NativeHttpClient
     private partial Stream OpenFile(string path) => _options.FileSystem.OpenFileForReading(path);
 
     private partial void LogError(Exception exception, string message) => _options.DiagnosticLogger?.LogError(exception, message);
+
+    internal static IntPtr CreateTransport(SentryOptions options) => new NativeHttpClient(options).CreateTransport();
 
     [UnmanagedCallersOnly(EntryPoint = "sentry_transport_new_default")]
     private static IntPtr CreateDefaultTransport()
