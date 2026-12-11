@@ -17,7 +17,7 @@ Describe 'Console apps (<framework>) - normal build' -ForEach @(
 
     It "uploads symbols and sources" {
         $result = RunDotnetWithSentryCLI 'build' 'console-app' $True $True $framework
-        UploadedFiles $result | Should -Be @(WithSourceBundle 'console-app.pdb')
+        UploadedFiles $result | Should -Be @(WithSourceBundle 'console-app.pdb' 'console-app.pdb')
         if (-not $sentryCLIv4)
         {
             $result.ScriptOutput | Should -AnyElementMatch 'Found 1 debug information file \(1 with embedded sources\)'
@@ -411,7 +411,7 @@ Describe 'Console apps (<framework>) - trimmed publish' -ForEach @(
 
     It "uploads symbols and sources that match the published assemblies" {
         $result = RunDotnetWithSentryCLI 'publish' 'trimmed-app' $True $True $framework
-        UploadedFiles $result | Should -Be @(WithSourceBundle 'trimmed-app.pdb', 'trimmed-lib.pdb')
+        UploadedFiles $result | Should -Be @(WithSourceBundle @('trimmed-app.pdb', 'trimmed-lib.pdb') @('trimmed-app.pdb', 'trimmed-lib.pdb'))
         if (-not $sentryCLIv4)
         {
             $result.ScriptOutput | Should -AnyElementMatch 'Resolved source code for 2 debug information files'
@@ -470,7 +470,7 @@ Describe 'Console apps (<framework>) - trimmed publish' -ForEach @(
             @{ name = 'sources'; symbols = $False; sources = $True; expected = @('trimmed-app.src.zip', 'trimmed-lib.src.zip') }
         ) {
             $result = RunDotnetWithSentryCLI 'publish' 'trimmed-app' $symbols $sources $framework
-            UploadedFiles $result | Should -Be @(($symbols -and $sources) ? (WithSourceBundle $expected) : $expected)
+            UploadedFiles $result | Should -Be @(($symbols -and $sources) ? (WithSourceBundle $expected $expected) : $expected)
             UploadedPdbsNotMatching $result (PublishedAssemblies) | Should -BeNullOrEmpty
             # The SDK still publishes the PDBs of referenced projects
             Get-ChildItem "trimmed-app/bin/Release/$framework/*/publish" -Recurse -Include '*.pdb', '*.src.zip' |

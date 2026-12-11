@@ -207,7 +207,7 @@ BeforeAll {
         } | Sort-Object -Unique
     }
 
-    function WithSourceBundle([string[]] $files, [string[]] $bundledFiles = ($files -like '*.pdb'))
+    function WithSourceBundle([string[]] $files, [string[]] $bundledFiles)
     {
         ($sentryCLIv4 ? @($files) + ($bundledFiles | ForEach-Object { SourceBundleName $_ }) : $files) | Sort-Object -Unique
     }

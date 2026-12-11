@@ -148,7 +148,7 @@ Describe 'MAUI (<framework>)' -ForEach @(
             'Microsoft.Maui.Graphics.pdb',
             'Microsoft.Maui.pdb',
             'SentryObjC'
-        ))
+        ) 'maui-app.pdb')
         UploadedPdbsNotMatching $result (AppBundleAssemblies "$framework-ios$iosTpv") | Should -BeNullOrEmpty
         # The specific number of debug information files seems to change with different SDK - so we just check for non-zero
         $nonZeroNumberRegex = '[1-9][0-9]*';
@@ -185,7 +185,7 @@ Describe 'MAUI (<framework>)' -ForEach @(
             'Microsoft.Maui.Graphics.pdb',
             'Microsoft.Maui.pdb',
             'SentryObjC'
-        ))
+        ) 'maui-app.pdb')
         UploadedPdbsNotMatching $result (AppBundleAssemblies "$framework-maccatalyst$iosTpv") | Should -BeNullOrEmpty
     }
 }
