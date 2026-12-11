@@ -281,6 +281,19 @@ Describe 'Sentry CLI download' -Skip:(!$sentryCLIv4) {
         $output | Should -Not -AnyElementMatch 'Preparing upload to Sentry'
         Get-ChildItem $cache -Recurse -File -ErrorAction SilentlyContinue | Should -BeNullOrEmpty
     }
+
+    It "explains how to get Sentry CLI 4 when SentryCLIDirectory has Sentry CLI 3" {
+        $cliDirectory = "$TestDrive/sentry-cli-3"
+        New-Item -ItemType Directory $cliDirectory | Out-Null
+        'v3' | Set-Content "$cliDirectory/sentry-cli-Linux-x86_64"
+        $output = dotnet build download-app -c Release --nologo --framework $latestFramework `
+            /p:SentryUploadSymbols=true /p:SentryCLIDirectory=$cliDirectory `
+        | ForEach-Object { Write-Host "  $_"; $_ }
+        $LASTEXITCODE | Should -Be 0
+        $output | Should -AnyElementMatch 'warning : Could not find Sentry CLI [0-9.]+ at .*Either download https://github\.com/getsentry/toolkit/releases/download/cli@[0-9.]+/sentry-[a-z0-9-]+(\.exe)? into '
+        $output | Should -Not -AnyElementMatch 'Preparing upload to Sentry'
+        Get-ChildItem $cliDirectory -File | ForEach-Object Name | Should -Be 'sentry-cli-Linux-x86_64'
+    }
 }
 
 Describe 'Console apps (<framework>) - native AOT publish' -ForEach @(

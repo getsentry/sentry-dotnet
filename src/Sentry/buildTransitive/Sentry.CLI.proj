@@ -78,7 +78,7 @@
       <_SentryCLIResult Condition="Exists('$(_SentryCLIPath)')">$(_SentryCLIPath)</_SentryCLIResult>
     </PropertyGroup>
     <Warning Condition="'$(_SentryCLIResult)' == '' and '$(SentryCLIDirectory)' != ''"
-      Text="Could not find the Sentry CLI at $(_SentryCLIPath).  Skipping Sentry uploads and release creation." />
+      Text="Could not find Sentry CLI $(SentryCLIVersion) at $(_SentryCLIPath).  Skipping Sentry uploads and release creation.  SentryUseCLIv4 needs Sentry CLI 4, which can't use Sentry CLI 3's files (sentry-cli-*).  Either download https://github.com/getsentry/toolkit/releases/download/cli@$(SentryCLIVersion)/$(_SentryCLIFileName) into $(_SentryCLIInstallDirectory) (and make it executable on macOS and Linux), or remove SentryCLIDirectory to let the build download it." />
     <Warning Condition="'$(_SentryCLIResult)' == '' and '$(SentryCLIDirectory)' == '' and '@(_SentryCLIHostDownload)' == ''"
       Text="There is no Sentry CLI for $(_SentryCLIHost).  Skipping Sentry uploads and release creation." />
     <Warning Condition="'$(_SentryCLIResult)' == '' and '$(SentryCLIDirectory)' == '' and '@(_SentryCLIHostDownload)' != ''"
