@@ -946,7 +946,7 @@ internal class Hub : IHub, IDisposable
         // worker but clients can still read the downsample factor while draining.
         _backpressureMonitor?.Dispose();
 
-#if __IOS__
+#if COCOA
             // TODO
 #elif ANDROID
         // TODO: For some reason the integration tests on Android fail if we Close on the Java SDK...

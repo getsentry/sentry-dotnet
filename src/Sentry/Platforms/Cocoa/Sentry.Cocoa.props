@@ -4,6 +4,11 @@
     <ProjectReference Include="..\Sentry.Bindings.Cocoa\Sentry.Bindings.Cocoa.csproj" />
   </ItemGroup>
 
+  <!-- The Cocoa SDK doesn't support profiling on tvOS -->
+  <ItemGroup Condition="'$(TargetPlatformIdentifier)' == 'tvos'">
+    <Compile Remove="$(MSBuildThisFileDirectory)CocoaProfiler.cs;$(MSBuildThisFileDirectory)CocoaProfilerFactory.cs" />
+  </ItemGroup>
+
   <ItemGroup>
     <Using Include="Foundation" />
     <Using Include="Sentry.CocoaSdk.SentryObjCOptions" Alias="SentryCocoaSdkOptions" />

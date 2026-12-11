@@ -63,7 +63,7 @@ public static class SpanDataExtensions
         spanData.SetMeasurement(name, new Measurement(value, unit));
 
     /// <inheritdoc cref="SetMeasurement(Sentry.ISpanData,string,int,Sentry.MeasurementUnit)" />
-#if !__MOBILE__
+#if PLATFORM_NEUTRAL
     // ulong parameter is not CLS compliant
     [CLSCompliant(false)]
 #endif

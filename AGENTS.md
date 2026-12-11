@@ -2,8 +2,8 @@
 
 The Sentry SDK for .NET: a multi-package repo (`Sentry`, `Sentry.AspNetCore`, `Sentry.Maui`,
 `Sentry.Serilog`, `Sentry.OpenTelemetry`, ~25 packages under `src/`) built with the .NET SDK
-pinned in `global.json`. It spans .NET Framework through the latest .NET, plus Android, iOS
-and Mac Catalyst via bindings over the native Sentry SDKs — see [Platform Targets](#platform-targets)
+pinned in `global.json`. It spans .NET Framework through the latest .NET, plus Android, iOS,
+Mac Catalyst, tvOS and macOS via bindings over the native Sentry SDKs — see [Platform Targets](#platform-targets)
 for the target frameworks and per-platform toolchain requirements.
 
 ## Getting Started
@@ -41,7 +41,7 @@ Use solution filters instead of the full `Sentry.slnx`:
 | `Sentry-CI-Build-macOS.slnf` | All macOS projects except the app samples |
 | `Sentry-CI-Build-Windows.slnf` | All Windows projects except the app samples |
 | `Sentry-CI-Build-Linux.slnf` | All Linux projects except the app samples |
-| `Sentry-CI-Build-Samples-macOS.slnf` | The MAUI, Android, iOS, Mac Catalyst and macOS sample apps |
+| `Sentry-CI-Build-Samples-macOS.slnf` | The MAUI, Android, iOS, Mac Catalyst, tvOS and macOS sample apps |
 | `Sentry-CI-Build-Samples-Linux.slnf` | The MAUI and Android sample apps, built on Linux |
 | `Sentry-CI-IntegrationTest-macOS.slnf` | The packages the integration tests use, on macOS |
 | `Sentry-CI-IntegrationTest.slnf` | The packages the integration tests use, on Linux and Windows |
@@ -164,9 +164,12 @@ and the local checks must be run **serially**.
 - Built on all platforms (Linux, macOS, Windows).
 - `Sentry.Bindings.Android` wraps the native Android SDK.
 
-### iOS / Mac Catalyst
+### iOS / Mac Catalyst / tvOS / macOS
 - **macOS only**. Requires Xcode.
 - `Sentry.Bindings.Cocoa` wraps the native Cocoa SDK.
+- Code shared by every Cocoa platform uses the `COCOA` define (set in `Directory.Build.props`). Note that `__IOS__` is also defined for Mac Catalyst but not for tvOS or macOS, and `__MOBILE__` isn't defined for macOS.
+- The bindings are generated from the iOS headers. Cocoa SDK classes and selectors that aren't built for tvOS (e.g. profiling) or macOS (e.g. session replay, screenshots) are compiled out with `#if !__TVOS__` / `#if !__MACOS__` by `scripts/patch-cocoa-bindings.cs`. A selector bound on a platform that lacks it builds fine but throws `unrecognized selector` at runtime.
+- `Sentry.Maui` targets macOS for the AppKit platform from maui-labs (`Microsoft.Maui.Platforms.MacOS`), which it hooks into without referencing it (see `LateBoundLifecycleEvents`).
 - Device tests run in CI only.
 - `src/Sentry.Bindings.Cocoa/ApiDefinition.cs` and `StructsAndEnums.cs` are **auto-generated** — do not edit them directly. All changes must go in `scripts/patch-cocoa-bindings.cs` and be applied by running `scripts/generate-cocoa-bindings.ps1`.
 

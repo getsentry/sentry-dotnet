@@ -78,7 +78,7 @@ public partial class SentryOptions
         public bool EnableAutoBreadcrumbTracking { get; set; } = true;
 
         /// <summary>
-        /// When enabled, the SDK tracks performance for <see cref="UIViewController"/> subclasses and HTTP requests
+        /// When enabled, the SDK tracks performance for <c>UIViewController</c> subclasses and HTTP requests
         /// automatically. It also measures the app start and slow and frozen frames.
         /// The default value is <c>true</c> (enabled).
         /// </summary>
@@ -158,7 +158,7 @@ public partial class SentryOptions
         /// </summary>
         /// <remarks>
         /// When turned off the following features are disabled: breadcrumbs for touch events and
-        /// navigation with <see cref="UIViewController"/>, automatic instrumentation for <see cref="UIViewController"/>,
+        /// navigation with <c>UIViewController</c>, automatic instrumentation for <c>UIViewController</c>,
         /// automatic instrumentation for HTTP requests, automatic instrumentation for file IO with <see cref="NSData"/>,
         /// and automatically added sentry-trace header to HTTP requests for distributed tracing.
         /// See https://docs.sentry.io/platforms/apple/configuration/swizzling/
@@ -166,7 +166,7 @@ public partial class SentryOptions
         public bool EnableSwizzling { get; set; } = true;
 
         /// <summary>
-        /// When enabled, the SDK tracks performance for <see cref="UIViewController"/> subclasses.
+        /// When enabled, the SDK tracks performance for <c>UIViewController</c> subclasses.
         /// The default value is <c>true</c> (enabled).
         /// </summary>
         /// <remarks>
@@ -176,7 +176,7 @@ public partial class SentryOptions
 
         /// <summary>
         /// When enabled, the SDK creates transactions for UI events like buttons clicks, switch toggles,
-        /// and other UI elements that uses <see cref="UIControl.SendAction(Selector, NSObject?, UIEvent?)"/>.
+        /// and other UI elements that uses <c>UIControl.SendAction</c>.
         /// The default value is <c>false</c> (disabled).
         /// </summary>
         /// <remarks>

@@ -1,0 +1,47 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    A .NET MAUI app running on the AppKit platform for macOS from maui-labs (https://github.com/dotnet/maui-labs).
+    For MAUI on Mac Catalyst, see Sentry.Samples.Maui.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net11.0-macos</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseMaui>true</UseMaui>
+    <SingleProject>true</SingleProject>
+    <SupportedOSPlatformVersion>14.0</SupportedOSPlatformVersion>
+
+    <ApplicationTitle>Sentry.Samples.Maui.MacOS</ApplicationTitle>
+    <ApplicationId>io.sentry.dotnet.samples.maui.macos</ApplicationId>
+    <ApplicationManifest>Info.plist</ApplicationManifest>
+  </PropertyGroup>
+
+  <!--
+    For this demo app, let's upload sources and symbols to Sentry on every build, regardless of configuration.
+    In a real app, you probably only want to do this on Release builds.
+  -->
+  <PropertyGroup>
+    <SentryOrg>sentry-sdks</SentryOrg>
+    <SentryProject>sentry-dotnet</SentryProject>
+    <SentryUploadSymbols>true</SentryUploadSymbols>
+    <SentryUploadSources>true</SentryUploadSources>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Maui.Controls" Version="11.0.10" />
+    <PackageReference Include="Microsoft.Maui.Platforms.MacOS" Version="0.1.0-preview.16.26575.3" />
+    <PackageReference Include="Microsoft.Maui.Platforms.MacOS.Essentials" Version="0.1.0-preview.16.26575.3" />
+  </ItemGroup>
+
+  <!--
+    In a real project, use the PackageReference and set the version to the latest release.
+    Use that instead of the ProjectReference.
+  -->
+  <ItemGroup>
+    <!-- <PackageReference Include="Sentry.Maui" Version="..." /> -->
+    <ProjectReference Include="..\..\src\Sentry.Maui\Sentry.Maui.csproj" />
+  </ItemGroup>
+
+</Project>

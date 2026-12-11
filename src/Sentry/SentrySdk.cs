@@ -69,7 +69,7 @@ static partial class SentrySdk
         // Initialize native platform SDKs here
         if (options.InitNativeSdks)
         {
-#if __IOS__
+#if COCOA
             InitSentryCocoaSdk(options);
 #elif ANDROID
             InitSentryAndroidSdk(options);
@@ -107,7 +107,7 @@ static partial class SentrySdk
         }
 
         // Platform specific check for profiler misconfiguration.
-#if __IOS__
+#if COCOA
         // No user-facing warning necessary - the integration is part of InitSentryCocoaSdk().
         Debug.Assert(options.IsProfilingEnabled == (options.TransactionProfilerFactory is not null));
 #elif ANDROID
@@ -999,7 +999,7 @@ static partial class SentrySdk
             case CrashType.Native:
                 NativeCrash();
                 break;
-#elif __IOS__
+#elif COCOA
             case CrashType.Native:
                 SentryCocoaSdk.Crash();
                 break;

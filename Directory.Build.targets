@@ -13,6 +13,8 @@
     <SupportedOSPlatformVersion Condition="'$(TargetPlatformIdentifier)' == 'ios'">15.0</SupportedOSPlatformVersion>
     <SupportedOSPlatformVersion Condition="'$(TargetPlatformIdentifier)' == 'maccatalyst'">15.0</SupportedOSPlatformVersion>
     <SupportedOSPlatformVersion Condition="'$(TargetPlatformIdentifier)' == 'maccatalyst' And $([MSBuild]::VersionGreaterThanOrEquals($([MSBuild]::GetTargetFrameworkVersion('$(TargetFramework)')), '11.0'))">17.0</SupportedOSPlatformVersion>
+    <SupportedOSPlatformVersion Condition="'$(TargetPlatformIdentifier)' == 'tvos'">15.0</SupportedOSPlatformVersion>
+    <SupportedOSPlatformVersion Condition="'$(TargetPlatformIdentifier)' == 'macos'">12.0</SupportedOSPlatformVersion>
     <SupportedOSPlatformVersion Condition="'$(TargetPlatformIdentifier)' == 'android'">21.0</SupportedOSPlatformVersion>
     <SupportedOSPlatformVersion Condition="'$(TargetPlatformIdentifier)' == 'android' And $([MSBuild]::VersionGreaterThanOrEquals($([MSBuild]::GetTargetFrameworkVersion('$(TargetFramework)')), '11.0'))">24.0</SupportedOSPlatformVersion>
     <SupportedOSPlatformVersion Condition="'$(TargetPlatformIdentifier)' == 'windows'">10.0.17763.0</SupportedOSPlatformVersion>
@@ -32,7 +34,7 @@ Only runs on Windows and not relevant for our library packages (dll + xml only).
     <Compile Remove="**\Android\**\*.cs" />
   </ItemGroup>
 
-  <ItemGroup Condition="'$(TargetPlatformIdentifier)' != 'ios' And '$(TargetPlatformIdentifier)' != 'maccatalyst'">
+  <ItemGroup Condition="'$(PlatformIsCocoa)' != 'true'">
     <!-- Exclude our platform-specific code: -->
     <Compile Remove="**\*.Cocoa.cs" />
     <Compile Remove="**\Cocoa\**\*.cs" />
@@ -63,6 +65,8 @@ Only runs on Windows and not relevant for our library packages (dll + xml only).
       <AndroidWorkloadVersion>$([System.Text.RegularExpressions.Regex]::Match($(WorkloadList), "\s*(android)\s+(\S+)\s+SDK\s+([0-9\.]+).+").Groups[3].Value)</AndroidWorkloadVersion>
       <IosWorkloadVersion>$([System.Text.RegularExpressions.Regex]::Match($(WorkloadList), "\s*(ios)\s+(\S+)\s+SDK\s+([0-9\.]+).+").Groups[3].Value)</IosWorkloadVersion>
       <MacCatalystWorkloadVersion>$([System.Text.RegularExpressions.Regex]::Match($(WorkloadList), "\s*(maccatalyst)\s+(\S+)\s+SDK\s+([0-9\.]+).+").Groups[3].Value)</MacCatalystWorkloadVersion>
+      <TvosWorkloadVersion>$([System.Text.RegularExpressions.Regex]::Match($(WorkloadList), "\s*(tvos)\s+(\S+)\s+SDK\s+([0-9\.]+).+").Groups[3].Value)</TvosWorkloadVersion>
+      <MacOSWorkloadVersion>$([System.Text.RegularExpressions.Regex]::Match($(WorkloadList), "\s*(macos)\s+(\S+)\s+SDK\s+([0-9\.]+).+").Groups[3].Value)</MacOSWorkloadVersion>
       <MauiWorkloadVersion>$([System.Text.RegularExpressions.Regex]::Match($(WorkloadList), "\s*(maui)\s+(\S+)\s+SDK\s+([0-9\.]+).+").Groups[3].Value)</MauiWorkloadVersion>
     </PropertyGroup>
 
@@ -75,6 +79,12 @@ Only runs on Windows and not relevant for our library packages (dll + xml only).
     </PropertyGroup>
     <PropertyGroup Condition="'$(MacCatalystWorkloadVersion)' == ''">
       <NO_MACCATALYST>true</NO_MACCATALYST>
+    </PropertyGroup>
+    <PropertyGroup Condition="'$(TvosWorkloadVersion)' == ''">
+      <NO_TVOS>true</NO_TVOS>
+    </PropertyGroup>
+    <PropertyGroup Condition="'$(MacOSWorkloadVersion)' == ''">
+      <NO_MACOS>true</NO_MACOS>
     </PropertyGroup>
     <PropertyGroup Condition="'$(MauiWorkloadVersion)' == ''">
       <NO_WINDOWS>true</NO_WINDOWS>

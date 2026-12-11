@@ -23,10 +23,23 @@ public class SentryMauiOptions : SentryHostOptions
         DetectStartupTime = StartupTimeDetectionMode.Fast;
         IsEnvironmentUser = false;
         SetSdk(Constants.SdkName, typeof(SentryMauiOptions).Assembly.GetNameAndVersion());
-#if !PLATFORM_NEUTRAL
+#if MACOS
+        // The AppKit platform from maui-labs initializes the Essentials file system after UseSentry is called
+        CacheDirectoryPath = GetMacOSCacheDirectory();
+#elif !PLATFORM_NEUTRAL
         CacheDirectoryPath = Microsoft.Maui.Storage.FileSystem.CacheDirectory;
 #endif
     }
+
+#if MACOS
+    private static string? GetMacOSCacheDirectory()
+    {
+        var caches = Foundation.NSSearchPath.GetDirectories(
+            Foundation.NSSearchPathDirectory.CachesDirectory, Foundation.NSSearchPathDomain.User).FirstOrDefault();
+        var bundleId = Foundation.NSBundle.MainBundle.BundleIdentifier;
+        return caches is null || bundleId is null ? caches : Path.Combine(caches, bundleId);
+    }
+#endif
 
     internal List<IMauiElementEventBinderRegistration> IntegrationEventBinders { get; } = [];
 

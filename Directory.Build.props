@@ -43,6 +43,10 @@
     <PreviousIosTfm>net10.0-ios26</PreviousIosTfm>
     <LatestMacCatalystTfm>net11.0-maccatalyst27.2</LatestMacCatalystTfm>
     <PreviousMacCatalystTfm>net10.0-maccatalyst26</PreviousMacCatalystTfm>
+    <LatestTvosTfm>net11.0-tvos27.2</LatestTvosTfm>
+    <PreviousTvosTfm>net10.0-tvos26</PreviousTvosTfm>
+    <LatestMacOSTfm>net11.0-macos27.2</LatestMacOSTfm>
+    <PreviousMacOSTfm>net10.0-macos26</PreviousMacOSTfm>
     <LatestWindowsTfm>net11.0-windows10.0.19041.0</LatestWindowsTfm>
     <PreviousWindowsTfm>net10.0-windows10.0.19041.0</PreviousWindowsTfm>
   </PropertyGroup>
@@ -61,6 +65,8 @@
     <NO_ANDROID>true</NO_ANDROID>
     <NO_IOS>true</NO_IOS>
     <NO_MACCATALYST>true</NO_MACCATALYST>
+    <NO_TVOS>true</NO_TVOS>
+    <NO_MACOS>true</NO_MACOS>
     <NO_WINDOWS>true</NO_WINDOWS>
   </PropertyGroup>
 
@@ -84,11 +90,19 @@
     <SupportedOSPlatformVersion Condition="'$(TargetPlatformIdentifier)' == 'ios'">15.0</SupportedOSPlatformVersion>
     <SupportedOSPlatformVersion Condition="'$(TargetPlatformIdentifier)' == 'maccatalyst'">15.0</SupportedOSPlatformVersion>
     <SupportedOSPlatformVersion Condition="'$(TargetPlatformIdentifier)' == 'maccatalyst' And $([MSBuild]::VersionGreaterThanOrEquals($([MSBuild]::GetTargetFrameworkVersion('$(TargetFramework)')), '11.0'))">17.0</SupportedOSPlatformVersion>
+    <SupportedOSPlatformVersion Condition="'$(TargetPlatformIdentifier)' == 'tvos'">15.0</SupportedOSPlatformVersion>
+    <SupportedOSPlatformVersion Condition="'$(TargetPlatformIdentifier)' == 'macos'">12.0</SupportedOSPlatformVersion>
     <SupportedOSPlatformVersion Condition="'$(TargetPlatformIdentifier)' == 'android'">21.0</SupportedOSPlatformVersion>
     <SupportedOSPlatformVersion Condition="'$(TargetPlatformIdentifier)' == 'android' And $([MSBuild]::VersionGreaterThanOrEquals($([MSBuild]::GetTargetFrameworkVersion('$(TargetFramework)')), '11.0'))">24.0</SupportedOSPlatformVersion>
     <SupportedOSPlatformVersion Condition="'$(TargetPlatformIdentifier)' == 'windows'">10.0.17763.0</SupportedOSPlatformVersion>
     <TargetPlatformMinVersion Condition="'$(TargetPlatformIdentifier)' == 'windows'">10.0.17763.0</TargetPlatformMinVersion>
     <WindowsSdkPackageVersion Condition="'$(TargetPlatformIdentifier)' == 'windows' And $([MSBuild]::GetTargetPlatformVersion('$(TargetFramework)', 4)) == '10.0.19041.0'">10.0.19041.57</WindowsSdkPackageVersion>
+  </PropertyGroup>
+
+  <!-- Platforms where we bind the Sentry Cocoa SDK. -->
+  <PropertyGroup>
+    <PlatformIsCocoa Condition="'$(TargetPlatformIdentifier)' == 'ios' Or '$(TargetPlatformIdentifier)' == 'maccatalyst' Or '$(TargetPlatformIdentifier)' == 'tvos' Or '$(TargetPlatformIdentifier)' == 'macos'">true</PlatformIsCocoa>
+    <DefineConstants Condition="'$(PlatformIsCocoa)' == 'true'">$(DefineConstants);COCOA</DefineConstants>
   </PropertyGroup>
 
   <!-- This is helpful in code to distinguish neutral targets. -->
@@ -130,7 +144,7 @@
   <!-- dotnet-gcdump needs net6+ and won't work on mobile. -->
   <PropertyGroup>
     <PlatformIsLegacy Condition="'$(TargetFrameworkIdentifier)' == '.NETFramework' Or '$(TargetFrameworkIdentifier)' == '.NETStandard'">true</PlatformIsLegacy>
-    <PlatformIsMobile Condition="'$(TargetPlatformIdentifier)' == 'android' or '$(TargetPlatformIdentifier)' == 'ios' or '$(TargetPlatformIdentifier)' == 'maccatalyst'">true</PlatformIsMobile>
+    <PlatformIsMobile Condition="'$(TargetPlatformIdentifier)' == 'android' or '$(TargetPlatformIdentifier)' == 'ios' or '$(TargetPlatformIdentifier)' == 'maccatalyst' or '$(TargetPlatformIdentifier)' == 'tvos'">true</PlatformIsMobile>
     <MemoryDumpSupported Condition="!($(PlatformIsLegacy) == 'true' or $(PlatformIsMobile) == 'true')">true</MemoryDumpSupported>
 
     <DefineConstants Condition="'$(MemoryDumpSupported)' == 'true'">$(DefineConstants);MEMORY_DUMP_SUPPORTED</DefineConstants>

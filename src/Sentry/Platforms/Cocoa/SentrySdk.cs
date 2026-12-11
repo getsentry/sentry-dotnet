@@ -124,9 +124,15 @@ public static partial class SentrySdk
         }
 
         // These options are from Cocoa's SentryOptions
+#if !MACOS
+        // The Cocoa SDK has no UIKit based features (screenshots, UIViewController and user interaction tracing,
+        // session replay) on macOS
         nativeOptions.AttachScreenshot = options.Native.AttachScreenshot;
-        nativeOptions.AppHangTimeoutInterval = options.Native.AppHangTimeoutInterval.TotalSeconds;
+        nativeOptions.EnableUIViewControllerTracing = options.Native.EnableUIViewControllerTracing;
+        nativeOptions.EnableUserInteractionTracing = options.Native.EnableUserInteractionTracing;
         nativeOptions.IdleTimeout = options.Native.IdleTimeout.TotalSeconds;
+#endif
+        nativeOptions.AppHangTimeoutInterval = options.Native.AppHangTimeoutInterval.TotalSeconds;
         nativeOptions.Dist = defaults.Distribution;
         nativeOptions.EnableAppHangTracking = options.Native.EnableAppHangTracking;
         nativeOptions.EnableAutoBreadcrumbTracking = options.Native.EnableAutoBreadcrumbTracking;
@@ -140,8 +146,6 @@ public static partial class SentrySdk
         nativeOptions.EnableWatchdogTerminationTracking = options.Native.EnableWatchdogTerminationTracking;
 #pragma warning restore CS0618 // Type or member is obsolete
         nativeOptions.EnableSwizzling = options.Native.EnableSwizzling;
-        nativeOptions.EnableUIViewControllerTracing = options.Native.EnableUIViewControllerTracing;
-        nativeOptions.EnableUserInteractionTracing = options.Native.EnableUserInteractionTracing;
         nativeOptions.UrlSessionDelegate = options.Native.UrlSessionDelegate;
 
         // StitchAsyncCode removed from Cocoa SDK in 8.6.0 with https://github.com/getsentry/sentry-cocoa/pull/2973
@@ -157,6 +161,7 @@ public static partial class SentrySdk
         // nativeOptions.DefaultIntegrations
         // nativeOptions.EnableProfiling  (deprecated)
 
+#if !MACOS
         // Session Replay options for the Cocoa SDK
         if (options.Native.ExperimentalOptions.SessionReplay.IsSessionReplayEnabled)
         {
@@ -175,6 +180,7 @@ public static partial class SentrySdk
             cocoaReplayOptions.EnableFastViewRendering = options.Native.ExperimentalOptions.SessionReplay.EnableFastViewRendering;
             nativeOptions.SessionReplay = cocoaReplayOptions;
         }
+#endif
 
         // Set hybrid SDK name
         SentryCocoaHybridSdk.Internal.Sdk.Name = "sentry.cocoa.dotnet";
