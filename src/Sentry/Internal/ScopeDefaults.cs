@@ -89,7 +89,7 @@ internal sealed class ScopeDefaults
 
     private static string? ResolveRelease(SentryOptions options)
     {
-#if ANDROID || __IOS__
+#if ANDROID || COCOA
         if (string.IsNullOrWhiteSpace(options.Release)
             && options.SettingLocator.GetEnvironmentVariable(Constants.ReleaseEnvironmentVariable).NullIfWhitespace() is null)
         {
@@ -101,7 +101,7 @@ internal sealed class ScopeDefaults
 
     private static string? GetPlatformDefaultDistribution()
     {
-#if ANDROID || __IOS__
+#if ANDROID || COCOA
         return SentrySdk.GetDefaultDistributionString();
 #else
         return null;

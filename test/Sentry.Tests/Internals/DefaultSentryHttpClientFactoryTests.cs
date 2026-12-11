@@ -106,6 +106,24 @@ public class DefaultSentryHttpClientFactoryTests
         Assert.Contains(client.GetMessageHandlers(), h => ReferenceEquals(handler, h));
     }
 
+    [SkippableFact]
+    public void Create_HttpProxy_AppliedToHttpClientHandler()
+    {
+#if NET5_0_OR_GREATER
+        Skip.If(System.OperatingSystem.IsIOS() || System.OperatingSystem.IsMacCatalyst() || System.OperatingSystem.IsTvOS(),
+            "HttpClientHandler.Proxy is unsupported on Apple platforms.");
+#endif
+        var proxy = new WebProxy("http://localhost:8080");
+        var handler = new HttpClientHandler();
+        _fixture.HttpOptions.HttpProxy = proxy;
+        _fixture.HttpOptions.CreateHttpMessageHandler = () => handler;
+        var sut = Fixture.GetSut();
+
+        using var client = sut.Create(_fixture.HttpOptions);
+
+        Assert.Same(proxy, handler.Proxy);
+    }
+
     [Fact]
     public void Create_NullCreateHttpClientHandler_HttpClientHandlerUsed()
     {

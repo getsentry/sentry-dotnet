@@ -10,7 +10,6 @@ using System;
 using Foundation;
 using ObjCRuntime;
 using UIKit;
-using WebKit;
 
 namespace Sentry.CocoaSdk;
 
@@ -1628,13 +1627,17 @@ interface SentryObjCOptions
     [Export("enableSigtermReporting")]
     bool EnableSigtermReporting { get; set; }
 
+#if !__TVOS__
     // @property (nonatomic) BOOL enableMetricKit;
     [Export("enableMetricKit")]
     bool EnableMetricKit { get; set; }
+#endif
 
+#if !__TVOS__
     // @property (nonatomic) BOOL enableMetricKitRawPayload;
     [Export("enableMetricKitRawPayload")]
     bool EnableMetricKitRawPayload { get; set; }
+#endif
 
     // -(void)addInAppInclude:(NSString * _Nonnull)inAppInclude;
     [Export("addInAppInclude:")]
@@ -1729,9 +1732,11 @@ interface SentryObjCInternalApi
     [Export("replay")]
     SentryObjCInternalReplayApi Replay { get; }
 
+#if !__TVOS__
     // @property (readonly, nonatomic) SentryObjCInternalProfilingApi * _Nonnull profiling;
     [Export("profiling")]
     SentryObjCInternalProfilingApi Profiling { get; }
+#endif
 
     // -(void)setTrace:(SentryObjCId * _Nonnull)traceId spanId:(SentryObjCSpanId * _Nonnull)spanId;
     [Export("setTrace:spanId:")]
@@ -1756,6 +1761,7 @@ interface SentryObjCInternalDebugApi
     SentryObjCDebugMeta[] ImagesForAddresses(NSNumber[] addresses);
 }
 
+#if !__TVOS__
 // @interface SentryObjCInternalProfilingApi : NSObject
 [BaseType(typeof(NSObject))]
 [DisableDefaultCtor]
@@ -1779,6 +1785,7 @@ interface SentryObjCInternalProfilingApi
     [Export("discardFor:")]
     void DiscardFor(SentryObjCId traceId);
 }
+#endif
 
 // @interface SentryObjCInternalReplayApi : NSObject
 [BaseType(typeof(NSObject))]

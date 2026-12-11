@@ -38,7 +38,7 @@ internal class AutoSessionTrackingIntegration : ISdkIntegration, IDisposable
     private static IDisposable? SubscribeToAppLifecycle(IHub hub, SentryOptions options) =>
 #if ANDROID
         Sentry.Android.AppLifecycleSessionTracker.Start(hub, options);
-#elif IOS || MACCATALYST
+#elif COCOA
         Sentry.Cocoa.AppLifecycleSessionTracker.Start(hub, options);
 #else
         null;

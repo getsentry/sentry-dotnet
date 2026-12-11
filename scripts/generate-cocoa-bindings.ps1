@@ -72,3 +72,37 @@ $File = 'ApiDefinition.cs'
 Write-Output "Patching $BindingsPath/$File"
 Copy-Item "$BindingsPath/$File" -Destination "$BackupPath/$File"
 & dotnet run "$PSScriptRoot/patch-cocoa-bindings.cs" "$BindingsPath/$File" | ForEach-Object { Write-Host $_ }
+
+################################################################################
+# Verify every selector bound on a platform is implemented there
+################################################################################
+# The bindings are generated from the iOS headers, so a selector the Cocoa SDK doesn't build for
+# another platform still binds and links there, then throws "unrecognized selector" at runtime.
+# Exclude such selectors in patch-cocoa-bindings.cs.
+function Assert-SelectorsImplemented([string] $Platform, [string] $Symbol, [string] $Slice)
+{
+    $binary = "$CocoaSdkPath/Carthage/Build-$Platform/SentryObjC-Dynamic.xcframework/$Slice/SentryObjC.framework/SentryObjC"
+    $implemented = [System.Collections.Generic.HashSet[string]]::new([string[]](
+        otool -v -s __TEXT __objc_methname $binary | Select-Object -Skip 2 | ForEach-Object { ($_ -split '\s+', 2)[1] }
+    ))
+
+    $excluded = $false
+    $missing = Get-Content "$BindingsPath/ApiDefinition.cs" | Where-Object {
+        if ($_ -eq "#if !$Symbol") { $excluded = $true }
+        $bound = !$excluded
+        if ($_ -eq '#endif') { $excluded = $false }
+        $bound
+    } | Select-String -Pattern 'Export\s*\(\s*"([^"]+)"' -AllMatches |
+        ForEach-Object { $_.Matches } |
+        ForEach-Object { $_.Groups[1].Value } |
+        Where-Object { !$implemented.Contains($_) } |
+        Sort-Object -Unique
+
+    if ($missing)
+    {
+        Write-Error "Selectors bound but not implemented by the $Platform SentryObjC framework - exclude them on $Symbol in patch-cocoa-bindings.cs:`n  $($missing -join "`n  ")"
+    }
+}
+
+Write-Output 'Verifying the selectors bound on tvOS are implemented there'
+Assert-SelectorsImplemented -Platform tvos -Symbol __TVOS__ -Slice tvos-arm64
