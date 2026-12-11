@@ -42,7 +42,7 @@ Use solution filters instead of the full `Sentry.slnx`:
 | `Sentry-CI-Build-Windows.slnf` | All Windows projects except the app samples |
 | `Sentry-CI-Build-Linux.slnf` | All Linux projects except the app samples |
 | `Sentry-CI-Build-Samples-macOS.slnf` | The MAUI, Android, iOS, Mac Catalyst and macOS sample apps |
-| `Sentry-CI-Build-Samples-Linux.slnf` | The MAUI and Android sample apps, built on Linux |
+| `Sentry-CI-Build-Samples-Linux.slnf` | The MAUI (including MAUI on GTK4) and Android sample apps, built on Linux |
 | `Sentry-CI-IntegrationTest-macOS.slnf` | The packages the integration tests use, on macOS |
 | `Sentry-CI-IntegrationTest.slnf` | The packages the integration tests use, on Linux and Windows |
 
@@ -173,6 +173,7 @@ and the local checks must be run **serially**.
 ### MAUI
 - Requires MAUI workloads: `sudo dotnet workload restore` (macOS/Linux) or `dotnet workload restore` (Windows).
 - Combine mobile toolchain requirements above.
+- On Linux, MAUI apps use the GTK4 platform from maui-labs (`Microsoft.Maui.Platforms.Linux.Gtk4`) with `Sentry.Maui.Linux`, which references it directly and hooks into its lifecycle via `options.AddLinuxGtkIntegration()`. Don't late-bind optional platforms with reflection: everything must stay AOT-compatible.
 
 ### Blazor WASM
 - `Sentry.AspNetCore.Blazor.WebAssembly.PlaywrightTests` uses Playwright — see `playwright-blazor-wasm.yml` for CI setup.

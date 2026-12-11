@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using Microsoft.Maui.LifecycleEvents;
 using Sentry.Extensions.Logging;
 using Sentry.Maui.Internal;
 using Sentry.Reflection;
@@ -35,6 +36,11 @@ public class SentryMauiOptions : SentryHostOptions
     {
         IntegrationEventBinders.Add(new MauiElementEventBinderRegistration<TEventBinder>());
     }
+
+    internal List<Action<ILifecycleBuilder>> IntegrationLifecycleEvents { get; } = [];
+
+    internal void AddIntegrationLifecycleEvents(Action<ILifecycleBuilder> configure) =>
+        IntegrationLifecycleEvents.Add(configure);
 
     /// <summary>
     /// Whether the <see cref="ILogger"/> integration that <c>UseSentry</c> adds sends log entries to Sentry as structured logs.
