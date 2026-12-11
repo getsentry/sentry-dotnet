@@ -281,18 +281,36 @@ Describe 'Sentry CLI download' -Skip:(!$sentryCLIv4) {
         $output | Should -Not -AnyElementMatch 'Preparing upload to Sentry'
         Get-ChildItem $cache -Recurse -File -ErrorAction SilentlyContinue | Should -BeNullOrEmpty
     }
+}
 
-    It "explains how to get Sentry CLI 4 when SentryCLIDirectory has Sentry CLI 3" {
-        $cliDirectory = "$TestDrive/sentry-cli-3"
-        New-Item -ItemType Directory $cliDirectory | Out-Null
-        'v3' | Set-Content "$cliDirectory/sentry-cli-Linux-x86_64"
-        $output = dotnet build download-app -c Release --nologo --framework $latestFramework `
-            /p:SentryUploadSymbols=true /p:SentryCLIDirectory=$cliDirectory `
-        | ForEach-Object { Write-Host "  $_"; $_ }
-        $LASTEXITCODE | Should -Be 0
-        $output | Should -AnyElementMatch 'warning : Could not find Sentry CLI [0-9.]+ at .*Either download https://github\.com/getsentry/toolkit/releases/download/cli@[0-9.]+/sentry-[a-z0-9-]+(\.exe)? into '
-        $output | Should -Not -AnyElementMatch 'Preparing upload to Sentry'
-        Get-ChildItem $cliDirectory -File | ForEach-Object Name | Should -Be 'sentry-cli-Linux-x86_64'
+Describe 'Sentry CLI directory' {
+    BeforeAll {
+        ResetLocalPackages
+        DotnetNew 'console' 'cli-directory-app' $latestFramework
+
+        function BuildWithSentryCLIDirectory([string] $file)
+        {
+            $cliDirectory = "$TestDrive/$file/"
+            New-Item -ItemType Directory $cliDirectory -Force | Out-Null
+            'not a CLI' | Set-Content "$cliDirectory$file"
+            $output = dotnet build cli-directory-app -c Release --nologo --framework $latestFramework `
+                /p:SentryUploadSymbols=true /p:SentryCLIDirectory=$cliDirectory `
+            | ForEach-Object { Write-Host "  $_"; $_ }
+            $LASTEXITCODE | Should -Be 0
+            $output | Should -Not -AnyElementMatch 'Preparing upload to Sentry'
+            Get-ChildItem $cliDirectory -File | ForEach-Object Name | Should -Be $file
+            $output
+        }
+    }
+
+    It "explains how to get Sentry CLI 3 when SentryCLIDirectory has only Sentry CLI 4" -Skip:$sentryCLIv4 {
+        BuildWithSentryCLIDirectory 'sentry-linux-x64' |
+            Should -AnyElementMatch 'warning : Could not find Sentry CLI 3 at .*Either put sentry-cli-[A-Za-z0-9_.-]+ from https://github\.com/getsentry/sentry-cli/releases in .*set SentryUseCLIv4 to true'
+    }
+
+    It "explains how to get Sentry CLI 4 when SentryCLIDirectory has only Sentry CLI 3" -Skip:(!$sentryCLIv4) {
+        BuildWithSentryCLIDirectory 'sentry-cli-Linux-x86_64' |
+            Should -AnyElementMatch 'warning : Could not find Sentry CLI [0-9.]+ at .*Either download https://github\.com/getsentry/toolkit/releases/download/cli@[0-9.]+/sentry-[a-z0-9-]+(\.exe)? into '
     }
 }
 

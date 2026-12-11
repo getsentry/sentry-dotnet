@@ -91,6 +91,9 @@
       If Sentry was added via PackageReference, PkgSentry will already be set to the path of the Sentry nuget package.
       However, older-style projects using packages.config will need us to resolve the path manually.
     -->
+    <PropertyGroup Condition="'$(SentryCLI)' == ''">
+      <_SentryCLIUserDirectory>$(SentryCLIDirectory)</_SentryCLIUserDirectory>
+    </PropertyGroup>
     <PropertyGroup Condition="'$(SentryCLIDirectory)' == '' And '$(PkgSentry)' == ''">
       <PkgSentry Condition="$([System.String]::new('%(Reference.Identity)').StartsWith('Sentry,'))">$([System.IO.Directory]::GetParent(%(Reference.HintPath)).Parent.Parent.FullName)</PkgSentry>
     </PropertyGroup>
@@ -115,8 +118,11 @@
       <SentryCLI Condition="$([MSBuild]::IsOSPlatform('Windows')) And $(_OSArchitecture) == 'Arm64'">$(SentryCLIDirectory)sentry-cli-Windows-x86_64.exe</SentryCLI>
       <SentryCLI Condition="$([MSBuild]::IsOSPlatform('Windows')) And $(_OSArchitecture) == 'X86'">$(SentryCLIDirectory)sentry-cli-Windows-i686.exe</SentryCLI>
       <SentryCLI Condition="$([MSBuild]::IsOSPlatform('Windows')) And $(_OSArchitecture) == 'X64'">$(SentryCLIDirectory)sentry-cli-Windows-x86_64.exe</SentryCLI>
+      <_SentryCLIExpected>$(SentryCLI)</_SentryCLIExpected>
       <SentryCLI Condition="!Exists('$(SentryCLI)')"/>
     </PropertyGroup>
+    <Warning Condition="'$(SentryCLI)' == '' and '$(_SentryCLIUserDirectory)' != '' and '$(_SentryCLIExpected)' != ''"
+      Text="Could not find Sentry CLI 3 at $(_SentryCLIExpected).  Skipping Sentry uploads and release creation.  Either put $([System.IO.Path]::GetFileName('$(_SentryCLIExpected)')) from https://github.com/getsentry/sentry-cli/releases in $(SentryCLIDirectory), or remove SentryCLIDirectory to use the one in the Sentry package.  If the folder has Sentry CLI 4 instead, set SentryUseCLIv4 to true." />
 
     <!--
       The Sentry configuration can be set manually in MSBuild properties if desired.
