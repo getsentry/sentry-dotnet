@@ -13,7 +13,8 @@ public partial class SentryClientTests : IDisposable
         {
             Dsn = ValidDsn,
             AttachStacktrace = false,
-            AutoSessionTracking = false
+            AutoSessionTracking = false,
+            CacheDirectoryPath = null
         };
 
         public IBackgroundWorker BackgroundWorker { get; set; } = Substitute.For<IBackgroundWorker, IDisposable>();

@@ -994,6 +994,9 @@ public class SentryOptions
     /// Path to the root directory used for storing events locally for resilience.
     /// If set to <i>null</i>, caching will not be used.
     /// </summary>
+    /// <remarks>
+    /// Defaults to the app's cache directory on Android, iOS and Mac Catalyst, and to <i>null</i> on other platforms.
+    /// </remarks>
     public string? CacheDirectoryPath { get; set; }
 
     /// <summary>
@@ -1605,8 +1608,13 @@ public class SentryOptions
         var reader = new Lazy<IAndroidAssemblyReader?>(() => AndroidHelpers.GetAndroidAssemblyReader(DiagnosticLogger));
         AssemblyReader = name => reader.Value?.TryReadAssembly(name);
 
+        CacheDirectoryPath = global::Android.App.Application.Context.CacheDir?.AbsolutePath;
 #elif __IOS__
         Native = new NativeOptions(this);
+
+        CacheDirectoryPath = Foundation.NSSearchPath
+            .GetDirectories(Foundation.NSSearchPathDirectory.CachesDirectory, Foundation.NSSearchPathDomain.User)
+            .FirstOrDefault();
 #endif
 
         InAppExclude = GetDefaultInAppExclude();
