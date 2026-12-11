@@ -31,7 +31,7 @@ internal sealed class SentryChatClient : DelegatingChatClient
     {
         // Convert to array to avoid multiple enumeration
         var chatMessages = messages as ChatMessage[] ?? messages.ToArray();
-        var agentSpan = TryGetAgentSpan(options);
+        var agentSpan = TryGetAgentSpan(options, out var isFICCSpan);
         var chatSpan = CreateChatSpan(agentSpan, options);
         var sentryOptions = _hub.GetSentryOptions();
 
@@ -46,13 +46,13 @@ internal sealed class SentryChatClient : DelegatingChatClient
 
             SentryAISpanEnricher.EnrichWithResponse(chatSpan, response, _sentryAIOptions, sentryOptions);
             SentryAISpanEnricher.EnrichWithResponse(agentSpan, response, _sentryAIOptions, sentryOptions);
-            AfterResponseCleanup(chatSpan, agentSpan);
+            AfterResponseCleanup(chatSpan, agentSpan, isFICCSpan);
 
             return response;
         }
         catch (Exception ex)
         {
-            AfterResponseCleanup(chatSpan, agentSpan, ex);
+            AfterResponseCleanup(chatSpan, agentSpan, isFICCSpan, ex);
             throw;
         }
     }
@@ -65,7 +65,7 @@ internal sealed class SentryChatClient : DelegatingChatClient
     {
         // Convert to array to avoid multiple enumeration
         var chatMessages = messages as ChatMessage[] ?? messages.ToArray();
-        var agentSpan = TryGetAgentSpan(options);
+        var agentSpan = TryGetAgentSpan(options, out var isFICCSpan);
         var chatSpan = CreateChatSpan(agentSpan, options);
         var sentryOptions = _hub.GetSentryOptions();
 
@@ -97,7 +97,7 @@ internal sealed class SentryChatClient : DelegatingChatClient
                         sentryOptions);
                     SentryAISpanEnricher.EnrichWithStreamingResponses(agentSpan, responses, _sentryAIOptions,
                         sentryOptions);
-                    AfterResponseCleanup(chatSpan, agentSpan);
+                    AfterResponseCleanup(chatSpan, agentSpan, isFICCSpan);
 
                     yield break;
                 }
@@ -107,7 +107,7 @@ internal sealed class SentryChatClient : DelegatingChatClient
             }
             catch (Exception ex)
             {
-                AfterResponseCleanup(chatSpan, agentSpan, ex);
+                AfterResponseCleanup(chatSpan, agentSpan, isFICCSpan, ex);
                 throw;
             }
 
@@ -119,49 +119,46 @@ internal sealed class SentryChatClient : DelegatingChatClient
     public override object? GetService(Type serviceType, object? serviceKey = null) =>
         serviceType == typeof(ActivitySource) ? _activitySource : base.GetService(serviceType, serviceKey);
 
-    private void AfterResponseCleanup(ISpan chatSpan, ISpan agentSpan, Exception? exception = null)
+    private void AfterResponseCleanup(ISpan chatSpan, ISpan agentSpan, bool isFICCSpan, Exception? exception = null)
     {
-        // If there was an exception, we finish all spans and return
         if (exception != null)
         {
             chatSpan.Finish(exception);
-            agentSpan.Finish(exception);
             _hub.CaptureException(exception);
-            return;
+        }
+        else
+        {
+            chatSpan.Finish(SpanStatus.Ok);
         }
 
-        chatSpan.Finish(SpanStatus.Ok);
+        agentSpan.Status = chatSpan.Status;
 
-        // If current activity is the one started by FunctionInvokingChatClient (FICC),
-        // our callback function will handle agentSpan finish. If not, we have to finish the span on our own.
-        // This solution won't work if the user created their custom version of FICC. However in that case, agentSpan
-        // will finish once the transaction it is attached to finishes.
-        if (Activity.Current is not { } currentActivity ||
-            !SentryAIConstants.FICCActivityNames.Contains(currentActivity.OperationName))
+        if (!isFICCSpan)
         {
             agentSpan.Finish();
         }
     }
 
-    private ISpan TryGetAgentSpan(ChatOptions? options)
+    private ISpan TryGetAgentSpan(ChatOptions? options, out bool isFICCSpan)
     {
-        // if tools list is null, we are not doing tool calls, so it's safe to just return an invoke_agent span
-        // straight from the hub
-        if (options?.Tools == null)
-        {
-            return _hub.StartSpan(SentryAIConstants.SpanAttributes.InvokeAgentOperation,
-                SentryAIConstants.SpanAttributes.InvokeAgentDescription);
-        }
-
         // If FunctionInvokingChatClient(FICC) wraps SentryChatClient, we should be able to get the agent span from the current activity
         // The activity we attached the span to may be an ancestor of the current activity, we must search the parents for the span
         var ficcActivity = SentryAIUtil.GetFICCActivity();
 
+        // A tool can call another client without tools, which is a separate agent run
+        if (options?.Tools == null && ficcActivity?.GetAIOptions() is { } ficcOptions && ficcOptions != _sentryAIOptions)
+        {
+            ficcActivity = null;
+        }
+
         // FICC invokes tools in this activity, so SentryInstrumentedFunction reads its recording options from here
         ficcActivity?.SetAIOptions(_sentryAIOptions);
 
+        var ficcSpan = ficcActivity?.GetFICCSpan();
+        isFICCSpan = ficcSpan is not null;
+
         // If we couldn't find the Activity, then FICC is not wrapping SentryChatClient. Return a new span from the hub
-        return ficcActivity?.GetFICCSpan() ?? _hub.StartSpan(SentryAIConstants.SpanAttributes.InvokeAgentOperation,
+        return ficcSpan ?? _hub.StartSpan(SentryAIConstants.SpanAttributes.InvokeAgentOperation,
             SentryAIConstants.SpanAttributes.InvokeAgentDescription);
     }
 
