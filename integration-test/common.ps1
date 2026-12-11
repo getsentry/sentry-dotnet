@@ -182,7 +182,7 @@ BeforeAll {
 
     function UploadedDebugIds($result)
     {
-        foreach ($match in ($result.ScriptOutput -join "`n" | Select-String '"name": "([^"]+)",\s*"debugId": "([^"]+)"' -AllMatches).Matches)
+        foreach ($match in ($result.ScriptOutput -join "`n" | Select-String '"name": "([^"]+)",\s*"debugId": "([^"]+)"' -AllMatches | ForEach-Object Matches))
         {
             @{ name = $match.Groups[1].Value; debug_id = $match.Groups[2].Value }
         }
