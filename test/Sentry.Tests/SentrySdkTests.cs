@@ -172,6 +172,27 @@ public class SentrySdkTests : IDisposable
     }
 
     [Fact]
+    public void Init_AttachServerNameFalseInServerApp_LogsWarning()
+    {
+        var options = new SentryOptions
+        {
+            DiagnosticLogger = _logger,
+            Debug = true,
+            Dsn = ValidDsn,
+            AutoSessionTracking = false,
+            BackgroundWorker = Substitute.For<IBackgroundWorker>(),
+            InitNativeSdks = false,
+            AttachServerName = false,
+            AlwaysAttachServerName = true
+        };
+
+        using (SentrySdk.Init(options))
+        {
+            _logger.Received(1).Log(SentryLevel.Warning, "AttachServerName = false has no effect in ASP.NET and ASP.NET Core apps, which always send the machine name. Set ServerName to send a different name.");
+        }
+    }
+
+    [Fact]
     public void Init_EmptyDsnDisabledDiagnostics_DoesNotLogWarning()
     {
         var options = new SentryOptions
