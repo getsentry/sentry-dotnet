@@ -54,6 +54,7 @@ public class SentryMauiOptions : SentryHostOptions
     /// (such as <see cref="Button"/>, <see cref="Label"/>, <see cref="Entry"/>, and others)
     /// will have their text included on breadcrumbs.
     /// Use caution when enabling, as such values may contain personally identifiable information (PII).
+    /// The text of an <see cref="Entry"/> with <see cref="Entry.IsPassword"/> set is never included.
     /// The default is <c>false</c> (exclude).
     /// </summary>
     public bool IncludeTextInBreadcrumbs { get; set; }
