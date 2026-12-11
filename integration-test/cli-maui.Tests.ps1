@@ -64,7 +64,7 @@ Describe 'MAUI (<framework>)' -ForEach @(
     It "uploads symbols and sources for an Android build" {
         $result = RunDotnetWithSentryCLI 'build' 'maui-app' $True $True "$framework-android$androidTpv"
         Write-Host "UploadedDebugFiles: $($result.UploadedDebugFiles() | Out-String)"
-        $result.UploadedDebugFiles() | Sort-Object -Unique | Should -Be @(
+        UploadedFiles $result | Should -Be @(WithSourceBundle @(
             '/proguard/a5fb4278-bcb5-4464-8585-d811dc3c3959.txt',
             'libsentry-android.so',
             'libsentry.so',
@@ -73,11 +73,19 @@ Describe 'MAUI (<framework>)' -ForEach @(
             'libxamarin-app.dbg.so',
             'libxamarin-app.so',
             'maui-app.pdb'
-        )
+        ) @(
+            'maui-app.pdb'
+            # Sentry CLI 4 also bundles sources for Sentry's native libraries: all of them on Linux, only this one elsewhere
+            'libsentrysupplemental.so'
+            if ($IsLinux) { 'libsentry-android.so', 'libsentry.so' }
+        ))
         # The exact count differs per SDK version (went from 23 to 25 in .NET 11)
         # So only assert it's non-zero (same as we do for iOS)
         $nonZeroNumberRegex = '[1-9][0-9]*';
-        $result.ScriptOutput | Should -AnyElementMatch "Found $nonZeroNumberRegex debug information files \($nonZeroNumberRegex with embedded sources\)"
+        if (-not $sentryCLIv4)
+        {
+            $result.ScriptOutput | Should -AnyElementMatch "Found $nonZeroNumberRegex debug information files \($nonZeroNumberRegex with embedded sources\)"
+        }
     }
 
     It "adds the Sentry ProGuard rules to untrimmed Android builds only" {
@@ -116,7 +124,7 @@ Describe 'MAUI (<framework>)' -ForEach @(
     It "uploads symbols and sources for an iOS build" -Skip:(!$IsMacOS) {
         $result = RunDotnetWithSentryCLI 'build' 'maui-app' $True $True "$framework-ios$iosTpv"
         Write-Host "UploadedDebugFiles: $($result.UploadedDebugFiles() | Out-String)"
-        $result.UploadedDebugFiles() | Sort-Object -Unique | Should -Be @(
+        UploadedFiles $result | Should -Be @(WithSourceBundle @(
             'libclrjit.dylib',
             'libcoreclr.dylib',
             'libmscordaccore.dylib',
@@ -140,17 +148,20 @@ Describe 'MAUI (<framework>)' -ForEach @(
             'Microsoft.Maui.Graphics.pdb',
             'Microsoft.Maui.pdb',
             'SentryObjC'
-        )
+        ) 'maui-app.pdb')
         UploadedPdbsNotMatching $result (AppBundleAssemblies "$framework-ios$iosTpv") | Should -BeNullOrEmpty
         # The specific number of debug information files seems to change with different SDK - so we just check for non-zero
         $nonZeroNumberRegex = '[1-9][0-9]*';
-        $result.ScriptOutput | Should -AnyElementMatch "Found $nonZeroNumberRegex debug information files \($nonZeroNumberRegex with embedded sources\)"
+        if (-not $sentryCLIv4)
+        {
+            $result.ScriptOutput | Should -AnyElementMatch "Found $nonZeroNumberRegex debug information files \($nonZeroNumberRegex with embedded sources\)"
+        }
     }
 
     It "uploads symbols and sources for a Mac Catalyst build" -Skip:(!$IsMacOS) {
         $result = RunDotnetWithSentryCLI 'build' 'maui-app' $True $True "$framework-maccatalyst$iosTpv"
         Write-Host "UploadedDebugFiles: $($result.UploadedDebugFiles() | Out-String)"
-        $result.UploadedDebugFiles() | Sort-Object -Unique | Should -Be @(
+        UploadedFiles $result | Should -Be @(WithSourceBundle @(
             'libclrjit.dylib',
             'libcoreclr.dylib',
             'libmscordaccore.dylib',
@@ -174,7 +185,7 @@ Describe 'MAUI (<framework>)' -ForEach @(
             'Microsoft.Maui.Graphics.pdb',
             'Microsoft.Maui.pdb',
             'SentryObjC'
-        )
+        ) 'maui-app.pdb')
         UploadedPdbsNotMatching $result (AppBundleAssemblies "$framework-maccatalyst$iosTpv") | Should -BeNullOrEmpty
     }
 }

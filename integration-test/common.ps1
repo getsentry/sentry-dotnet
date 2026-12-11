@@ -4,6 +4,8 @@ $global:longTermFramework = 'net10.0'
 $global:previousFramework = 'net10.0'
 $global:latestFramework = 'net11.0'
 $global:currentFrameworks = @($previousFramework, $latestFramework)
+# MSBuild reads the environment variable as the SentryUseCLIv4 property
+$global:sentryCLIv4 = $env:SentryUseCLIv4 -eq 'true'
 
 AfterAll {
     Pop-Location
@@ -15,7 +17,10 @@ AfterAll {
 
 BeforeAll {
     Push-Location $PSScriptRoot
-    $env:SENTRY_LOG_LEVEL = 'debug';
+    if (-not $sentryCLIv4)
+    {
+        $env:SENTRY_LOG_LEVEL = 'debug';
+    }
 
     # Local packs reuse released version numbers, so keep them out of the shared NuGet cache
     if (-not (Test-Path env:CI))
@@ -117,6 +122,7 @@ BeforeAll {
     {
         $rootDir = $PSScriptRoot
         $frameworkArgs = $OmitFrameworkArgument ? @() : @('--framework', $TargetFramework)
+        $cliArgs = $sentryCLIv4 ? @('/p:SentryCLIUploadOptions=--json') : @()
 
         $result = Invoke-SentryServer {
             Param([string]$url)
@@ -133,6 +139,7 @@ BeforeAll {
                     /p:SentryProject=project `
                     /p:SentryUrl=$url `
                     /p:SentryAuthToken=dummy `
+                    @cliArgs `
                     /p:SentryProGuardUUID=a5fb4278-bcb5-4464-8585-d811dc3c3959 `
                 | ForEach-Object {
                     if ($_ -match "^Time Elapsed ")
@@ -168,8 +175,41 @@ BeforeAll {
             $result.ScriptOutput | Should -AnyElementMatch "($((Get-Item $project).Basename) -> |Created the package: ).*$project/bin/Release/$TargetFramework/.*publish.*"
         }
         $result.ScriptOutput | Should -Not -AnyElementMatch "Preparing upload to Sentry for project 'Sentry'"
-        $result.HasErrors() | Should -BeFalse
+        # Sentry CLI 4 copes without these two, which the dummy Sentry server doesn't implement
+        $result.ServerStdErr | Where-Object { $_ -notmatch "no API matched GET '/api/0/(users/me|organizations/org)/'" } | Should -BeNullOrEmpty
         $result
+    }
+
+    function UploadedDebugIds($result)
+    {
+        foreach ($match in ($result.ScriptOutput -join "`n" | Select-String '"name": "([^"]+)",\s*"debugId": "([^"]+)"' -AllMatches | ForEach-Object Matches))
+        {
+            @{ name = $match.Groups[1].Value; debug_id = $match.Groups[2].Value }
+        }
+    }
+
+    function SourceBundleName([string] $debugFile)
+    {
+        "$([System.IO.Path]::GetFileNameWithoutExtension($debugFile)).src.zip"
+    }
+
+    # Sentry CLI 4 names each source bundle after its debug ID, so name it after the debug file with that ID instead
+    function UploadedFiles($result)
+    {
+        $debugFiles = @{}
+        UploadedDebugIds $result `
+        | Where-Object { $_.name -notlike '*.src.zip' } `
+        | Sort-Object { $_.name.Length } -Descending `
+        | ForEach-Object { $debugFiles[$_.debug_id] = $_.name }
+        $result.UploadedDebugFiles() | ForEach-Object {
+            $debugFile = $_ -match '^([0-9a-f-]+)\.src\.zip$' ? $debugFiles[$Matches[1]] : $null
+            $debugFile ? (SourceBundleName $debugFile) : $_
+        } | Sort-Object -Unique
+    }
+
+    function WithSourceBundle([string[]] $files, [string[]] $bundledFiles)
+    {
+        ($sentryCLIv4 ? @($files) + ($bundledFiles | ForEach-Object { SourceBundleName $_ }) : $files) | Sort-Object -Unique
     }
 
     # Match on the PDB GUID: IL stripping rewrites the stamp in the CodeView entries
@@ -188,9 +228,18 @@ BeforeAll {
                 $reader.Dispose()
             }
         }
-        $result.ScriptOutput `
-        | Select-String 'json body: (\{.*"debug_id".*\})$' `
-        | ForEach-Object { ($_.Matches[0].Groups[1].Value | ConvertFrom-Json -AsHashtable).Values } `
+        if ($sentryCLIv4)
+        {
+            $uploaded = UploadedDebugIds $result
+            $uploaded | Should -Not -BeNullOrEmpty
+        }
+        else
+        {
+            $uploaded = $result.ScriptOutput `
+            | Select-String 'json body: (\{.*"debug_id".*\})$' `
+            | ForEach-Object { ($_.Matches[0].Groups[1].Value | ConvertFrom-Json -AsHashtable).Values }
+        }
+        $uploaded `
         | Where-Object { $_.name -match '\.(pdb|src\.zip)$' -and $shippedGuids -notcontains $_.debug_id.Substring(0, 36) } `
         | ForEach-Object { $_.name }
     }
