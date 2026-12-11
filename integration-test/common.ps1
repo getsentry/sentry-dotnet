@@ -180,15 +180,36 @@ BeforeAll {
         $result
     }
 
-    function UploadedFiles($result)
+    function UploadedDebugIds($result)
     {
-        $result.UploadedDebugFiles() -replace '^[0-9a-f-]+\.src\.zip$', '<debug-id>.src.zip' | Sort-Object -Unique
+        foreach ($match in ($result.ScriptOutput -join "`n" | Select-String '"name": "([^"]+)",\s*"debugId": "([^"]+)"' -AllMatches).Matches)
+        {
+            @{ name = $match.Groups[1].Value; debug_id = $match.Groups[2].Value }
+        }
     }
 
-    # Sentry CLI 4 uploads sources in bundles named after the debug ID
-    function WithSourceBundle([string[]] $files)
+    function SourceBundleName([string] $debugFile)
     {
-        ($sentryCLIv4 ? @($files) + '<debug-id>.src.zip' : $files) | Sort-Object -Unique
+        "$([System.IO.Path]::GetFileNameWithoutExtension($debugFile)).src.zip"
+    }
+
+    # Sentry CLI 4 names each source bundle after its debug ID, so name it after the debug file with that ID instead
+    function UploadedFiles($result)
+    {
+        $debugFiles = @{}
+        UploadedDebugIds $result `
+        | Where-Object { $_.name -notlike '*.src.zip' } `
+        | Sort-Object { $_.name.Length } -Descending `
+        | ForEach-Object { $debugFiles[$_.debug_id] = $_.name }
+        $result.UploadedDebugFiles() | ForEach-Object {
+            $debugFile = $_ -match '^([0-9a-f-]+)\.src\.zip$' ? $debugFiles[$Matches[1]] : $null
+            $debugFile ? (SourceBundleName $debugFile) : $_
+        } | Sort-Object -Unique
+    }
+
+    function WithSourceBundle([string[]] $files, [string[]] $bundledFiles = ($files -like '*.pdb'))
+    {
+        ($sentryCLIv4 ? @($files) + ($bundledFiles | ForEach-Object { SourceBundleName $_ }) : $files) | Sort-Object -Unique
     }
 
     # Match on the PDB GUID: IL stripping rewrites the stamp in the CodeView entries
@@ -209,8 +230,7 @@ BeforeAll {
         }
         if ($sentryCLIv4)
         {
-            $uploaded = ($result.ScriptOutput -join "`n" | Select-String '"name": "([^"]+)",\s*"debugId": "([^"]+)"' -AllMatches).Matches `
-            | ForEach-Object { @{ name = $_.Groups[1].Value; debug_id = $_.Groups[2].Value } }
+            $uploaded = UploadedDebugIds $result
             $uploaded | Should -Not -BeNullOrEmpty
         }
         else

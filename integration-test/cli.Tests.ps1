@@ -333,7 +333,7 @@ Describe 'Console apps (<framework>) - native AOT publish' -ForEach @(
     It "uploads symbols and sources" {
         $result = RunDotnetWithSentryCLI 'publish' 'console-app' $True $True $framework
         $result.ScriptOutput | Should -AnyElementMatch "Preparing upload to Sentry for project 'console-app'"
-        UploadedFiles $result | Should -Be @(WithSourceBundle $debugFiles)
+        UploadedFiles $result | Should -Be @(WithSourceBundle $debugFiles 'console-app')
         if ($sentryCLIv4)
         {
             $result.ScriptOutput | Should -AnyElementMatch "`"filesUploaded`": $($debugFileCount + 1)"

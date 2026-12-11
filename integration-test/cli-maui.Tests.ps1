@@ -73,6 +73,11 @@ Describe 'MAUI (<framework>)' -ForEach @(
             'libxamarin-app.dbg.so',
             'libxamarin-app.so',
             'maui-app.pdb'
+        ) @(
+            'maui-app.pdb'
+            # Sentry CLI 4 also bundles sources for Sentry's native libraries: all of them on Linux, only this one elsewhere
+            'libsentrysupplemental.so'
+            if ($IsLinux) { 'libsentry-android.so', 'libsentry.so' }
         ))
         # The exact count differs per SDK version (went from 23 to 25 in .NET 11)
         # So only assert it's non-zero (same as we do for iOS)
