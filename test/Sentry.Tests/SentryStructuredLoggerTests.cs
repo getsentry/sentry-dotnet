@@ -282,6 +282,37 @@ public partial class SentryStructuredLoggerTests : IDisposable
         capturedLog.Attributes.ShouldNotContain<object>("user.email");
     }
 
+    [Fact]
+    public void Log_ConfigureLogSetsDefaultAttribute_KeepsUserValue()
+    {
+        var scope = new Scope();
+        scope.User = new SentryUser { Id = "scope-user-id" };
+        _fixture.Hub.SubstituteConfigureScope(scope);
+        _fixture.Options.Environment = "options-environment";
+        _fixture.Options.ServerName = "options-server";
+
+        SentryLog capturedLog = null!;
+        _fixture.Options.SetBeforeSendLog((SentryLog log) =>
+        {
+            capturedLog = log;
+            return log;
+        });
+        var logger = _fixture.GetSut();
+
+        logger.LogInfo(static log =>
+        {
+            log.SetAttribute("sentry.environment", "custom-environment");
+            log.SetAttribute("server.address", "custom-server");
+            log.SetAttribute("user.id", "custom-user-id");
+        }, "A message");
+        logger.Flush();
+
+        capturedLog.Should().NotBeNull();
+        capturedLog.Attributes.ShouldContain("sentry.environment", "custom-environment");
+        capturedLog.Attributes.ShouldContain("server.address", "custom-server");
+        capturedLog.Attributes.ShouldContain("user.id", "custom-user-id");
+    }
+
     private static void ConfigureLog(SentryLog log)
     {
         log.SetAttribute("attribute-key", "attribute-value");
