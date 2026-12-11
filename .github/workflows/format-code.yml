@@ -5,6 +5,11 @@ on:
       - 'src/**'
       - 'test/**'
       - 'samples/**'
+      - '**/*.ps1'
+      - '**/*.psm1'
+      - '**/*.psd1'
+      - '**/*.sh'
+      - '.githooks/**'
       - '.github/workflows/format-code.yml'
 
 concurrency:
@@ -51,6 +56,24 @@ jobs:
         # Android base type - breaking those TFMs.
         run: dotnet format Sentry.slnx --no-restore --report ./dotnet-format-report --exclude ./modules ./**/*OptionsSetup.cs ./test/Sentry.Tests/AttributeReaderTests.cs ./test/Sentry.MauiTrimTest/Platforms
 
+      - name: Install shfmt
+        env:
+          SHFMT_VERSION: v3.15.0
+        run: |
+          case "$(uname -m)" in
+            arm64) arch=arm64; sha=f47c095e05b61181986ae2043ff5025b6b7232ac194a75f519ab3f8e364653a9 ;;
+            x86_64) arch=amd64; sha=443074cbeda9421d3733e33f2600f918f92a0e3386dfd012379a7c933f06e89d ;;
+          esac
+          bin="$RUNNER_TEMP/shfmt-bin"
+          mkdir -p "$bin"
+          curl -fsSL -o "$bin/shfmt" "https://github.com/mvdan/sh/releases/download/$SHFMT_VERSION/shfmt_${SHFMT_VERSION}_darwin_$arch"
+          echo "$sha  $bin/shfmt" | shasum -a 256 -c -
+          chmod +x "$bin/shfmt"
+          echo "$bin" >> "$GITHUB_PATH"
+
+      - name: Format Scripts
+        run: pwsh ./scripts/format-scripts.ps1
+
       - name: Upload Format Report
         if: ${{ always() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -77,6 +100,7 @@ jobs:
             if [[ $(git status) != *"nothing to commit"* ]]; then
               echo "::error::Formatting issues found. Please run the following command locally and push the result:"
               echo "::error::  dotnet format Sentry.slnx --no-restore --exclude ./modules ./**/*OptionsSetup.cs ./test/Sentry.Tests/AttributeReaderTests.cs ./test/Sentry.MauiTrimTest/Platforms"
+              echo "::error::  pwsh ./scripts/format-scripts.ps1"
               exit 1
             fi
             echo "All code formatted correctly."

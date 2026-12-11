@@ -23,12 +23,13 @@ BeforeDiscovery {
 # https://devblogs.microsoft.com/dotnet/coreclr-progress-and-mono-timeline-dotnet-maui/
 $cases = @(
     @{ configuration = 'Release'; runtime = 'coreclr' }
-    @{ configuration = 'Debug';   runtime = 'coreclr' }
+    @{ configuration = 'Debug'; runtime = 'coreclr' }
 )
-if ([version]($dotnet_version -replace '^net', '') -lt [version]'11.0') {
+if ([version]($dotnet_version -replace '^net', '') -lt [version]'11.0')
+{
     $cases += @(
         @{ configuration = 'Release'; runtime = 'mono' }
-        @{ configuration = 'Debug';   runtime = 'mono' }
+        @{ configuration = 'Debug'; runtime = 'mono' }
     )
 }
 Describe 'MAUI app (<dotnet_version>, <configuration>, <runtime>)' -ForEach $cases -Skip:(-not $script:emulator) {
@@ -124,12 +125,14 @@ Describe 'MAUI app (<dotnet_version>, <configuration>, <runtime>)' -ForEach $cas
         }
 
         # Helper to dump server stderr if the test server reported errors
-        function Dump-ServerErrors {
+        function Dump-ServerErrors
+        {
             param(
                 [Parameter(Mandatory)]
                 $Result
             )
-            if ($Result.HasErrors()) {
+            if ($Result.HasErrors())
+            {
                 Write-Host '::group::sentry-server stderr'
                 $Result.ServerStdErr | ForEach-Object { Write-Host $_ }
                 Write-Host '::endgroup::'

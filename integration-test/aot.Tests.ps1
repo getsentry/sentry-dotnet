@@ -65,7 +65,8 @@ Console.WriteLine("Hello, Sentry!");
             Write-Host "Environment RuntimeIdentifier: $rid"
             $publishArgs += @('-r', $rid)
         }
-        if ($baseImage) {
+        if ($baseImage)
+        {
             Write-Host "Using ContainerBaseImage: $baseImage"
             $publishArgs += "-p:ContainerBaseImage=$baseImage"
         }
@@ -73,7 +74,8 @@ Console.WriteLine("Hello, Sentry!");
         $LASTEXITCODE | Should -Be 0
 
         $tfm = (Get-ChildItem -Path "bin/Release" -Directory | Select-Object -First 1).Name
-        if (-not $rid) {
+        if (-not $rid)
+        {
             $rid = (Get-ChildItem -Path "bin/Release/$tfm" -Directory | Select-Object -First 1).Name
         }
         & "bin/Release/$tfm/$rid/publish/hello-sentry" | Write-Host
