@@ -352,8 +352,8 @@ public class SentryOptions
     /// });
     /// options.AttachServerName = false;
     /// </code>
-    /// Leave out the last line in ASP.NET and ASP.NET Core apps, whose events include the machine name with
-    /// <c>SendDefaultPii = false</c> too.
+    /// ASP.NET and ASP.NET Core apps ignore the last line, so their logs include the machine name, which
+    /// <c>SendDefaultPii = false</c> left out.
     /// This still differs from <c>SendDefaultPii = false</c> in four ways. Failed HTTP request events include
     /// headers: <see cref="DataCollectionOptions.HttpHeaders"/> sets one behavior for those and for the headers of
     /// incoming requests, and <c>SendDefaultPii = false</c> collected only the latter. They also include the URL
@@ -445,14 +445,17 @@ public class SentryOptions
     /// </summary>
     /// <remarks>
     /// The default is <c>false</c> on Android and iOS, where the machine name is the name of the user's device, and
-    /// <c>true</c> elsewhere. Until <see cref="ConfigureDataCollection()"/> is called, events and logs only include it
-    /// when <see cref="SendDefaultPii"/> is also <c>true</c>, except for events in ASP.NET and ASP.NET Core.
+    /// <c>true</c> elsewhere. ASP.NET and ASP.NET Core apps ignore it and behave as if it were <c>true</c>. Until
+    /// <see cref="ConfigureDataCollection()"/> is called, events and logs only include it when
+    /// <see cref="SendDefaultPii"/> is also <c>true</c>, except for ASP.NET Core events and ASP.NET request events.
     /// </remarks>
 #if ANDROID || IOS
     public bool AttachServerName { get; set; }
 #else
     public bool AttachServerName { get; set; } = true;
 #endif
+
+    internal bool AlwaysAttachServerName { get; set; }
 
     /// <summary>
     /// Whether to send the stack trace of a event captured without an exception.

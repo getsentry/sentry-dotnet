@@ -53,6 +53,11 @@ static partial class SentrySdk
             options.LogWarning("The provided DSN that contains a secret key. This is not required and will be ignored.");
         }
 
+        if (options.AlwaysAttachServerName && !options.AttachServerName)
+        {
+            options.LogWarning("AttachServerName = false has no effect in ASP.NET and ASP.NET Core apps, which always send the machine name. Set ServerName to send a different name.");
+        }
+
 #pragma warning disable CS0162 // Unreachable code detected
 #pragma warning disable 0162 // Unreachable code on old .NET frameworks
         AotHelper.CheckIsTrimmed(options.DiagnosticLogger);

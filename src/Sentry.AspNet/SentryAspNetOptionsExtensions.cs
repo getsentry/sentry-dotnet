@@ -33,6 +33,7 @@ public static class SentryAspNetOptionsExtensions
 
         // Ignore options.IsGlobalModeEnable, we always want to use HttpContext as backing store here
         options.ScopeStackContainer = new HttpContextScopeStackContainer();
+        options.AlwaysAttachServerName = true;
 
         options.DiagnosticLogger ??= new TraceDiagnosticLogger(options.DiagnosticLevel);
         options.Release ??= SystemWebVersionLocator.Resolve(options, HttpContext.Current);

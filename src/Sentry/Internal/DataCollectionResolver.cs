@@ -74,7 +74,7 @@ internal sealed class DataCollectionResolver(SentryOptions options)
     /// https://github.com/getsentry/sentry-dotnet/issues/5439
     /// </summary>
     public bool AttachServerNameWithLegacyPiiGate =>
-        options.AttachServerName && (Configured is not null || SendDefaultPii);
+        (options.AttachServerName || options.AlwaysAttachServerName) && (Configured is not null || SendDefaultPii);
 
     public bool IncomingRequestBody => CollectsBody(HttpBodyTypes.IncomingRequest, legacyFallback: true);
 
