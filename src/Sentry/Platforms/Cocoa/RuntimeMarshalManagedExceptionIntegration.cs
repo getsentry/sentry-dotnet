@@ -52,15 +52,15 @@ internal class RuntimeMarshalManagedExceptionIntegration : ISdkIntegration
 
                 // Call the internal implementation, so that we still capture even if the hub has been disabled.
                 _hub?.CaptureExceptionInternal(ex);
-
-                // This is likely a terminal exception so try to send the crash report before shutting down
-                _hub?.Flush();
             }
             catch (Exception captureException)
             {
                 _options?.LogError(captureException, "Failed to capture the marshaled managed exception.");
                 return;
             }
+
+            // This is likely a terminal exception so try to send the crash report before shutting down
+            FlushBeforeTermination();
 
             // Under Mono, Disable/UnwindNativeCode call mono_raise_exception which can unwind into
             // a managed catch and never hit abort(). The thread-local ignore flag would then linger
@@ -80,6 +80,32 @@ internal class RuntimeMarshalManagedExceptionIntegration : ISdkIntegration
             // https://github.com/dotnet/macios/blob/be8a2ca1057242f745ef58011a02ffe21326d180/runtime/runtime.m#L2285
             const int SIGABRT = 6;
             _runtime.IgnoreNextSignal(SIGABRT);
+        }
+    }
+
+    private void FlushBeforeTermination()
+    {
+        if (_hub is null || _options is null)
+        {
+            return;
+        }
+
+        try
+        {
+            // Under NativeAOT, an exception escaping a background thread arrives here after the thread has unwound
+            // past its entry point, so .NET considers it dead. A blocking wait then throws ThreadStateException from
+            // PortableThreadPool.NotifyThreadBlocked, so spin instead. See https://github.com/getsentry/sentry-dotnet/issues/6155
+            var timeout = _options.FlushTimeout;
+            var started = Stopwatch.GetTimestamp();
+            var flush = _hub.FlushAsync(timeout);
+            while (!flush.IsCompleted && Stopwatch.GetElapsedTime(started) < timeout)
+            {
+                Thread.SpinWait(1_000);
+            }
+        }
+        catch (Exception flushException)
+        {
+            _options.LogError(flushException, "Failed to flush the marshaled managed exception.");
         }
     }
 }
