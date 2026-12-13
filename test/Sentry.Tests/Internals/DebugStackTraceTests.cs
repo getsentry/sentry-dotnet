@@ -130,11 +130,16 @@ public partial class DebugStackTraceTests
     }
 
     [Fact]
-    public void GetManagedModuleDebugImage_NoLocationAndNoAssemblyReader_ReturnsNull()
+    public void GetManagedModuleDebugImage_NoLocationAndNoAssemblyReader_DoesNotReadFromDisk()
     {
+        var fileSystem = Substitute.For<IFileSystem>();
+        fileSystem.FileExists(Arg.Any<string>()).Returns(true);
+        _fixture.SentryOptions.FileSystem = fileSystem;
+
         var debugImage = DebugStackTrace.GetManagedModuleDebugImage(new StubModule("<Unknown>", "Foo.dll"), _fixture.SentryOptions);
 
         debugImage.Should().BeNull();
+        fileSystem.DidNotReceiveWithAnyArgs().FileExists(default!);
     }
 
     [Fact]
