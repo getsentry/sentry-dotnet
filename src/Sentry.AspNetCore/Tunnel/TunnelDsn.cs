@@ -21,12 +21,17 @@ internal sealed partial class TunnelDsn
 
     private const string Base36Digits = "0123456789abcdefghijklmnopqrstuvwxyz";
 
-    private TunnelDsn(string normalized, string tunnelPath, Uri envelopeEndpoint, string host)
+    private readonly string _publicKey;
+    private readonly string _projectId;
+
+    private TunnelDsn(string normalized, string tunnelPath, Uri envelopeEndpoint, string host, string publicKey, string projectId)
     {
         Normalized = normalized;
         TunnelPath = tunnelPath;
         EnvelopeEndpoint = envelopeEndpoint;
         Host = host;
+        _publicKey = publicKey;
+        _projectId = projectId;
     }
 
     /// <summary>
@@ -72,7 +77,14 @@ internal sealed partial class TunnelDsn
             return null;
         }
 
-        projectId = projectId[..projectIdDigits];
+        return Create(protocol, publicKey, host, port, path, projectId[..projectIdDigits]);
+    }
+
+    public TunnelDsn? ToHttpsWithoutPortOrPath() =>
+        Create("https", _publicKey, Host, port: string.Empty, path: string.Empty, _projectId);
+
+    private static TunnelDsn? Create(string protocol, string publicKey, string host, string port, string path, string projectId)
+    {
         var hostAndPort = port.Length > 0 ? $"{host}:{port}" : host;
         var pathPrefix = path.Length > 0 ? $"{path}/" : string.Empty;
 
@@ -85,7 +97,7 @@ internal sealed partial class TunnelDsn
             return null;
         }
 
-        return new TunnelDsn(normalized, $"/{ToBase36(Fnv1a32(normalized))}", envelopeEndpoint, host);
+        return new TunnelDsn(normalized, $"/{ToBase36(Fnv1a32(normalized))}", envelopeEndpoint, host, publicKey, projectId);
     }
 
     // fnv1a32 in sentry-javascript's packages/core/src/utils/hash.ts, which hashes UTF-16 code units.

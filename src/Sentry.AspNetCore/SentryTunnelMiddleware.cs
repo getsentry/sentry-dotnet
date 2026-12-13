@@ -44,11 +44,20 @@ public class SentryTunnelMiddleware : IMiddleware
 
         var client = context.RequestServices.GetRequiredService<IHttpClientFactory>().CreateClient("SentryTunnel");
         var options = context.RequestServices.GetService<IOptions<SentryAspNetCoreOptions>>()?.Value;
-        return TunnelForwarder.ForwardAsync(context, client, dsn => IsHostAllowed(dsn.Host) ? dsn : null, options);
+        return TunnelForwarder.ForwardAsync(context, client, ResolveTarget, options);
     }
 
-    private bool IsHostAllowed(string host) =>
+    private TunnelDsn? ResolveTarget(TunnelDsn dsn)
+    {
+        if (_allowedHosts.Contains(dsn.Host, StringComparer.OrdinalIgnoreCase))
+        {
+            return dsn;
+        }
+
+        return IsSentryHost(dsn.Host) ? dsn.ToHttpsWithoutPortOrPath() : null;
+    }
+
+    private static bool IsSentryHost(string host) =>
         host.EndsWith(".sentry.io", StringComparison.OrdinalIgnoreCase) ||
-        host.Equals("sentry.io", StringComparison.OrdinalIgnoreCase) ||
-        _allowedHosts.Contains(host, StringComparer.OrdinalIgnoreCase);
+        host.Equals("sentry.io", StringComparison.OrdinalIgnoreCase);
 }

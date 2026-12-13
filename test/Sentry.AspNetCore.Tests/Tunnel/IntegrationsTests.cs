@@ -129,6 +129,27 @@ public class IntegrationsTests : IDisposable
             .Be("http://sentry.mywebsite.com:9000/prefix/api/1/envelope/?sentry_version=7&sentry_key=dns");
     }
 
+    [Theory]
+    [InlineData("http://dns@o1.ingest.sentry.io/1")]
+    [InlineData("https://dns@o1.ingest.sentry.io:8443/1")]
+    [InlineData("https://dns@o1.ingest.sentry.io/prefix/1")]
+    public async Task TunnelMiddleware_SentryHostNotListed_ForwardsOverHttpsWithoutPortOrPath(string dsn)
+    {
+        var requestMessage = new HttpRequestMessage(new HttpMethod("POST"), "/tunnel")
+        {
+            Content = new StringContent(
+                $$"""
+                  {"dsn":"{{dsn}}"}
+                  {"type":"session"}
+                  {"sid":"fda00e933162466c849962eaea0cfaff"}
+                  """)
+        };
+        await _server.CreateClient().SendAsync(requestMessage);
+
+        _httpMessageHandler.LastRequest.RequestUri!.AbsoluteUri.Should()
+            .Be("https://o1.ingest.sentry.io/api/1/envelope/?sentry_version=7&sentry_key=dns");
+    }
+
     [Fact]
     public async Task TunnelMiddleware_XForwardedFor_RetainsOriginIp()
     {
