@@ -55,6 +55,7 @@ public class TunnelDsnTests
     [InlineData("https://dsn.ingest.sentry.io/1337")]
     [InlineData("https://public@dsn.ingest.sentry.io/1337/")]
     [InlineData("https://public@dsn.ingest.sentry.io/project")]
+    [InlineData("https://public@dsn.ingest.sentry.io:99999/1337")]
     public void TryParse_InvalidDsn_ReturnsNull(string dsn)
     {
         TunnelDsn.TryParse(dsn).Should().BeNull();
