@@ -982,11 +982,11 @@ public class SentryOptions
     /// If set to <i>null</i>, managed event caching will not be used.
     /// </summary>
     /// <remarks>
-    /// When the native crash backend is enabled, sentry-native still caches crashes
-    /// independently. Without this path it uses <c>.sentry-native</c> under the current
-    /// working directory. When this path is set, its native cache is located in a
-    /// <c>SentryNative</c> subdirectory. Choose a writable directory to avoid permission
-    /// prompts, for example when the working directory is under Documents on macOS.
+    /// In Native AOT apps on Windows, Linux and macOS, native crashes are always stored on disk so that they can be
+    /// sent the next time the app starts. They are stored in a <c>SentryNative</c> subdirectory of this path or, if
+    /// this is <i>null</i>, in <c>.sentry-native</c> under the current working directory. On macOS, that can trigger
+    /// a permission prompt if the working directory is in a protected folder such as Documents. Setting this path
+    /// avoids that, but also enables caching for managed events.
     /// </remarks>
     public string? CacheDirectoryPath { get; set; }
 
