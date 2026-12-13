@@ -70,9 +70,10 @@ public class IntegrationsTests : IDisposable
                 {"sid":"fda00e933162466c849962eaea0cfaff"}
                 """)
         };
-        await _server.CreateClient().SendAsync(requestMessage);
+        var response = await _server.CreateClient().SendAsync(requestMessage);
 
         Assert.Equal(0, _httpMessageHandler.NumberOfCalls);
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }
 
     [Fact]
@@ -85,9 +86,10 @@ public class IntegrationsTests : IDisposable
             {"type":"session"}
             {"sid":"fda00e933162466c849962eaea0cfaff"}
             """);
-        await _server.CreateClient().SendAsync(requestMessage);
+        var response = await _server.CreateClient().SendAsync(requestMessage);
 
         Assert.Equal(0, _httpMessageHandler.NumberOfCalls);
+        response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
 
     [Fact]
@@ -105,6 +107,26 @@ public class IntegrationsTests : IDisposable
         await _server.CreateClient().SendAsync(requestMessage);
 
         Assert.Equal(1, _httpMessageHandler.NumberOfCalls);
+        _httpMessageHandler.LastRequest.RequestUri!.AbsoluteUri.Should()
+            .Be("https://sentry.mywebsite.com/api/1/envelope/?sentry_version=7&sentry_key=dns");
+    }
+
+    [Fact]
+    public async Task TunnelMiddleware_SelfHostedDsn_KeepsSchemePortAndPath()
+    {
+        var requestMessage = new HttpRequestMessage(new HttpMethod("POST"), "/tunnel")
+        {
+            Content = new StringContent(
+                """
+                {"dsn":"http://dns@sentry.mywebsite.com:9000/prefix/1"}
+                {"type":"session"}
+                {"sid":"fda00e933162466c849962eaea0cfaff"}
+                """)
+        };
+        await _server.CreateClient().SendAsync(requestMessage);
+
+        _httpMessageHandler.LastRequest.RequestUri!.AbsoluteUri.Should()
+            .Be("http://sentry.mywebsite.com:9000/prefix/api/1/envelope/?sentry_version=7&sentry_key=dns");
     }
 
     [Fact]
