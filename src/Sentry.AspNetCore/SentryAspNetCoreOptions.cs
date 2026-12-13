@@ -110,6 +110,12 @@ public class SentryAspNetCoreOptions : SentryHostOptions
     public bool AutoRegisterTracing { get; set; } = true;
 
     /// <summary>
+    /// Options for the managed tunnel, which forwards the envelopes of a browser SDK configured with
+    /// <c>tunnel: true</c> to Sentry.
+    /// </summary>
+    public SentryTunnelOptions Tunnel { get; } = new();
+
+    /// <summary>
     /// Creates a new instance of <see cref="SentryAspNetCoreOptions"/>.
     /// </summary>
     public SentryAspNetCoreOptions()
