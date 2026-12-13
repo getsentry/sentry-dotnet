@@ -92,9 +92,8 @@ internal class RuntimeMarshalManagedExceptionIntegration : ISdkIntegration
 
         try
         {
-            // Under NativeAOT, an exception escaping a background thread arrives here after the thread has unwound
-            // past its entry point, so .NET considers it dead. A blocking wait then throws ThreadStateException from
-            // PortableThreadPool.NotifyThreadBlocked, so spin instead. See https://github.com/getsentry/sentry-dotnet/issues/6155
+            // Under NativeAOT a crashing background thread is already dead here, so blocking waits throw.
+            // See https://github.com/getsentry/sentry-dotnet/issues/6155
             var timeout = _options.FlushTimeout;
             var started = Stopwatch.GetTimestamp();
             var flush = _hub.FlushAsync(timeout);
