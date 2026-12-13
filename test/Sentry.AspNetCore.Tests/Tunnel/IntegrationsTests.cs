@@ -22,7 +22,7 @@ public class IntegrationsTests : IDisposable
                 _httpMessageHandler = new MockHttpMessageHandler("{}", HttpStatusCode.OK);
                 _httpClient = new HttpClient(_httpMessageHandler);
                 var factory = Substitute.For<IHttpClientFactory>();
-                factory.CreateClient(Arg.Any<string>()).Returns(_httpClient);
+                factory.CreateClient("SentryTunnel").Returns(_httpClient);
                 s.AddSingleton(factory);
             })
             .Configure(app =>

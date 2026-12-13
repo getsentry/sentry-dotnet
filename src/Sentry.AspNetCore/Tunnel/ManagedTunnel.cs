@@ -28,13 +28,8 @@ internal sealed class ManagedTunnel : IDisposable
     public static ManagedTunnel? Create(SentryAspNetCoreOptions options)
     {
         var allowedDsns = new Dictionary<string, TunnelDsn>(StringComparer.Ordinal);
-        foreach (var allowedDsn in options.Tunnel.AllowedDsns.Prepend(options.SettingLocator.TryGetDsn()))
+        foreach (var allowedDsn in options.Tunnel.AllowedDsns.Prepend(options.SettingLocator.TryGetDsn()).OfType<string>())
         {
-            if (allowedDsn is null)
-            {
-                continue;
-            }
-
             if (TunnelDsn.TryParse(allowedDsn) is { } dsn)
             {
                 allowedDsns.TryAdd(dsn.Normalized, dsn);

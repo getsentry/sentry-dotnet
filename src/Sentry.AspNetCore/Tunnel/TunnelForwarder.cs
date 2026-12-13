@@ -54,7 +54,6 @@ internal static class TunnelForwarder
             options?.LogError(e, "Sentry tunnel: failed to forward an envelope to Sentry.");
             if (!context.Response.HasStarted)
             {
-                context.Response.Clear();
                 context.Response.StatusCode = StatusCodes.Status502BadGateway;
             }
         }
@@ -178,7 +177,8 @@ internal static class TunnelForwarder
         var requestHeaders = context.Request.Headers;
         foreach (var name in ClientHeaders)
         {
-            if (requestHeaders.TryGetValue(name, out var value) && !StringValues.IsNullOrEmpty(value))
+            var value = requestHeaders[name];
+            if (!StringValues.IsNullOrEmpty(value))
             {
                 forward.Headers.TryAddWithoutValidation(name, value.ToString());
             }

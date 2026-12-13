@@ -53,6 +53,34 @@ public class BindableSentryTunnelOptionsTests : BindableTests<SentryTunnelOption
     }
 
     [Fact]
+    public void ApplyTo_NotConfigured_KeepsExistingValues()
+    {
+        var options = new SentryTunnelOptions { Enabled = true, AllowedDsns = ["https://browser@o1.ingest.sentry.io/2"], BasePath = "/app" };
+
+        new BindableSentryAspNetCoreOptions.TunnelOptions().ApplyTo(options);
+
+        options.Enabled.Should().BeTrue();
+        options.AllowedDsns.Should().Equal("https://browser@o1.ingest.sentry.io/2");
+        options.BasePath.Should().Be("/app");
+    }
+
+    [Fact]
+    public void ApplyTo_Configured_ReplacesExistingValues()
+    {
+        var options = new SentryTunnelOptions { AllowedDsns = ["https://browser@o1.ingest.sentry.io/2"], BasePath = "/app" };
+        var bindable = new BindableSentryAspNetCoreOptions.TunnelOptions
+        {
+            AllowedDsns = ["https://other@o1.ingest.sentry.io/3"],
+            BasePath = "/other",
+        };
+
+        bindable.ApplyTo(options);
+
+        options.AllowedDsns.Should().Equal("https://other@o1.ingest.sentry.io/3");
+        options.BasePath.Should().Be("/other");
+    }
+
+    [Fact]
     public void Configure_TunnelSection_AppliesToOptions()
     {
         var config = new ConfigurationBuilder()

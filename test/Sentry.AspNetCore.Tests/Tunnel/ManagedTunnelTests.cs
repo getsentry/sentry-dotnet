@@ -92,17 +92,18 @@ public class ManagedTunnelTests : IDisposable
     }
 
     [Theory]
-    [InlineData("not json\n{}")]
-    [InlineData("null\n{}")]
-    [InlineData("{}\n{}")]
-    [InlineData("""{"dsn":1}""")]
-    public async Task Post_InvalidEnvelopeHeader_Returns400(string body)
+    [InlineData("not json\n{}", "Invalid envelope")]
+    [InlineData("null\n{}", "Invalid envelope: missing header")]
+    [InlineData("{}\n{}", "Invalid envelope: missing DSN")]
+    [InlineData("""{"dsn":1}""", "Invalid envelope: missing DSN")]
+    public async Task Post_InvalidEnvelopeHeader_Returns400(string body, string expectedMessage)
     {
         var client = CreateServer().CreateClient();
 
         var response = await client.SendAsync(Post(BrowserTunnelPath, body));
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await response.Content.ReadAsStringAsync()).Should().Be(expectedMessage);
         _sentry.Requests.Should().BeEmpty();
     }
 
@@ -167,55 +168,94 @@ public class ManagedTunnelTests : IDisposable
     [Fact]
     public async Task Post_ClientHeaders_ArePassedOn()
     {
-        var server = CreateServer();
-        var envelope = Encoding.UTF8.GetBytes(Envelope(BrowserDsn));
-
-        await server.SendAsync(context =>
+        var clientHeaders = new Dictionary<string, string>
         {
-            context.Request.Method = HttpMethods.Post;
-            context.Request.Path = BrowserTunnelPath;
-            context.Request.Body = new MemoryStream(envelope);
-            context.Request.ContentLength = envelope.Length;
-            context.Request.Headers.UserAgent = "Browser/1.0";
-            context.Request.Headers.Origin = "https://app.example.com";
-            context.Request.Headers.Referer = "https://app.example.com/page";
-            context.Request.Headers["Sec-CH-UA-Platform"] = "\"macOS\"";
+            ["User-Agent"] = "Browser/1.0",
+            ["Sec-CH-UA"] = "\"Chromium\";v=\"140\"",
+            ["Sec-CH-UA-Model"] = "\"Pixel 9\"",
+            ["Sec-CH-UA-Platform"] = "\"Android\"",
+            ["Sec-CH-UA-Platform-Version"] = "\"16.0.0\"",
+            ["Origin"] = "https://app.example.com",
+            ["Referer"] = "https://app.example.com/page",
+            ["CF-Connecting-IP"] = "203.0.113.1",
+            ["X-Vercel-Forwarded-For"] = "203.0.113.2",
+        };
+
+        await SendTunnelRequestAsync(context =>
+        {
+            foreach (var (name, value) in clientHeaders)
+            {
+                context.Request.Headers[name] = value;
+            }
+
             context.Request.Headers.Cookie = "session=secret";
-            context.Request.Headers["X-Forwarded-For"] = "203.0.113.7";
-            context.Connection.RemoteIpAddress = IPAddress.Parse("10.0.0.1");
         });
 
-        var headers = _sentry.Requests.Should().ContainSingle().Subject.Headers;
+        var headers = ForwardedHeaders();
         using (new AssertionScope())
         {
-            headers["User-Agent"].Should().Be("Browser/1.0");
-            headers["Origin"].Should().Be("https://app.example.com");
-            headers["Referer"].Should().Be("https://app.example.com/page");
-            headers["Sec-CH-UA-Platform"].Should().Be("\"macOS\"");
-            headers["X-Forwarded-For"].Should().Be("203.0.113.7, 10.0.0.1");
-            headers["X-Sentry-Forwarded-For"].Should().Be("203.0.113.7");
+            foreach (var (name, value) in clientHeaders)
+            {
+                headers.Should().Contain(name, value);
+            }
+
             headers.Should().NotContainKey("Cookie");
         }
     }
 
-    [Fact]
-    public async Task Post_NoForwardedForHeader_SendsRemoteIp()
+    [Theory]
+    [InlineData("203.0.113.7", "203.0.113.7, 10.0.0.1")]
+    [InlineData(null, "10.0.0.1")]
+    public async Task Post_ForwardedFor_AppendsRemoteIp(string forwardedFor, string expected)
     {
-        var server = CreateServer();
-        var envelope = Encoding.UTF8.GetBytes(Envelope(BrowserDsn));
-
-        await server.SendAsync(context =>
+        await SendTunnelRequestAsync(context =>
         {
-            context.Request.Method = HttpMethods.Post;
-            context.Request.Path = BrowserTunnelPath;
-            context.Request.Body = new MemoryStream(envelope);
-            context.Request.ContentLength = envelope.Length;
+            if (forwardedFor is not null)
+            {
+                context.Request.Headers["X-Forwarded-For"] = forwardedFor;
+            }
+
             context.Connection.RemoteIpAddress = IPAddress.Parse("10.0.0.1");
         });
 
-        var headers = _sentry.Requests.Should().ContainSingle().Subject.Headers;
-        headers["X-Forwarded-For"].Should().Be("10.0.0.1");
-        headers["X-Sentry-Forwarded-For"].Should().Be("10.0.0.1");
+        ForwardedHeaders().Should().Contain("X-Forwarded-For", expected);
+    }
+
+    [Theory]
+    [InlineData("203.0.113.1", "203.0.113.2", "203.0.113.3", "203.0.113.1")]
+    [InlineData(null, "203.0.113.2", "203.0.113.3", "203.0.113.2")]
+    [InlineData(null, null, "203.0.113.3", "203.0.113.3")]
+    [InlineData(null, null, null, "10.0.0.1")]
+    public async Task Post_SentryForwardedFor_IsTheClientIpRelayPrefers(
+        string cfConnectingIp, string vercelForwardedFor, string forwardedFor, string expected)
+    {
+        await SendTunnelRequestAsync(context =>
+        {
+            foreach (var (name, value) in new[]
+                     {
+                         ("CF-Connecting-IP", cfConnectingIp),
+                         ("X-Vercel-Forwarded-For", vercelForwardedFor),
+                         ("X-Forwarded-For", forwardedFor),
+                     })
+            {
+                if (value is not null)
+                {
+                    context.Request.Headers[name] = value;
+                }
+            }
+
+            context.Connection.RemoteIpAddress = IPAddress.Parse("10.0.0.1");
+        });
+
+        ForwardedHeaders().Should().Contain("X-Sentry-Forwarded-For", expected);
+    }
+
+    [Fact]
+    public async Task Post_NoClientIp_SendsNoForwardedForHeaders()
+    {
+        await SendTunnelRequestAsync(context => context.Connection.RemoteIpAddress = null);
+
+        ForwardedHeaders().Should().NotContainKeys("X-Forwarded-For", "X-Sentry-Forwarded-For");
     }
 
     [Theory]
@@ -280,27 +320,34 @@ public class ManagedTunnelTests : IDisposable
     [Fact]
     public async Task InvokeAsync_TunnelRequest_DropsTheRequestActivity()
     {
-        var options = new SentryAspNetCoreOptions { Dsn = ServerDsn, CreateHttpMessageHandler = () => _sentry };
-        using var tunnel = ManagedTunnel.Create(options)!;
-        var envelope = Encoding.UTF8.GetBytes(Envelope(ServerDsn));
-        var context = new DefaultHttpContext
-        {
-            Request =
-            {
-                Method = HttpMethods.Post,
-                Path = ServerTunnelPath,
-                Body = new MemoryStream(envelope),
-                ContentLength = envelope.Length,
-            },
-        };
+        using var tunnel = CreateTunnel();
+        var context = CreateTunnelContext();
         using var activity = new Activity("Microsoft.AspNetCore.Hosting.HttpRequestIn").Start();
         activity.ActivityTraceFlags = ActivityTraceFlags.Recorded;
         activity.IsAllDataRequested = true;
 
-        await tunnel.InvokeAsync(context, _ => throw new InvalidOperationException("not a tunnel request"));
+        await tunnel.InvokeAsync(context, NotATunnelRequest);
 
         activity.Recorded.Should().BeFalse();
         activity.IsAllDataRequested.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task InvokeAsync_ClientGoneWhileForwarding_DoesNotAnswer502()
+    {
+        using var clientGone = new CancellationTokenSource();
+        _sentry.Response = () =>
+        {
+            clientGone.Cancel();
+            throw new HttpRequestException("connection reset");
+        };
+        using var tunnel = CreateTunnel();
+        var context = CreateTunnelContext();
+        context.RequestAborted = clientGone.Token;
+
+        await tunnel.InvokeAsync(context, NotATunnelRequest);
+
+        context.Response.StatusCode.Should().NotBe(StatusCodes.Status502BadGateway);
     }
 
     [Fact]
@@ -320,6 +367,42 @@ public class ManagedTunnelTests : IDisposable
 
         ManagedTunnel.Create(options).Should().BeNull();
     }
+
+    private ManagedTunnel CreateTunnel() =>
+        ManagedTunnel.Create(new SentryAspNetCoreOptions { Dsn = ServerDsn, CreateHttpMessageHandler = () => _sentry })!;
+
+    private static DefaultHttpContext CreateTunnelContext()
+    {
+        var envelope = Encoding.UTF8.GetBytes(Envelope(ServerDsn));
+        return new DefaultHttpContext
+        {
+            Request =
+            {
+                Method = HttpMethods.Post,
+                Path = ServerTunnelPath,
+                Body = new MemoryStream(envelope),
+                ContentLength = envelope.Length,
+            },
+        };
+    }
+
+    private static Task NotATunnelRequest(HttpContext context) =>
+        throw new InvalidOperationException("The tunnel passed its own request on to the app.");
+
+    private Task SendTunnelRequestAsync(Action<HttpContext> configure)
+    {
+        var envelope = Encoding.UTF8.GetBytes(Envelope(BrowserDsn));
+        return CreateServer().SendAsync(context =>
+        {
+            context.Request.Method = HttpMethods.Post;
+            context.Request.Path = BrowserTunnelPath;
+            context.Request.Body = new MemoryStream(envelope);
+            context.Request.ContentLength = envelope.Length;
+            configure(context);
+        });
+    }
+
+    private Dictionary<string, string> ForwardedHeaders() => _sentry.Requests.Should().ContainSingle().Subject.Headers;
 
     public void Dispose() => _server?.Dispose();
 

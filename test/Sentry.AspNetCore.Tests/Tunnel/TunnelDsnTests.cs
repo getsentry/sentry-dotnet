@@ -10,6 +10,8 @@ public class TunnelDsnTests
     [InlineData("https://public:secret@dsn.ingest.sentry.io/1337", "/fdv680")]
     [InlineData("https://public@dsn.ingest.sentry.io/1337?x=1", "/fdv680")]
     [InlineData("https://public@dsn.ingest.sentry.io/1337abc", "/fdv680")]
+    [InlineData("https://public@dsn.ingest.sentry.io//1337", "/fdv680")]
+    [InlineData("https://public@dsn.ingest.sentry.io/a//1337", "/qvett1")]
     [InlineData("https://public@o1.ingest.sentry.io/1337", "/16bejtj")]
     [InlineData("https://public@dsn.ingest.sentry.io:443/1337", "/1fbdot5")]
     [InlineData("http://public@localhost:9000/sentry/1337", "/1bpx1j3")]
