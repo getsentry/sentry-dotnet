@@ -5,6 +5,7 @@
     <Platform Name="x86" />
   </Configurations>
   <Folder Name="/.github/">
+    <File Path=".github/coverage.yml" />
     <File Path=".github/release.yml" />
   </Folder>
   <Folder Name="/.github/actions/" />
@@ -57,7 +58,6 @@
     <Project Path="modules/perfview/src/TraceEvent/TraceEvent.csproj" />
   </Folder>
   <Folder Name="/root/">
-    <File Path=".codecov.yml" />
     <File Path=".gitignore" />
     <File Path="AGENTS.md" />
     <File Path="agents.toml" />
