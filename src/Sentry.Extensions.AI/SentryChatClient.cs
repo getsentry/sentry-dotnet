@@ -31,7 +31,7 @@ internal sealed class SentryChatClient : DelegatingChatClient
     {
         // Convert to array to avoid multiple enumeration
         var chatMessages = messages as ChatMessage[] ?? messages.ToArray();
-        var agentSpan = TryGetAgentSpan(options, out var isFICCSpan);
+        var agentSpan = TryGetAgentSpan(out var isFICCSpan);
         var chatSpan = CreateChatSpan(agentSpan, options);
         var sentryOptions = _hub.GetSentryOptions();
 
@@ -65,7 +65,7 @@ internal sealed class SentryChatClient : DelegatingChatClient
     {
         // Convert to array to avoid multiple enumeration
         var chatMessages = messages as ChatMessage[] ?? messages.ToArray();
-        var agentSpan = TryGetAgentSpan(options, out var isFICCSpan);
+        var agentSpan = TryGetAgentSpan(out var isFICCSpan);
         var chatSpan = CreateChatSpan(agentSpan, options);
         var sentryOptions = _hub.GetSentryOptions();
 
@@ -139,14 +139,14 @@ internal sealed class SentryChatClient : DelegatingChatClient
         }
     }
 
-    private ISpan TryGetAgentSpan(ChatOptions? options, out bool isFICCSpan)
+    private ISpan TryGetAgentSpan(out bool isFICCSpan)
     {
         // If FunctionInvokingChatClient(FICC) wraps SentryChatClient, we should be able to get the agent span from the current activity
         // The activity we attached the span to may be an ancestor of the current activity, we must search the parents for the span
         var ficcActivity = SentryAIUtil.GetFICCActivity();
 
-        // A tool can call another client without tools, which is a separate agent run
-        if (options?.Tools == null && ficcActivity?.GetAIOptions() is { } ficcOptions && ficcOptions != _sentryAIOptions)
+        // A tool can call another client, which is a separate agent run
+        if (ficcActivity?.GetAIOptions() is { } ficcOptions && ficcOptions != _sentryAIOptions)
         {
             ficcActivity = null;
         }

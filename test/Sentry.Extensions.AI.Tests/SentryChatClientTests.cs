@@ -292,8 +292,10 @@ public class SentryChatClientTests : IDisposable
         chatSpans.Should().AllSatisfy(s => s.ParentSpanId.Should().Be(agentSpan.SpanId));
     }
 
-    [Fact]
-    public async Task ToolLoop_OtherClientCalledWithoutTools_StartsSeparateAgentSpan()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ToolLoop_OtherClientCalled_StartsSeparateAgentSpan(bool withTools)
     {
         // Arrange
         var transaction = _fixture.Hub.StartTransaction("test-tool-loop", "test");
@@ -307,7 +309,8 @@ public class SentryChatClientTests : IDisposable
         var loopOptions = ficcActivity.GetAIOptions();
 
         // Act
-        await clientUsedByTool.GetResponseAsync([new ChatMessage(ChatRole.User, "hi")]);
+        await clientUsedByTool.GetResponseAsync([new ChatMessage(ChatRole.User, "hi")],
+            withTools ? new ChatOptions { Tools = [] } : null);
 
         // Assert
         var loopSpan = ficcActivity.GetFICCSpan()!;
@@ -318,8 +321,10 @@ public class SentryChatClientTests : IDisposable
         ficcActivity.GetAIOptions().Should().BeSameAs(loopOptions);
     }
 
-    [Fact]
-    public async Task ToolLoop_ContinuesAfterFailedChatCall_AgentSpanStaysOpenAndRecovers()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ToolLoop_ContinuesAfterFailedChatCall_AgentSpanStaysOpenAndRecovers(bool streaming)
     {
         // Arrange
         var transaction = _fixture.Hub.StartTransaction("test-tool-loop", "test");
@@ -330,20 +335,49 @@ public class SentryChatClientTests : IDisposable
             .Returns(
                 Task.FromException<ChatResponse>(new InvalidOperationException("Failed in a tool")),
                 Task.FromResult(new ChatResponse(new ChatMessage(ChatRole.Assistant, "ok"))));
+        _fixture.InnerClient.GetStreamingResponseAsync(Arg.Any<IList<ChatMessage>>(), Arg.Any<ChatOptions>(), Arg.Any<CancellationToken>())
+            .Returns(
+                CreateFailingStreamingUpdatesAsync(new InvalidOperationException("Failed in a tool")),
+                CreateTestStreamingUpdatesAsync());
         var sentryChatClient = _fixture.GetSut();
 
         // Act
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            sentryChatClient.GetResponseAsync([new ChatMessage(ChatRole.User, "hi")]));
+            GetResponseAsync(sentryChatClient, streaming, options: null));
         var statusAfterFailure = agentSpan.Status;
         var finishedAfterFailure = agentSpan.IsFinished;
-        await sentryChatClient.GetResponseAsync([new ChatMessage(ChatRole.User, "hi")], new ChatOptions { Tools = [] });
+        await GetResponseAsync(sentryChatClient, streaming, new ChatOptions { Tools = [] });
 
         // Assert
         statusAfterFailure.Should().Be(SpanStatus.InternalError);
         finishedAfterFailure.Should().BeFalse();
         agentSpan.Status.Should().Be(SpanStatus.Ok);
         agentSpan.IsFinished.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task ToolLoop_ParallelChatCalls_AgentSpanCountsAllTokens()
+    {
+        // Arrange
+        var transaction = _fixture.Hub.StartTransaction("test-tool-loop", "test");
+        _fixture.Hub.ConfigureScope(scope => scope.Transaction = transaction);
+        using var ficcActivity = SentryInstrumentedFunctionTests.StartFICCActivity(_fixture.Hub);
+        _fixture.InnerClient.GetResponseAsync(Arg.Any<IList<ChatMessage>>(), Arg.Any<ChatOptions>(), Arg.Any<CancellationToken>())
+            .Returns(_ => Task.Run(() => new ChatResponse(new ChatMessage(ChatRole.Assistant, "ok"))
+            {
+                Usage = new UsageDetails { InputTokenCount = 1, OutputTokenCount = 1 }
+            }));
+        var sentryChatClient = _fixture.GetSut();
+        const int calls = 200;
+
+        // Act
+        await Task.WhenAll(Enumerable.Range(0, calls).Select(_ =>
+            Task.Run(() => sentryChatClient.GetResponseAsync([new ChatMessage(ChatRole.User, "hi")]))));
+
+        // Assert
+        var agentSpan = ficcActivity.GetFICCSpan()!;
+        agentSpan.Data[SentryAIConstants.SpanAttributes.UsageInputTokens].Should().Be((long)calls);
+        agentSpan.Data[SentryAIConstants.SpanAttributes.UsageOutputTokens].Should().Be((long)calls);
     }
 
     [Fact]
@@ -435,6 +469,20 @@ public class SentryChatClientTests : IDisposable
         var chatSpan = transaction.Spans.Single(s => s.Operation == SentryAIConstants.SpanAttributes.ChatOperation);
         chatSpan.Data.Should().NotContainKey(SentryAIConstants.SpanAttributes.RequestMessages);
         chatSpan.Data.Should().NotContainKey(SentryAIConstants.SpanAttributes.ResponseText);
+    }
+
+    private static async Task GetResponseAsync(IChatClient client, bool streaming, ChatOptions? options)
+    {
+        if (streaming)
+        {
+            await foreach (var _ in client.GetStreamingResponseAsync([new ChatMessage(ChatRole.User, "hi")], options))
+            {
+            }
+        }
+        else
+        {
+            await client.GetResponseAsync([new ChatMessage(ChatRole.User, "hi")], options);
+        }
     }
 
     private static void DisableGenAI(DataCollectionOptions dataCollection)
