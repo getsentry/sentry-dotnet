@@ -67,9 +67,12 @@ try
         )
 
         $udid = Get-IosSimulatorUdid -Verbose
-        if ($udid) {
+        if ($udid)
+        {
             $arguments += @('--device', $udid)
-        } else {
+        }
+        else
+        {
             Write-Host "No suitable simulator found; proceeding without a specific --device"
         }
     }

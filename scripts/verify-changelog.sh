@@ -14,8 +14,8 @@ set -euo pipefail
 CHANGELOG="${1:-CHANGELOG.md}"
 
 if [[ ! -f "$CHANGELOG" ]]; then
-  echo "Changelog file not found: $CHANGELOG" >&2
-  exit 2
+    echo "Changelog file not found: $CHANGELOG" >&2
+    exit 2
 fi
 
 # Find non-blank lines in the "## Unreleased" section -- everything between the
@@ -38,23 +38,23 @@ offending="$(awk '
 ' "$CHANGELOG")"
 
 if [[ -n "$offending" ]]; then
-  echo "::error file=$CHANGELOG::The '## Unreleased' section is not empty."
-  echo ""
-  echo "This repository generates its changelog automatically at release time"
-  echo "(changelogPolicy: auto in .craft.yml). craft only regenerates the"
-  echo "'## Unreleased' section when it is empty, so ANY leftover content there"
-  echo "(entries or even a bare sub-heading) suppresses generation and causes the"
-  echo "rest of the release notes to be dropped."
-  echo ""
-  echo "Offending line(s) in $CHANGELOG:"
-  printf '%s\n' "$offending"
-  echo ""
-  echo "Please remove them. Your change is added to the changelog automatically,"
-  echo "based on the PR title / commit message -- or a '### Changelog Entry' section"
-  echo "in the PR description if you want a more detailed entry. If it is not"
-  echo "user-facing, add the 'skip-changelog' label or write '#skip-changelog' in the"
-  echo "PR description."
-  exit 1
+    echo "::error file=$CHANGELOG::The '## Unreleased' section is not empty."
+    echo ""
+    echo "This repository generates its changelog automatically at release time"
+    echo "(changelogPolicy: auto in .craft.yml). craft only regenerates the"
+    echo "'## Unreleased' section when it is empty, so ANY leftover content there"
+    echo "(entries or even a bare sub-heading) suppresses generation and causes the"
+    echo "rest of the release notes to be dropped."
+    echo ""
+    echo "Offending line(s) in $CHANGELOG:"
+    printf '%s\n' "$offending"
+    echo ""
+    echo "Please remove them. Your change is added to the changelog automatically,"
+    echo "based on the PR title / commit message -- or a '### Changelog Entry' section"
+    echo "in the PR description if you want a more detailed entry. If it is not"
+    echo "user-facing, add the 'skip-changelog' label or write '#skip-changelog' in the"
+    echo "PR description."
+    exit 1
 fi
 
 echo "OK: '## Unreleased' section is empty."
