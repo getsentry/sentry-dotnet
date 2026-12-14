@@ -2388,6 +2388,21 @@ public partial class SentryClientTests : IDisposable
     }
 
     [Fact]
+    public void Ctor_CacheDirectoryCannotBeCreated_FallsBackToUncachedTransport()
+    {
+        var fileSystem = Substitute.For<IFileSystem>();
+        fileSystem.CreateDirectory(Arg.Any<string>()).Returns(_ => throw new UnauthorizedAccessException("denied"));
+        var transport = Substitute.For<ITransport>();
+        _fixture.SentryOptions.CacheDirectoryPath = "/cache";
+        _fixture.SentryOptions.FileSystem = fileSystem;
+        _fixture.SentryOptions.Transport = transport;
+
+        using var sut = new SentryClient(_fixture.SentryOptions);
+
+        _fixture.SentryOptions.Transport.Should().BeSameAs(transport);
+    }
+
+    [Fact]
     public void CaptureEvent_Exception_ReportsError()
     {
         // Arrange

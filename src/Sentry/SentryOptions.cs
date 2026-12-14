@@ -996,7 +996,8 @@ public class SentryOptions
     /// </summary>
     /// <remarks>
     /// <para>
-    /// Defaults to the app's cache directory on Android, iOS and Mac Catalyst, and to <i>null</i> on other platforms.
+    /// Defaults to the app's cache directory on Android, iOS and Mac Catalyst, and in MAUI apps on any platform.
+    /// Otherwise it defaults to <i>null</i>.
     /// </para>
     /// <para>
     /// In Native AOT apps on Windows, Linux and macOS, native crashes are always stored on disk so that they can be

@@ -76,7 +76,11 @@ public class GlobalSessionManagerTests
         var sut = _fixture.GetSut();
 
         var filePath = Path.Combine(
+#if ANDROID || __IOS__
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+#else
             _fixture.Options.CacheDirectoryPath!,
+#endif
             "Sentry",
             _fixture.Options.Dsn!.GetHashString(),
             ".installation");

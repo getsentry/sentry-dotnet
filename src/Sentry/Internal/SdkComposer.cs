@@ -41,7 +41,15 @@ internal class SdkComposer
             else
             {
                 _options.LogDebug("File writing is enabled, wrapping transport in caching transport.");
-                transport = CachingTransport.Create(transport, _options);
+                try
+                {
+                    transport = CachingTransport.Create(transport, _options);
+                }
+                catch (Exception e)
+                {
+                    _options.LogError(e, "Failed to set up offline caching in '{0}'. Envelopes won't be cached.",
+                        _options.CacheDirectoryPath);
+                }
             }
         }
         else

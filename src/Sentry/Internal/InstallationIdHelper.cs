@@ -55,8 +55,13 @@ internal class InstallationIdHelper(SentryOptions options)
 
         try
         {
+#if ANDROID || __IOS__
+            // The OS can empty the cache directory, which would give the same user a new installation ID
+            var rootPath = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+#else
             var rootPath = options.CacheDirectoryPath ??
                            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+#endif
             var directoryPath = Path.Combine(rootPath, "Sentry", options.Dsn!.GetHashString());
             var fileSystem = options.FileSystem;
 
