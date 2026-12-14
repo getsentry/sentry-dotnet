@@ -10,6 +10,98 @@ internal sealed class GarbageCollectionMonitor
     private const int MaxGenerationThreshold = 10;
     private const int LargeObjectHeapThreshold = 10;
 
+#if MEMORY_DUMP_SUPPORTED
+    public static GarbageCollectionMonitor Shared { get; } = new(new SystemGCImplementation());
+
+    private readonly IGCImplementation _gc;
+    private readonly List<MemoryMonitor> _subscribers = new();
+    private Task _loop = Task.CompletedTask;
+    private CancellationTokenSource? _stop;
+
+    public GarbageCollectionMonitor(IGCImplementation gc) => _gc = gc;
+
+    public long TotalAvailableMemoryBytes => _gc.TotalAvailableMemoryBytes;
+
+    public void Subscribe(MemoryMonitor subscriber)
+    {
+        lock (_subscribers)
+        {
+            _subscribers.Add(subscriber);
+            if (_stop == null || _loop.IsCompleted)
+            {
+                _stop?.Dispose();
+                _stop = new CancellationTokenSource();
+                var token = _stop.Token;
+                // Registration must wait for the previous loop's final cancellation.
+                _loop = _loop.ContinueWith(_ => Run(token), TaskScheduler.Default);
+            }
+        }
+    }
+
+    public void Unsubscribe(MemoryMonitor subscriber)
+    {
+        lock (_subscribers)
+        {
+            if (!_subscribers.Remove(subscriber) || _subscribers.Count != 0)
+            {
+                return;
+            }
+
+            var stop = _stop!;
+            _stop = null;
+            _loop = Task.WhenAll(_loop, stop.CancelAsync()).ContinueWith(t =>
+            {
+                stop.Dispose();
+                if (t.Exception is { } error)
+                {
+                    subscriber.LogError(error);
+                }
+            }, TaskScheduler.Default);
+        }
+    }
+
+    private MemoryMonitor[] Subscribers(CancellationToken token)
+    {
+        lock (_subscribers)
+        {
+            return token.IsCancellationRequested ? [] : _subscribers.ToArray();
+        }
+    }
+
+    private void Run(CancellationToken token)
+    {
+        if (token.IsCancellationRequested)
+        {
+            return;
+        }
+
+        try
+        {
+            MonitorGarbageCollection(() =>
+            {
+                foreach (var subscriber in Subscribers(token))
+                {
+                    try
+                    {
+                        subscriber.CheckMemoryUsage();
+                    }
+                    catch (Exception e)
+                    {
+                        subscriber.LogError(e);
+                    }
+                }
+            }, token, _gc);
+        }
+        catch (Exception e)
+        {
+            foreach (var subscriber in Subscribers(token))
+            {
+                subscriber.LogError(e);
+            }
+        }
+    }
+#endif
+
     public static Task Start(Action onGarbageCollected, CancellationToken cancellationToken, IGCImplementation? gc = null) =>
         Task.Run(() => MonitorGarbageCollection(onGarbageCollected, cancellationToken, gc), cancellationToken);
 
@@ -39,8 +131,8 @@ internal sealed class GarbageCollectionMonitor
                         gcApproached = true;
                         break;
                     case GCNotificationStatus.NotApplicable:
-                        // The registration is per process, so it gets cancelled if another monitor stops (e.g. when
-                        // the SDK is re-initialized). Register again instead of spinning on NotApplicable.
+                        // The registration is per process, so it gets cancelled if another component
+                        // cancels it. Register again instead of spinning on NotApplicable.
                         gcApproached = false;
                         gc.RegisterForFullGCNotification(MaxGenerationThreshold, LargeObjectHeapThreshold);
                         break;

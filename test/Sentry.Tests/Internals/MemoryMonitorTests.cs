@@ -25,11 +25,119 @@ public class MemoryMonitorTests
             return gc;
         }
 
+        private GarbageCollectionMonitor _monitor;
+
         public MemoryMonitor GetSut()
         {
             Options.AddDiagnosticLoggerSubstitute();
-            return new MemoryMonitor(Options, OnDumpCollected, OnCaptureDump, GCImplementation ?? MockGCImplementation());
+            _monitor ??= new GarbageCollectionMonitor(GCImplementation ?? MockGCImplementation());
+            return new MemoryMonitor(Options, OnDumpCollected, OnCaptureDump, _monitor);
         }
+    }
+
+    private sealed class TestGC : IGCImplementation
+    {
+        public long TotalAvailableMemoryBytes => 1024 * 1024 * 1024;
+        public readonly SemaphoreSlim Registered = new(0);
+        public readonly SemaphoreSlim Approach = new(0);
+        public readonly SemaphoreSlim Cancelling = new(0);
+        public readonly ManualResetEventSlim AllowCancel = new(true);
+        public int Registrations;
+
+        public void RegisterForFullGCNotification(int maxGenerationThreshold, int largeObjectHeapThreshold)
+        {
+            Interlocked.Increment(ref Registrations);
+            Registered.Release();
+        }
+
+        public GCNotificationStatus WaitForFullGCApproach(TimeSpan timeout) =>
+            Approach.Wait(timeout) ? GCNotificationStatus.Succeeded : GCNotificationStatus.Timeout;
+
+        public GCNotificationStatus WaitForFullGCComplete(TimeSpan timeout) => GCNotificationStatus.Succeeded;
+
+        public void CancelFullGCNotification()
+        {
+            Cancelling.Release();
+            AllowCancel.Wait(TimeSpan.FromSeconds(10));
+        }
+    }
+
+    [Fact]
+    public async Task OverlappingMonitors_OnlyLastDisposalCancels()
+    {
+        var gc = new TestGC();
+        _fixture.GCImplementation = gc;
+        _fixture.Options.EnableHeapDumps(AlwaysTrigger);
+        using var first = _fixture.GetSut();
+        (await gc.Registered.WaitAsync(TimeSpan.FromSeconds(5))).Should().BeTrue();
+
+        var captured = new SemaphoreSlim(0);
+        _fixture.OnCaptureDump = () => captured.Release();
+        using var second = _fixture.GetSut();
+        first.Dispose();
+        gc.Cancelling.CurrentCount.Should().Be(0);
+        captured.CurrentCount.Should().Be(0);
+        gc.Approach.Release();
+        (await captured.WaitAsync(TimeSpan.FromSeconds(5))).Should().BeTrue();
+        gc.Registrations.Should().Be(1);
+        second.Dispose();
+        (await gc.Cancelling.WaitAsync(TimeSpan.FromSeconds(5))).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task Restart_WaitsForBlockedCancellationWithoutBlockingDispose()
+    {
+        var gc = new TestGC();
+        _fixture.GCImplementation = gc;
+        _fixture.Options.EnableHeapDumps(AlwaysTrigger);
+        var first = _fixture.GetSut();
+        (await gc.Registered.WaitAsync(TimeSpan.FromSeconds(5))).Should().BeTrue();
+        gc.AllowCancel.Reset();
+        var disposing = Task.Run(first.Dispose);
+        var captured = new SemaphoreSlim(0);
+        _fixture.OnCaptureDump = () => captured.Release();
+        MemoryMonitor second = null;
+        try
+        {
+            (await gc.Cancelling.WaitAsync(TimeSpan.FromSeconds(5))).Should().BeTrue();
+            second = _fixture.GetSut();
+            (await gc.Registered.WaitAsync(TimeSpan.FromMilliseconds(200))).Should().BeFalse();
+            gc.Registrations.Should().Be(1);
+            await disposing.WaitAsync(TimeSpan.FromSeconds(5));
+        }
+        finally
+        {
+            gc.AllowCancel.Set();
+        }
+
+        using (second)
+        {
+            (await gc.Registered.WaitAsync(TimeSpan.FromSeconds(5))).Should().BeTrue();
+            gc.Approach.Release();
+            (await captured.WaitAsync(TimeSpan.FromSeconds(5))).Should().BeTrue();
+        }
+    }
+
+    [Fact]
+    public async Task ThrowingSubscriber_LogsAndContinuesNotifyingOtherSubscribers()
+    {
+        var gc = new TestGC();
+        _fixture.GCImplementation = gc;
+        _fixture.Options.EnableHeapDumps(AlwaysTrigger, Debouncer.PerApplicationLifetime(int.MaxValue));
+        var failure = new InvalidOperationException();
+        _fixture.OnCaptureDump = () => throw failure;
+        using var first = _fixture.GetSut();
+        (await gc.Registered.WaitAsync(TimeSpan.FromSeconds(5))).Should().BeTrue();
+        var logger = _fixture.Options.DiagnosticLogger;
+        var captured = new SemaphoreSlim(0);
+        _fixture.Options = new SentryOptions { Dsn = ValidDsn };
+        _fixture.Options.EnableHeapDumps(AlwaysTrigger, Debouncer.PerApplicationLifetime(int.MaxValue));
+        _fixture.OnCaptureDump = () => captured.Release();
+        using var second = _fixture.GetSut();
+        gc.Approach.Release(2);
+        (await captured.WaitAsync(TimeSpan.FromSeconds(5))).Should().BeTrue();
+        (await captured.WaitAsync(TimeSpan.FromSeconds(5))).Should().BeTrue();
+        logger.Received(2).Log(SentryLevel.Error, Arg.Any<string>(), failure, Arg.Any<object[]>());
     }
 
     private readonly Fixture _fixture = new();
@@ -47,7 +155,7 @@ public class MemoryMonitorTests
         try
         {
             Assert.Throws<ArgumentException>(() => sut = new MemoryMonitor(
-                _fixture.Options, _fixture.OnDumpCollected, doNothing, Fixture.MockGCImplementation()
+                _fixture.Options, _fixture.OnDumpCollected, doNothing, new GarbageCollectionMonitor(Fixture.MockGCImplementation())
             ));
         }
         finally
