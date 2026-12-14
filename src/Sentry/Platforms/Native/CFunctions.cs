@@ -70,15 +70,6 @@ internal static class C
         return null;
     }
 
-    internal static double? GetValueDouble(sentry_value_t obj, string key)
-    {
-        if (GetValueOrNul(obj, key) is { } cValue)
-        {
-            return sentry_value_as_double(cValue);
-        }
-        return null;
-    }
-
     public static bool Init(SentryOptions options)
     {
         var cOptions = sentry_options_new();
@@ -201,9 +192,6 @@ internal static class C
 
     [DllImport("sentry-native")]
     internal static extern int sentry_value_as_int32(sentry_value_t value);
-
-    [DllImport("sentry-native")]
-    internal static extern double sentry_value_as_double(sentry_value_t value);
 
     [DllImport("sentry-native")]
     internal static extern IntPtr sentry_value_as_string(sentry_value_t value);
