@@ -68,12 +68,6 @@ internal static class TunnelForwarder
         var request = context.Request;
         var response = context.Response;
 
-        if (request.ContentLength is not > 0)
-        {
-            await RejectAsync(response, StatusCodes.Status411LengthRequired, "Length required").ConfigureAwait(false);
-            return;
-        }
-
         var (headerDsn, error) = await ReadEnvelopeDsnAsync(request.BodyReader, context.RequestAborted)
             .ConfigureAwait(false);
         if (error is not null)

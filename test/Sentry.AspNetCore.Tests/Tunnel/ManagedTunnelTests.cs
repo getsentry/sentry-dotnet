@@ -77,7 +77,18 @@ public class ManagedTunnelTests : IDisposable
         var forwarded = _sentry.Requests.Should().ContainSingle().Subject;
         forwarded.Url.Should().Be(expectedUrl);
         forwarded.Body.Should().Be(envelope);
+        forwarded.ContentLength.Should().Be(Encoding.UTF8.GetByteCount(envelope));
         forwarded.ContentType.Should().Be("application/x-sentry-envelope");
+    }
+
+    [Fact]
+    public async Task Post_NoContentLength_ForwardsBodyWithoutLength()
+    {
+        await SendTunnelRequestAsync(context => context.Request.ContentLength = null);
+
+        var forwarded = _sentry.Requests.Should().ContainSingle().Subject;
+        forwarded.Body.Should().Be(Envelope(BrowserDsn));
+        forwarded.ContentLength.Should().BeNull();
     }
 
     [Fact]
@@ -120,13 +131,15 @@ public class ManagedTunnelTests : IDisposable
     }
 
     [Fact]
-    public async Task Post_EmptyBody_Returns411()
+    public async Task Post_EmptyBody_Returns400()
     {
         var client = CreateServer().CreateClient();
 
         var response = await client.SendAsync(Post(BrowserTunnelPath, ""));
 
-        response.StatusCode.Should().Be(HttpStatusCode.LengthRequired);
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await response.Content.ReadAsStringAsync()).Should().Be("Invalid envelope");
+        _sentry.Requests.Should().BeEmpty();
     }
 
     [Fact]
@@ -410,7 +423,8 @@ public class ManagedTunnelTests : IDisposable
     {
         public const string ResponseBody = """{"id":"fda00e933162466c849962eaea0cfaff"}""";
 
-        public record ForwardedRequest(string Url, string Body, string ContentType, Dictionary<string, string> Headers);
+        public record ForwardedRequest(
+            string Url, string Body, long? ContentLength, string ContentType, Dictionary<string, string> Headers);
 
         public List<ForwardedRequest> Requests { get; } = new();
 
@@ -423,9 +437,11 @@ public class ManagedTunnelTests : IDisposable
             HttpRequestMessage request,
             CancellationToken cancellationToken)
         {
+            var contentLength = request.Content!.Headers.ContentLength;
             Requests.Add(new ForwardedRequest(
                 request.RequestUri!.AbsoluteUri,
-                await request.Content!.ReadAsStringAsync(cancellationToken),
+                await request.Content.ReadAsStringAsync(cancellationToken),
+                contentLength,
                 request.Content.Headers.ContentType?.MediaType,
                 request.Headers.ToDictionary(h => h.Key, h => string.Join(", ", h.Value), StringComparer.OrdinalIgnoreCase)));
             return Response();
