@@ -55,7 +55,14 @@ Describe 'Console apps (<framework>) - normal build' -ForEach @(
     It "warns that sources can't be uploaded when their paths are mapped" {
         $result = RunDotnetWithSentryCLI 'build' 'console-app' $True $True $framework -Properties '/p:ContinuousIntegrationBuild=true'
         $result.ScriptOutput | Should -AnyElementMatch 'warning SENTRY2001: .* Set EmbedAllSources=true'
-        $result.ScriptOutput | Should -AnyElementMatch 'source file: /_\d*/.*console-app/Program\.cs'
+        if ($sentryCLIv4)
+        {
+            UploadedFiles $result | Should -Not -Contain 'console-app.src.zip'
+        }
+        else
+        {
+            $result.ScriptOutput | Should -AnyElementMatch 'source file: /_\d*/.*console-app/Program\.cs'
+        }
     }
 
     It "doesn't warn about mapped source paths <when>" -ForEach @(
@@ -377,7 +384,10 @@ Describe 'Console apps (<framework>) - native AOT publish' -ForEach @(
     It "warns that sources can't be uploaded when their paths are mapped" {
         $result = RunDotnetWithSentryCLI 'publish' 'console-app' $True $True $framework -Properties '/p:ContinuousIntegrationBuild=true'
         $result.ScriptOutput | Should -AnyElementMatch 'warning SENTRY2001: .* Set DeterministicSourcePaths=false'
-        $result.ScriptOutput | Should -AnyElementMatch 'source file: /_\d*/.*console-app/Program\.cs'
+        if (-not $sentryCLIv4)
+        {
+            $result.ScriptOutput | Should -AnyElementMatch 'source file: /_\d*/.*console-app/Program\.cs'
+        }
     }
 
     It "uploads nothing when disabled" {
