@@ -392,7 +392,7 @@ public class SentryInstrumentedFunctionTests
     }
 
     // Started without an ActivitySource, so listeners registered by other tests can't replace the fused agent span
-    private static Activity StartFICCActivity(IHub hub)
+    internal static Activity StartFICCActivity(IHub hub)
     {
         var agentSpan = hub.StartSpan(SentryAIConstants.SpanAttributes.InvokeAgentOperation,
             SentryAIConstants.SpanAttributes.InvokeAgentDescription);

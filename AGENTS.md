@@ -80,6 +80,9 @@ pwsh scripts/device-test.ps1 ios
 
 # Format code
 dotnet format Sentry.slnx --no-restore --exclude ./modules --exclude ./**/*OptionsSetup.cs --exclude ./test/Sentry.Tests/AttributeReaderTests.cs
+
+# Format PowerShell and shell scripts (Allman braces; needs shfmt)
+pwsh scripts/format-scripts.ps1
 ```
 
 ### Before you're done
