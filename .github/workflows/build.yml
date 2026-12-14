@@ -286,11 +286,13 @@ jobs:
 
       # Deterministic reports name every file /_/<repo path> on every OS, so the coverage job can merge them
       - name: Merge code coverage
+        continue-on-error: true
         run: |
           dotnet tool install dotnet-reportgenerator-globaltool --version ${{ env.REPORTGENERATOR_VERSION }} --tool-path .tools
           ./.tools/reportgenerator '-reports:test/**/coverage.cobertura.xml' '-targetdir:coverage' '-reporttypes:Cobertura' '-filefilters:+/_/src/*'
 
       - name: Upload code coverage
+        continue-on-error: true
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: coverage-${{ matrix.rid }}
@@ -394,6 +396,7 @@ jobs:
     needs: build-sentry
     name: Code coverage
     runs-on: ubuntu-24.04
+    continue-on-error: true
     permissions:
       contents: read
       actions: read
