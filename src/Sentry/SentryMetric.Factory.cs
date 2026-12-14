@@ -21,6 +21,7 @@ public abstract partial class SentryMetric
 
         scope ??= hub.GetScope();
         metric.Attributes.SetDefaultAttributes(options, scope);
+        metric.Attributes.SetServerAddress(options);
 
         return metric;
     }
