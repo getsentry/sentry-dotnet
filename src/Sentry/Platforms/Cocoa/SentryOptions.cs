@@ -101,6 +101,17 @@ public partial class SentryOptions
         public bool EnableCoreDataTracing { get; set; } = true;
 
         /// <summary>
+        /// Whether the Cocoa SDK installs its crash handler to capture native crashes.
+        /// The default value is <c>true</c> (enabled).
+        /// </summary>
+        /// <remarks>
+        /// Disabling this turns off native crash reporting on iOS and Mac Catalyst, while managed errors are
+        /// still captured by the .NET SDK. It also disables the Cocoa SDK's watchdog termination tracking.
+        /// See https://docs.sentry.io/platforms/apple/configuration/options/#enableCrashHandler
+        /// </remarks>
+        public bool EnableCrashHandler { get; set; } = true;
+
+        /// <summary>
         /// When enabled, the SDK tracks performance for file IO reads and writes with <see cref="NSData"/>
         /// if auto performance tracking and <see cref="EnableSwizzling"/> are enabled.
         /// The default value is <c>true</c> (enabled).

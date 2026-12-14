@@ -197,6 +197,18 @@ public partial class SentryOptions
         public bool EnableNdk { get; set; } = true;
 
         /// <summary>
+        /// Gets or sets a value that indicates if the Android SDK persists the current scope to disk, so that it
+        /// can be attached to ANR and tombstone events reported on the next app launch.
+        /// The default value is <c>true</c> (enabled).
+        /// </summary>
+        /// <remarks>
+        /// The scope (user, tags, extras, contexts, breadcrumbs, …) is written to the app's cache directory on
+        /// every change. Disable this to stop the Android SDK writing scope data to disk, at the cost of less
+        /// context on ANR and tombstone events.
+        /// </remarks>
+        public bool EnableScopePersistence { get; set; } = true;
+
+        /// <summary>
         /// Gets or sets a value that indicates if the hook that flushes when the main Java thread shuts down
         /// is enabled. The default value is <c>true</c> (enabled).
         /// </summary>

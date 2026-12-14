@@ -31,6 +31,7 @@ internal partial class BindableSentryOptions
         public bool? AttachThreads { get; set; }
         public TimeSpan? ConnectionTimeout { get; set; }
         public bool? EnableNdk { get; set; }
+        public bool? EnableScopePersistence { get; set; }
         public bool? EnableShutdownHook { get; set; }
         public bool? EnableUncaughtExceptionHandler { get; set; }
         public bool? PrintUncaughtStackTrace { get; set; }
@@ -76,6 +77,7 @@ internal partial class BindableSentryOptions
             options.AttachThreads = AttachThreads ?? options.AttachThreads;
             options.ConnectionTimeout = ConnectionTimeout ?? options.ConnectionTimeout;
             options.EnableNdk = EnableNdk ?? options.EnableNdk;
+            options.EnableScopePersistence = EnableScopePersistence ?? options.EnableScopePersistence;
             options.EnableShutdownHook = EnableShutdownHook ?? options.EnableShutdownHook;
             options.EnableUncaughtExceptionHandler = EnableUncaughtExceptionHandler ?? options.EnableUncaughtExceptionHandler;
             options.PrintUncaughtStackTrace = PrintUncaughtStackTrace ?? options.PrintUncaughtStackTrace;
