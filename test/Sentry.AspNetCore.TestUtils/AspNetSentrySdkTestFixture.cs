@@ -1,4 +1,6 @@
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.Hosting;
 
 namespace Sentry.AspNetCore.TestUtils;
 
@@ -9,10 +11,12 @@ public class AspNetSentrySdkTestFixture : SentrySdkTestFixture
 
     protected Action<IWebHostBuilder> AfterConfigureBuilder;
 
+    private IHost _sentry;
+
     protected override void ConfigureBuilder(IWebHostBuilder builder)
     {
-        var sentry = FakeSentryServer.CreateServer();
-        var sentryHttpClient = sentry.CreateClient();
+        _sentry = FakeSentryServer.CreateServer();
+        var sentryHttpClient = _sentry.GetTestClient();
         _ = builder.UseSentry(options =>
         {
             options.Dsn = ValidDsn;
@@ -22,5 +26,11 @@ public class AspNetSentrySdkTestFixture : SentrySdkTestFixture
         });
 
         AfterConfigureBuilder?.Invoke(builder);
+    }
+
+    public override void Dispose()
+    {
+        base.Dispose();
+        _sentry?.Dispose();
     }
 }

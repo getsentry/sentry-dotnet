@@ -76,7 +76,7 @@ public abstract class SentrySdkTestFixture : IDisposable
 
     }
 
-    public void Dispose()
+    public virtual void Dispose()
     {
         HttpClient?.Dispose();
         _host?.Dispose();

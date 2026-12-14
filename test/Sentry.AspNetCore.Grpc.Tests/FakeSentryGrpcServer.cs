@@ -1,20 +1,20 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Sentry.AspNetCore.TestUtils;
 
 namespace Sentry.AspNetCore.Grpc.Tests;
 
 public static class FakeSentryGrpcServer
 {
-    public static TestServer CreateServer<TService, TRequest, TResponse>
+    public static IHost CreateServer<TService, TRequest, TResponse>
         (IReadOnlyCollection<GrpcRequestHandler<TRequest, TResponse>> handlers)
         where TService : class
         where TRequest : class
         where TResponse : class
     {
-        var host = TestServerHost.Start(builder => builder
+        return TestServerHost.Start(builder => builder
             .ConfigureServices(services =>
             {
                 services.AddGrpc(options =>
@@ -35,7 +35,5 @@ public static class FakeSentryGrpcServer
                     endpoints.MapGrpcService<TService>();
                 });
             }));
-
-        return host.GetTestServer();
     }
 }

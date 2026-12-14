@@ -1,5 +1,7 @@
 using Grpc.Net.Client;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.Hosting;
 using Sentry.AspNetCore.TestUtils;
 
 namespace Sentry.AspNetCore.Grpc.Tests;
@@ -10,6 +12,8 @@ public class SentryGrpcSdkTestFixture : SentrySdkTestFixture
     protected Action<SentryAspNetCoreOptions> Configure;
 
     protected Action<IWebHostBuilder> AfterConfigureBuilder;
+
+    private IHost _sentry;
 
     public GrpcChannel Channel { get; set; }
 
@@ -28,8 +32,8 @@ public class SentryGrpcSdkTestFixture : SentrySdkTestFixture
 
     protected override void ConfigureBuilder(IWebHostBuilder builder)
     {
-        var sentry = FakeSentryGrpcServer.CreateServer<GrpcTestService, TestRequest, TestResponse>(GrpcHandlers);
-        var sentryHttpClient = sentry.CreateClient();
+        _sentry = FakeSentryGrpcServer.CreateServer<GrpcTestService, TestRequest, TestResponse>(GrpcHandlers);
+        var sentryHttpClient = _sentry.GetTestClient();
         _ = builder.UseSentry(sentryBuilder =>
         {
             sentryBuilder.AddGrpc();
@@ -46,5 +50,11 @@ public class SentryGrpcSdkTestFixture : SentrySdkTestFixture
             new GrpcChannelOptions { HttpClient = sentryHttpClient });
 
         AfterConfigureBuilder?.Invoke(builder);
+    }
+
+    public override void Dispose()
+    {
+        base.Dispose();
+        _sentry?.Dispose();
     }
 }

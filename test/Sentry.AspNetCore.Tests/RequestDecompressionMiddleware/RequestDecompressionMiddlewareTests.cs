@@ -14,6 +14,7 @@ public class RequestDecompressionMiddlewareTests : IDisposable
     private class Fixture : IDisposable
     {
         private IHost _host;
+        private IHost _sentry;
         private HttpClient _client;
         private IRequestDecompressionProvider _provider;
         public Exception LastException { get; private set; }
@@ -25,8 +26,8 @@ public class RequestDecompressionMiddlewareTests : IDisposable
             exceptionProcessor.Process(Arg.Do<Exception>(e => LastException = e),
                 Arg.Any<SentryEvent>());
 
-            var sentry = FakeSentryServer.CreateServer();
-            var sentryHttpClient = sentry.CreateClient();
+            _sentry = FakeSentryServer.CreateServer();
+            var sentryHttpClient = _sentry.GetTestClient();
             builder
                 .ConfigureServices(services =>
                 {
@@ -88,6 +89,7 @@ public class RequestDecompressionMiddlewareTests : IDisposable
         {
             _client.Dispose();
             _host.Dispose();
+            _sentry.Dispose();
         }
     }
 
