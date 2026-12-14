@@ -27,5 +27,5 @@ switch ($action)
         }
         $newContent | Out-File $file
     }
-    Default { throw "Unknown action $action" }
+    default { throw "Unknown action $action" }
 }
