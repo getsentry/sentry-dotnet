@@ -20,7 +20,7 @@ internal sealed class ManagedTunnel : IDisposable
         _allowedDsns = allowedDsns;
         _paths = allowedDsns.Values.Select(dsn => dsn.TunnelPath).ToHashSet(StringComparer.Ordinal);
         _basePath = NormalizeBasePath(options.Tunnel.BasePath);
-        _client = new HttpClient(CreateHandler(options));
+        _client = CreateClient(options);
     }
 
     internal IReadOnlyCollection<string> Paths => _paths;
@@ -99,15 +99,16 @@ internal sealed class ManagedTunnel : IDisposable
         return path.Length == 0 ? PathString.Empty : new PathString(path.StartsWith('/') ? path : $"/{path}");
     }
 
-    private static HttpMessageHandler CreateHandler(SentryOptions options)
+    private static HttpClient CreateClient(SentryOptions options)
     {
-        var handler = options.CreateHttpMessageHandler?.Invoke() ?? new HttpClientHandler();
+        var suppliedHandler = options.CreateHttpMessageHandler?.Invoke();
+        var handler = suppliedHandler ?? new HttpClientHandler();
         if (options.HttpProxy is { } proxy && handler is HttpClientHandler httpClientHandler)
         {
             httpClientHandler.Proxy = proxy;
         }
 
-        return handler;
+        return new HttpClient(handler, disposeHandler: suppliedHandler is null);
     }
 
     public void Dispose() => _client.Dispose();

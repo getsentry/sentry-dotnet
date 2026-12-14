@@ -374,6 +374,16 @@ public class ManagedTunnelTests : IDisposable
     }
 
     [Fact]
+    public void Dispose_SuppliedHandler_IsLeftUndisposed()
+    {
+        var tunnel = CreateTunnel();
+
+        tunnel.Dispose();
+
+        _sentry.IsDisposed.Should().BeFalse();
+    }
+
+    [Fact]
     public void Create_NoDsn_ReturnsNull()
     {
         var options = new SentryAspNetCoreOptions { Dsn = SentryConstants.DisableSdkDsnValue };
@@ -428,6 +438,8 @@ public class ManagedTunnelTests : IDisposable
 
         public List<ForwardedRequest> Requests { get; } = new();
 
+        public bool IsDisposed { get; private set; }
+
         public Func<HttpResponseMessage> Response { get; set; } = () => new HttpResponseMessage(HttpStatusCode.OK)
         {
             Content = new StringContent(ResponseBody, Encoding.UTF8, "application/json"),
@@ -445,6 +457,12 @@ public class ManagedTunnelTests : IDisposable
                 request.Content.Headers.ContentType?.MediaType,
                 request.Headers.ToDictionary(h => h.Key, h => string.Join(", ", h.Value), StringComparer.OrdinalIgnoreCase)));
             return Response();
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            IsDisposed = true;
+            base.Dispose(disposing);
         }
     }
 }
