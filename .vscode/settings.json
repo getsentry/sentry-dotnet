@@ -2,5 +2,6 @@
   "omnisharp.useModernNet": true,
   "dotnet.defaultSolution": "Sentry.slnx",
   "java.configuration.updateBuildConfiguration": "interactive",
-  "powershell.codeFormatting.preset": "Allman"
+  "powershell.codeFormatting.preset": "Allman",
+  "powershell.codeFormatting.pipelineIndentationStyle": "IncreaseIndentationForFirstPipeline"
 }

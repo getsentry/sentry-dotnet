@@ -23,7 +23,7 @@ try
     {
         $original = [IO.File]::ReadAllText($script)
         $formatted = Invoke-Formatter -ScriptDefinition $original -Settings CodeFormattingAllman
-        if ($formatted -ne $original)
+        if ($formatted -cne $original)
         {
             Write-Host "Formatted $script"
             [IO.File]::WriteAllText($script, $formatted)

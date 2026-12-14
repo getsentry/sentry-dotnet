@@ -112,7 +112,7 @@ internal class FakeTransport : ITransport
             if ($IsAOT)
             {
                 $executable = getConsoleAppPath
-                If (!(Test-Path $executable))
+                if (!(Test-Path $executable))
                 {
                     publishConsoleApp
                 }
@@ -187,7 +187,7 @@ internal class FakeTransport : ITransport
 
         # On the next run, we use a mock Sentry HTTP server to receive the native crash.
         $result = Invoke-SentryServer {
-            Param([string]$url)
+            param([string]$url)
             runConsoleApp $true '' ($url.Replace('http://', 'http://key@') + '/0')
         }
         $result.HasErrors() | Should -BeFalse
@@ -200,7 +200,7 @@ internal class FakeTransport : ITransport
         runConsoleApp $true 'CaughtNullReference' | Should -AnyElementMatch 'Caught a NullReferenceException'
 
         $result = Invoke-SentryServer {
-            Param([string]$url)
+            param([string]$url)
             runConsoleApp $true '' ($url.Replace('http://', 'http://key@') + '/0')
         }
         $result.HasErrors() | Should -BeFalse
