@@ -71,8 +71,7 @@ public static partial class SentrySdk
                     result = null;
                 }
 
-                // bgen drops the nullability of Func<> return types, see https://github.com/getsentry/sentry-dotnet/issues/6050
-                return result!;
+                return result;
             };
         }
 
@@ -97,14 +96,12 @@ public static partial class SentrySdk
                         result = null;
                     }
 
-                    // bgen drops the nullability of Func<> return types, see https://github.com/getsentry/sentry-dotnet/issues/6050
-                    return result!;
+                    return result;
                 };
             }
         }
 
-        // bgen drops the nullability of Func<> return types, see https://github.com/getsentry/sentry-dotnet/issues/6050
-        nativeOptions.BeforeSend = evt => ProcessOnBeforeSend(options, evt)!;
+        nativeOptions.BeforeSend = evt => ProcessOnBeforeSend(options, evt);
 
         if (options.OnCrashedLastRun is { } onCrashedLastRun)
         {
@@ -299,19 +296,13 @@ public static partial class SentrySdk
             return null!;
         }
 
-        // If the SDK is disabled, there are no event processors or before send to run.
-        if (hub is DisabledHub)
-        {
-            return evt;
-        }
-
         // We run our SIGABRT checks first before running managed processors.
         // Because we delegate to user code, we need to catch/log exceptions.
         try
         {
             // Normally the event processors would be invoked by the SentryClient, but the Cocoa SDK has its own client,
             // so we need to manually invoke any managed event processors here to apply them to Native events.
-            var manualProcessors = GetEventProcessors(hub)
+            var manualProcessors = GetEventProcessors(options, hub)
                 .Where(p => p is not ISdkProcessor)
                 .ToArray();
             if (manualProcessors.Length == 0 && options.BeforeSendInternal is null)
@@ -345,8 +336,13 @@ public static partial class SentrySdk
             return null;
         }
 
-        static IEnumerable<ISentryEventProcessor> GetEventProcessors(IHub hub)
+        static IEnumerable<ISentryEventProcessor> GetEventProcessors(SentryOptions options, IHub hub)
         {
+            // The Cocoa SDK sends the previous run's crash report while it starts, before the Hub exists.
+            if (hub is DisabledHub)
+            {
+                return options.GetAllEventProcessors();
+            }
             if (hub is Hub fullHub)
             {
                 return fullHub.ScopeManager.GetCurrent().Key.GetAllEventProcessors();

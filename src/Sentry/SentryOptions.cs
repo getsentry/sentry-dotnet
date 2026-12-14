@@ -616,21 +616,23 @@ public class SentryOptions
     /// <remarks>
     /// The event returned by this callback will be sent to Sentry. This allows the
     /// application a chance to inspect and/or modify the event before it's sent. If the
-    /// event should not be sent at all, return null from the callback.
+    /// event should not be sent at all, return null from the callback. If the callback
+    /// throws, the event is not sent.
+    /// <para>
+    /// On iOS and Mac Catalyst, the callback also runs for events captured by the native SDK, including native
+    /// crashes. On Android, it does so only when <c>Native.EnableBeforeSend</c> is enabled.
+    /// </para>
+    /// <para>
+    /// <see cref="SentryEvent.Exception"/> is <c>null</c> for events captured from a message, and can be <c>null</c> for
+    /// native events such as crashes and app hangs, so check it before using it.
+    /// </para>
     /// </remarks>
     public void SetBeforeSend(Func<SentryEvent, SentryHint, SentryEvent?> beforeSend)
     {
         _beforeSend = beforeSend;
     }
 
-    /// <summary>
-    /// Configures a callback function to be invoked before sending an event to Sentry
-    /// </summary>
-    /// <remarks>
-    /// The event returned by this callback will be sent to Sentry. This allows the
-    /// application a chance to inspect and/or modify the event before it's sent. If the
-    /// event should not be sent at all, return null from the callback.
-    /// </remarks>
+    /// <inheritdoc cref="SetBeforeSend(Func{SentryEvent, SentryHint, SentryEvent})"/>
     public void SetBeforeSend(Func<SentryEvent, SentryEvent?> beforeSend)
     {
         _beforeSend = (@event, _) => beforeSend(@event);
@@ -1357,6 +1359,10 @@ public class SentryOptions
     /// <summary>
     /// Delegate which is run with event information if the application crashed during last run.
     /// </summary>
+    /// <remarks>
+    /// <see cref="SentryEvent.Exception"/> is <c>null</c> on this event. The type and value of the crash are in
+    /// <see cref="SentryEvent.SentryExceptions"/>.
+    /// </remarks>
     public Action<SentryEvent>? OnCrashedLastRun { get; set; }
 #endif
 

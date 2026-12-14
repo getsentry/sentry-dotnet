@@ -36,6 +36,8 @@ public class AppDelegate : UIApplicationDelegate
 
             options.CacheDirectoryPath = Path.GetTempPath();
 
+            // This also runs for native crashes, where evt.Exception is null. If the callback throws, the event isn't
+            // sent, so always check evt.Exception before using it. Native crash details are in evt.SentryExceptions.
             options.SetBeforeSend(evt =>
             {
                 if (evt.Exception?.Message.Contains("Something you don't care want logged?") ?? false)

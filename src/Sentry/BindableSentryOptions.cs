@@ -37,8 +37,8 @@ internal partial class BindableSentryOptions
     public string? CacheDirectoryPath { get; set; }
     public bool? CaptureFailedRequests { get; set; }
     public List<string>? FailedRequestTargets { get; set; }
-    public List<int>? FailedRequestStatusCodes { get; set; }
-    public List<int>? TraceIgnoreStatusCodes { get; set; }
+    public List<string>? FailedRequestStatusCodes { get; set; }
+    public List<string>? TraceIgnoreStatusCodes { get; set; }
     public bool? DisableFileWrite { get; set; }
     public TimeSpan? InitCacheFlushTimeout { get; set; }
     public Dictionary<string, string>? DefaultTags { get; set; }
@@ -93,8 +93,8 @@ internal partial class BindableSentryOptions
         options.CacheDirectoryPath = CacheDirectoryPath ?? options.CacheDirectoryPath;
         options.CaptureFailedRequests = CaptureFailedRequests ?? options.CaptureFailedRequests;
         options.FailedRequestTargets = FailedRequestTargets?.Select(s => new StringOrRegex(s)).ToList() ?? options.FailedRequestTargets;
-        options.FailedRequestStatusCodes = FailedRequestStatusCodes?.Select(code => new HttpStatusCodeRange(code)).ToList<HttpStatusCodeRange>() ?? options.FailedRequestStatusCodes;
-        options.TraceIgnoreStatusCodes = TraceIgnoreStatusCodes?.Select(code => new HttpStatusCodeRange(code)).ToList<HttpStatusCodeRange>() ?? options.TraceIgnoreStatusCodes;
+        options.FailedRequestStatusCodes = ParseStatusCodes(FailedRequestStatusCodes, nameof(FailedRequestStatusCodes)) ?? options.FailedRequestStatusCodes;
+        options.TraceIgnoreStatusCodes = ParseStatusCodes(TraceIgnoreStatusCodes, nameof(TraceIgnoreStatusCodes)) ?? options.TraceIgnoreStatusCodes;
         options.DisableFileWrite = DisableFileWrite ?? options.DisableFileWrite;
         options.InitCacheFlushTimeout = InitCacheFlushTimeout ?? options.InitCacheFlushTimeout;
         options.DefaultTags = DefaultTags ?? options.DefaultTags;
@@ -127,4 +127,13 @@ internal partial class BindableSentryOptions
         Native.ApplyTo(options.Native);
 #endif
     }
+
+    private static List<HttpStatusCodeRange>? ParseStatusCodes(List<string>? values, string optionName) =>
+        values?
+            .Where(value => !string.IsNullOrEmpty(value))
+            .Select(value => HttpStatusCodeRange.TryParse(value, out var range)
+                ? range
+                : throw new FormatException(
+                    $"'{value}' is not valid in {optionName}. Expected a status code (e.g. 404) or an inclusive range (e.g. 500-599)."))
+            .ToList();
 }

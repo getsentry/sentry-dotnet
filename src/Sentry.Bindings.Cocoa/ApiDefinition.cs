@@ -14,6 +14,18 @@ using WebKit;
 
 namespace Sentry.CocoaSdk;
 
+[return: NullAllowed]
+[Internal]
+delegate Foundation.NSNumber SentryTracesSamplerCallback(SentryObjCSamplingContext samplingContext);
+
+[return: NullAllowed]
+[Internal]
+delegate SentryObjCEvent SentryBeforeSendEventCallback(SentryObjCEvent @event);
+
+[return: NullAllowed]
+[Internal]
+delegate SentryObjCBreadcrumb SentryBeforeBreadcrumbCallback(SentryObjCBreadcrumb breadcrumb);
+
 // @interface SentryObjCDebugMeta : NSObject
 [BaseType(typeof(NSObject))]
 [Internal]
@@ -1362,7 +1374,7 @@ interface SentryObjCOptions
 
     // @property (copy, nonatomic) SentryObjCEvent * _Nullable (^ _Nullable)(SentryObjCEvent * _Nonnull) beforeSend;
     [NullAllowed, Export("beforeSend", ArgumentSemantic.Copy)]
-    Func<SentryObjCEvent, SentryObjCEvent?> BeforeSend { get; set; }
+    SentryBeforeSendEventCallback BeforeSend { get; set; }
 
     // @property (copy, nonatomic) SentryObjCSpan * _Nullable (^ _Nullable)(SentryObjCSpan * _Nonnull) beforeSendSpan;
     [NullAllowed, Export("beforeSendSpan", ArgumentSemantic.Copy)]
@@ -1374,7 +1386,7 @@ interface SentryObjCOptions
 
     // @property (copy, nonatomic) SentryObjCBreadcrumb * _Nullable (^ _Nullable)(SentryObjCBreadcrumb * _Nonnull) beforeBreadcrumb;
     [NullAllowed, Export("beforeBreadcrumb", ArgumentSemantic.Copy)]
-    Func<SentryObjCBreadcrumb, SentryObjCBreadcrumb?> BeforeBreadcrumb { get; set; }
+    SentryBeforeBreadcrumbCallback BeforeBreadcrumb { get; set; }
 
     // @property (copy, nonatomic) BOOL (^ _Nullable)(SentryObjCEvent * _Nonnull) beforeCaptureScreenshot;
     [NullAllowed, Export("beforeCaptureScreenshot", ArgumentSemantic.Copy)]
@@ -1466,7 +1478,7 @@ interface SentryObjCOptions
 
     // @property (copy, nonatomic) NSNumber * _Nullable (^ _Nullable)(SentryObjCSamplingContext * _Nonnull) tracesSampler;
     [NullAllowed, Export("tracesSampler", ArgumentSemantic.Copy)]
-    Func<SentryObjCSamplingContext, Foundation.NSNumber?> TracesSampler { get; set; }
+    SentryTracesSamplerCallback TracesSampler { get; set; }
 
     // @property (readonly, nonatomic) BOOL isTracingEnabled;
     [Export("isTracingEnabled")]

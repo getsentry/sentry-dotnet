@@ -1,7 +1,16 @@
 # Contributing
 
-We love receiving PRs from the community with features and fixed.
-For a big feature it's advised to raise an issue to discuss it first.
+Thanks for your interest in contributing to `sentry-dotnet`! If you have questions, reach out on [Discord](https://discord.gg/PXa5Apfe7K).
+
+# Submitting Changes
+
+**TL;DR: Discuss your change in a GitHub issue before opening a pull request. We may close PRs that weren't discussed with a maintainer first.**
+
+Every line we merge is code we maintain long-term, so we want to agree on the problem and the approach before anyone writes code. This saves time for you and for us.
+
+1. **Find or create an issue.** Search the [issue tracker](https://github.com/getsentry/sentry-dotnet/issues) first. If nothing fits, open a new issue describing the problem or feature.
+2. **Discuss your approach with a maintainer.** Comment on the issue with what you plan to change and wait for a maintainer to respond before you start working.
+3. **Check the assignee.** If the issue is already assigned to someone else, coordinate with them in the issue before starting work.
 
 # Guidelines
 

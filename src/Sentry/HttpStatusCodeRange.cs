@@ -92,4 +92,29 @@ public readonly record struct HttpStatusCodeRange
     /// <param name="statusCode">Status code to check.</param>
     /// <returns>True if the range contains the given status code.</returns>
     public bool Contains(HttpStatusCode statusCode) => Contains((int)statusCode);
+
+    internal static bool TryParse(string value, out HttpStatusCodeRange range)
+    {
+        if (TryParseStatusCode(value, out var statusCode))
+        {
+            range = statusCode;
+            return true;
+        }
+
+        var parts = value.Split('-');
+        if (parts.Length == 2
+            && TryParseStatusCode(parts[0], out var start)
+            && TryParseStatusCode(parts[1], out var end)
+            && start <= end)
+        {
+            range = (start, end);
+            return true;
+        }
+
+        range = default;
+        return false;
+    }
+
+    private static bool TryParseStatusCode(string value, out int statusCode) =>
+        int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out statusCode);
 }

@@ -96,8 +96,10 @@ internal static class SentryAISpanEnricher
         SentryAIOptions aiOptions, SentryOptions? sentryOptions)
     {
         var recordOutputs = aiOptions.Experimental.ShouldRecordOutputs(sentryOptions);
-        var inputTokenCount = 0L;
-        var outputTokenCount = 0L;
+        // Under FunctionInvokingChatClient, every chat call of the tool loop reports to the same invoke_agent span,
+        // so we add to the usage it already has
+        var inputTokenCount = GetTokenCount(span, SentryAIConstants.SpanAttributes.UsageInputTokens);
+        var outputTokenCount = GetTokenCount(span, SentryAIConstants.SpanAttributes.UsageOutputTokens);
         var finalText = new StringBuilder();
 
         foreach (var message in messages)
@@ -139,6 +141,9 @@ internal static class SentryAISpanEnricher
         span.SetData(SentryAIConstants.SpanAttributes.UsageOutputTokens, outputTokenCount);
         span.SetData(SentryAIConstants.SpanAttributes.UsageTotalTokens, inputTokenCount + outputTokenCount);
     }
+
+    private static long GetTokenCount(ISpan span, string key) =>
+        span.Data.TryGetValue(key, out var value) && value is long count ? count : 0L;
 
     private static void PopulateToolCallsInfo(IList<AIContent> contents, ISpan span)
     {
