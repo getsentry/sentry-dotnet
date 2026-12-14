@@ -1,5 +1,6 @@
 using Sentry.Internal;
 
+// Stryker disable all : only runs in Native AOT apps
 namespace Sentry.Native;
 
 /// <summary>
@@ -35,6 +36,15 @@ internal class NativeScopeObserver : ScopeObserver
         C.SetValueIfNotNull(cUser, "username", user.Username);
         C.SetValueIfNotNull(cUser, "email", user.Email);
         C.SetValueIfNotNull(cUser, "ip_address", user.IpAddress);
+        if (user.Other.Count > 0)
+        {
+            var cOther = C.sentry_value_new_object();
+            foreach (var (key, value) in user.Other)
+            {
+                C.SetValueIfNotNull(cOther, key, value);
+            }
+            C.sentry_value_set_by_key(cUser, "other", cOther);
+        }
         C.sentry_set_user(cUser);
     }
 

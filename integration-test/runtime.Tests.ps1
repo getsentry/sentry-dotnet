@@ -22,6 +22,7 @@ SentrySdk.Init(options =>
     options.Debug = true;
     options.Transport = new FakeTransport();
 });
+SentrySdk.ConfigureScope(scope => scope.User.Other["plan"] = "pro");
 
 if (args.Length > 1 && args[1] == "CaughtNullReference")
 {
@@ -194,6 +195,7 @@ internal class FakeTransport : ITransport
         $result.ScriptOutput | Should -AnyElementMatch "Native SDK reported: 'crashedLastRun': 'True'"
         $type = $IsWindows ? 'EXCEPTION_ACCESS_VIOLATION' : 'SIGSEGV'
         $result.Envelopes() | Should -AnyElementMatch "`"exception`":{`"values`":\[{`"type`":`"$type`""
+        $result.Envelopes() | Should -AnyElementMatch '"user":{[^}]*"other":{"plan":"pro"}'
     }
 
     It 'Produces no spurious native crash (NullReferenceException)' {

@@ -358,6 +358,46 @@ public partial class SentryMetricEmitterTests
         entry.Args.Should().BeEquivalentTo<object>([arg0, arg1]);
     }
 
+    [Theory]
+    [InlineData(SentryMetricType.Counter, double.NaN)]
+    [InlineData(SentryMetricType.Gauge, double.PositiveInfinity)]
+    [InlineData(SentryMetricType.Distribution, double.NegativeInfinity)]
+    public void Emit_Double_NonFinite_DoesNotCaptureEnvelope(SentryMetricType type, double value)
+    {
+        var metrics = _fixture.GetSut();
+
+        metrics.Emit<double>(type, value, []);
+        metrics.Flush();
+
+        _fixture.Hub.Received(0).CaptureEnvelope(Arg.Any<Envelope>());
+        var entry = _fixture.DiagnosticLogger.Dequeue();
+        entry.Level.Should().Be(SentryLevel.Warning);
+        entry.Message.Should().Be("Value of metrics must be a finite number. Metric-Type: {0}; Name: {1}; Value: {2}");
+        _fixture.ClientReportRecorder.Received(1).RecordDiscardedEvent(DiscardReason.Invalid, DataCategory.TraceMetric);
+        entry.Exception.Should().BeNull();
+        entry.Args.Should().BeEquivalentTo<object>([type.ToString(), "sentry_tests.sentry_trace_metrics_tests.counter", value]);
+    }
+
+    [Theory]
+    [InlineData(SentryMetricType.Counter, float.NaN)]
+    [InlineData(SentryMetricType.Gauge, float.PositiveInfinity)]
+    [InlineData(SentryMetricType.Distribution, float.NegativeInfinity)]
+    public void Emit_Single_NonFinite_DoesNotCaptureEnvelope(SentryMetricType type, float value)
+    {
+        var metrics = _fixture.GetSut();
+
+        metrics.Emit<float>(type, value, []);
+        metrics.Flush();
+
+        _fixture.Hub.Received(0).CaptureEnvelope(Arg.Any<Envelope>());
+        var entry = _fixture.DiagnosticLogger.Dequeue();
+        entry.Level.Should().Be(SentryLevel.Warning);
+        entry.Message.Should().Be("Value of metrics must be a finite number. Metric-Type: {0}; Name: {1}; Value: {2}");
+        _fixture.ClientReportRecorder.Received(1).RecordDiscardedEvent(DiscardReason.Invalid, DataCategory.TraceMetric);
+        entry.Exception.Should().BeNull();
+        entry.Args.Should().BeEquivalentTo<object>([type.ToString(), "sentry_tests.sentry_trace_metrics_tests.counter", value]);
+    }
+
     [Fact]
     public void Type_EmitMethods_StringUnitParameterOverloadsAreObsoleteForForwardCompatibility()
     {

@@ -198,6 +198,9 @@
     <Compile Update="PlatformAbstractions\FrameworkInfo.NetFx.cs;PlatformAbstractions\FrameworkInfo.NetStandard.cs">
       <DependentUpon>FrameworkInfo.cs</DependentUpon>
     </Compile>
+    <Compile Update="Internal\DebugStackTrace.Managed.cs;Internal\DebugStackTrace.NativeAot.cs">
+      <DependentUpon>DebugStackTrace.cs</DependentUpon>
+    </Compile>
     <Compile Update="MeasurementUnit.Duration.cs;MeasurementUnit.Fraction.cs;MeasurementUnit.Information.cs">
       <DependentUpon>MeasurementUnit.cs</DependentUpon>
     </Compile>

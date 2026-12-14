@@ -327,6 +327,92 @@ public class ScopeTests
     }
 
     [Fact]
+    public void UserOther_ChangedInPlace_ObserverNotified()
+    {
+        // Arrange
+        var observed = new List<Dictionary<string, string>>();
+        var scope = CreateScopeObservingUserOther(observed);
+
+        // Act
+        scope.User.Other["plan"] = "free";
+        scope.User.Other["plan"] = "free";
+        scope.User.Other.Add("region", "eu");
+        scope.User.Other.Add(new KeyValuePair<string, string>("seats", "5"));
+        scope.User.Other.Remove("missing");
+        scope.User.Other.Remove("plan");
+        scope.User.Other.Remove(new KeyValuePair<string, string>("seats", "5"));
+        scope.User.Other.Clear();
+
+        // Assert
+        observed.Should().BeEquivalentTo(new[]
+        {
+            new Dictionary<string, string> { ["plan"] = "free" },
+            new Dictionary<string, string> { ["plan"] = "free", ["region"] = "eu" },
+            new Dictionary<string, string> { ["plan"] = "free", ["region"] = "eu", ["seats"] = "5" },
+            new Dictionary<string, string> { ["region"] = "eu", ["seats"] = "5" },
+            new Dictionary<string, string> { ["region"] = "eu" },
+            new Dictionary<string, string>()
+        }, o => o.WithStrictOrdering());
+    }
+
+    [Fact]
+    public void UserOther_AssignedDictionaryChangedInPlace_ObserverNotified()
+    {
+        // Arrange
+        var observed = new List<Dictionary<string, string>>();
+        var scope = CreateScopeObservingUserOther(observed);
+        scope.User = new SentryUser { Other = new Dictionary<string, string> { ["plan"] = "free" } };
+
+        // Act
+        scope.User.Other["plan"] = "pro";
+
+        // Assert
+        observed.Last().Should().Equal(new Dictionary<string, string> { ["plan"] = "pro" });
+    }
+
+    [Fact]
+    public void Clone_UserOtherChangedOnClone_ObserverNotifiedAndOriginalUnchanged()
+    {
+        // Arrange
+        var observed = new List<Dictionary<string, string>>();
+        var scope = CreateScopeObservingUserOther(observed);
+        scope.User.Other["plan"] = "free";
+        var clone = scope.Clone();
+
+        // Act
+        clone.User.Other["plan"] = "pro";
+
+        // Assert
+        observed.Last().Should().Equal(new Dictionary<string, string> { ["plan"] = "pro" });
+        scope.User.Other["plan"].Should().Be("free");
+    }
+
+    [Fact]
+    public void Apply_UserWithOther_TargetObserverReceivesOther()
+    {
+        // Arrange
+        var observed = new List<Dictionary<string, string>>();
+        var target = CreateScopeObservingUserOther(observed);
+        var source = new Scope(new SentryOptions());
+        source.User.Id = "id";
+        source.User.Other["plan"] = "pro";
+
+        // Act
+        source.Apply(target);
+
+        // Assert
+        observed.Last().Should().Equal(new Dictionary<string, string> { ["plan"] = "pro" });
+    }
+
+    private static Scope CreateScopeObservingUserOther(List<Dictionary<string, string>> observed)
+    {
+        var observer = Substitute.For<IScopeObserver>();
+        observer.When(o => o.SetUser(Arg.Any<SentryUser>()))
+            .Do(call => observed.Add(call.Arg<SentryUser>().Other.ToDictionary(x => x.Key, x => x.Value)));
+        return new Scope(new SentryOptions { ScopeObserver = observer, EnableScopeSync = true });
+    }
+
+    [Fact]
     public void TransactionName_TransactionNotStarted_NameIsSet()
     {
         // Arrange

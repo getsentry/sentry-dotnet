@@ -177,6 +177,7 @@ Describe 'MAUI app (<dotnet_version>, <configuration>, <runtime>)' -ForEach $cas
         Dump-ServerErrors -Result $result
         $result.HasErrors() | Should -BeFalse
         $result.Events() | Should -AnyElementMatch "`"type`":`"RuntimeException`""
+        $result.Events() | Should -AnyElementMatch '"user":{[^}]*"data":{"plan":"pro"}'
         $result.Events() | Should -Not -AnyElementMatch "`"type`":`"System.\w+Exception`""
         $result.Events() | Should -HaveCount 1
     }

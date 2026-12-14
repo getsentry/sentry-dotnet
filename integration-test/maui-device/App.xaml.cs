@@ -75,6 +75,8 @@ public partial class App : Application
     {
         testArg = System.Environment.GetEnvironmentVariable("SENTRY_TEST_ARG");
 
+        SentrySdk.ConfigureScope(scope => scope.User.Other["plan"] = "pro");
+
 #pragma warning disable CS0618
         if (Enum.TryParse<CrashType>(testArg, ignoreCase: true, out var crashType))
         {
