@@ -90,12 +90,12 @@
       <_SentryMappedSourceRoot Include="@(SourceRoot)" Condition="$(MSBuildProjectFullPath.StartsWith('%(Identity)'))" />
     </ItemGroup>
     <PropertyGroup Condition="'@(_SentryMappedSourceRoot)' != ''">
-      <_SentryMappedSourcePathsAdvice>Set EmbedAllSources=true instead of SentryUploadSources.  Any PDBs you deploy will then contain your source code.</_SentryMappedSourcePathsAdvice>
+      <_SentryMappedSourcePathsAdvice>Set EmbedAllSources=true and SentryUploadSymbols=true instead of SentryUploadSources.  Any PDBs you deploy will then contain your source code.</_SentryMappedSourcePathsAdvice>
       <!-- Native debug symbols can't embed sources -->
       <_SentryMappedSourcePathsAdvice Condition="'$(SentryCLIUploadNativeAOT)' == 'true'">Set DeterministicSourcePaths=false to upload them.  Your debug symbols will then contain paths from the build machine.</_SentryMappedSourcePathsAdvice>
     </PropertyGroup>
     <Warning Condition="'@(_SentryMappedSourceRoot)' != ''" Code="SENTRY2001"
-      Text="SentryUploadSources is enabled, but this project's source files won't be uploaded to Sentry.  DeterministicSourcePaths (which ContinuousIntegrationBuild turns on) replaces their paths in the debug symbols, so the Sentry CLI can't find them.  $(_SentryMappedSourcePathsAdvice)" />
+      Text="SentryUploadSources is enabled, but this project's source files won't be uploaded to Sentry.  DeterministicSourcePaths (which ContinuousIntegrationBuild turns on) replaces their paths in the debug symbols, so the Sentry CLI can't find them.  $(_SentryMappedSourcePathsAdvice)  See https://docs.sentry.io/platforms/dotnet/troubleshooting/#missing-source-context" />
   </Target>
 
   <Target Name="_PrepareSentryCLIv3" Condition="'$(SentryUseCLIv4)' != 'true'">
