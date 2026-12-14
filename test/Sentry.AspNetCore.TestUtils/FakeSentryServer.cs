@@ -9,7 +9,7 @@ public static class FakeSentryServer
 {
     public static TestServer CreateServer(IReadOnlyCollection<RequestHandler> handlers)
     {
-        var builder = new WebHostBuilder()
+        var host = TestServerHost.Start(builder => builder
             .UseDefaultServiceProvider(di => di.EnableValidation())
             .Configure(app =>
             {
@@ -19,9 +19,9 @@ public static class FakeSentryServer
 
                     await (handler?.Handler(context) ?? next());
                 });
-            });
+            }));
 
-        return new TestServer(builder);
+        return host.GetTestServer();
     }
 
     public static TestServer CreateServer()

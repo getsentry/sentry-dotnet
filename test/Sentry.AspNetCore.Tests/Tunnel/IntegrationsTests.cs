@@ -3,19 +3,21 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Sentry.AspNetCore.TestUtils;
 
 namespace Sentry.Tunnel.Tests;
 
 public class IntegrationsTests : IDisposable
 {
-    private readonly TestServer _server;
+    private readonly IHost _host;
     private HttpClient _httpClient;
     private MockHttpMessageHandler _httpMessageHandler;
     private const string FakeRequestIp = "192.168.200.200";
 
     public IntegrationsTests()
     {
-        var builder = new WebHostBuilder()
+        _host = TestServerHost.Start(builder => builder
             .ConfigureServices(s =>
             {
                 s.AddSentryTunneling("sentry.mywebsite.com");
@@ -34,8 +36,7 @@ public class IntegrationsTests : IDisposable
                     return next();
                 });
                 app.UseSentryTunneling();
-            });
-        _server = new TestServer(builder);
+            }));
     }
 
     [Theory]
@@ -53,7 +54,7 @@ public class IntegrationsTests : IDisposable
                   {"sid":"fda00e933162466c849962eaea0cfaff"}
                   """)
         };
-        await _server.CreateClient().SendAsync(requestMessage);
+        await _host.GetTestClient().SendAsync(requestMessage);
 
         Assert.Equal(1, _httpMessageHandler.NumberOfCalls);
     }
@@ -70,7 +71,7 @@ public class IntegrationsTests : IDisposable
                 {"sid":"fda00e933162466c849962eaea0cfaff"}
                 """)
         };
-        await _server.CreateClient().SendAsync(requestMessage);
+        await _host.GetTestClient().SendAsync(requestMessage);
 
         Assert.Equal(0, _httpMessageHandler.NumberOfCalls);
     }
@@ -85,7 +86,7 @@ public class IntegrationsTests : IDisposable
             {"type":"session"}
             {"sid":"fda00e933162466c849962eaea0cfaff"}
             """);
-        await _server.CreateClient().SendAsync(requestMessage);
+        await _host.GetTestClient().SendAsync(requestMessage);
 
         Assert.Equal(0, _httpMessageHandler.NumberOfCalls);
     }
@@ -102,7 +103,7 @@ public class IntegrationsTests : IDisposable
                 {"sid":"fda00e933162466c849962eaea0cfaff"}
                 """)
         };
-        await _server.CreateClient().SendAsync(requestMessage);
+        await _host.GetTestClient().SendAsync(requestMessage);
 
         Assert.Equal(1, _httpMessageHandler.NumberOfCalls);
     }
@@ -124,7 +125,7 @@ public class IntegrationsTests : IDisposable
         requestMessage.Headers.Add("X-Forwarded-For", originalForwardedFor);
 
         // Act
-        await _server.CreateClient().SendAsync(requestMessage);
+        await _host.GetTestClient().SendAsync(requestMessage);
 
         // Assert
         Assert.Equal(1, _httpMessageHandler.NumberOfCalls);
@@ -142,6 +143,6 @@ public class IntegrationsTests : IDisposable
     {
         _httpClient.Dispose();
         _httpMessageHandler.Dispose();
-        _server.Dispose();
+        _host.Dispose();
     }
 }

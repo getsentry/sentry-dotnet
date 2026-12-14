@@ -1,6 +1,5 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Sentry.AspNetCore.TestUtils;
@@ -19,7 +18,7 @@ public class SentryTracingBuilderTests
         {
             IServiceCollection servicesCollection = null;
             IApplicationBuilder applicationBuilder = null;
-            _ = new TestServer(new WebHostBuilder()
+            _ = TestServerHost.Start(web => web
                 .UseDefaultServiceProvider(di => di.EnableValidation())
                 .UseSentry(ConfigureOptions)
                 .ConfigureServices(services =>

@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Sentry.AspNetCore.TestUtils;
 using Sentry.Extensions.Logging;
 
 namespace Sentry.AspNetCore.Tests;
@@ -212,11 +213,11 @@ public class UseSentryWithLoggingAddSentryTests : IDisposable
     [Fact]
     public void WebHostBuilderUseSentry_ClearProvidersInStartupThenLoggingAddSentry_CapturesEventOnce()
     {
-        using var server = new TestServer(new WebHostBuilder()
+        using var host = TestServerHost.Start(web => web
             .UseSentry((SentryAspNetCoreOptions options) => Configure(options))
             .UseStartup<ClearProvidersThenLoggingAddSentryStartup>());
 
-        server.Services.GetRequiredService<ILoggerFactory>().CreateLogger("test_category").LogError("event");
+        host.Services.GetRequiredService<ILoggerFactory>().CreateLogger("test_category").LogError("event");
 
         _events.Should().ContainSingle();
     }

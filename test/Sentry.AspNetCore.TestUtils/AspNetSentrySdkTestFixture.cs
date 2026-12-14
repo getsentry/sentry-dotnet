@@ -1,4 +1,3 @@
-#if NET6_0_OR_GREATER
 using Microsoft.AspNetCore.Hosting;
 
 namespace Sentry.AspNetCore.TestUtils;
@@ -8,9 +7,9 @@ public class AspNetSentrySdkTestFixture : SentrySdkTestFixture
 {
     protected Action<SentryAspNetCoreOptions> Configure;
 
-    protected Action<WebHostBuilder> AfterConfigureBuilder;
+    protected Action<IWebHostBuilder> AfterConfigureBuilder;
 
-    protected override void ConfigureBuilder(WebHostBuilder builder)
+    protected override void ConfigureBuilder(IWebHostBuilder builder)
     {
         var sentry = FakeSentryServer.CreateServer();
         var sentryHttpClient = sentry.CreateClient();
@@ -25,4 +24,3 @@ public class AspNetSentrySdkTestFixture : SentrySdkTestFixture
         AfterConfigureBuilder?.Invoke(builder);
     }
 }
-#endif

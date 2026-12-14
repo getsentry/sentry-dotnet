@@ -9,7 +9,7 @@ public class SentryGrpcSdkTestFixture : SentrySdkTestFixture
 {
     protected Action<SentryAspNetCoreOptions> Configure;
 
-    protected Action<WebHostBuilder> AfterConfigureBuilder;
+    protected Action<IWebHostBuilder> AfterConfigureBuilder;
 
     public GrpcChannel Channel { get; set; }
 
@@ -26,7 +26,7 @@ public class SentryGrpcSdkTestFixture : SentrySdkTestFixture
         }
     };
 
-    protected override void ConfigureBuilder(WebHostBuilder builder)
+    protected override void ConfigureBuilder(IWebHostBuilder builder)
     {
         var sentry = FakeSentryGrpcServer.CreateServer<GrpcTestService, TestRequest, TestResponse>(GrpcHandlers);
         var sentryHttpClient = sentry.CreateClient();

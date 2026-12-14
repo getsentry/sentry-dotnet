@@ -2,12 +2,13 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 
 namespace Sentry.AspNetCore.TestUtils;
 
 public abstract class SentrySdkTestFixture : IDisposable
 {
-    public TestServer TestServer { get; set; }
+    private IHost _host;
 
     public HttpClient HttpClient { get; set; }
     public IServiceProvider ServiceProvider { get; set; }
@@ -34,8 +35,14 @@ public abstract class SentrySdkTestFixture : IDisposable
 
     protected virtual void Build(string environment = default)
     {
-        var builder = new WebHostBuilder();
+        _host = TestServerHost.Start(builder => ConfigureHost(builder, environment));
+        HttpClient = _host.GetTestClient();
+        ServiceProvider = _host.Services;
+        LastExceptionFilter = ServiceProvider.GetRequiredService<LastExceptionFilter>();
+    }
 
+    private void ConfigureHost(IWebHostBuilder builder, string environment)
+    {
         if (!string.IsNullOrWhiteSpace(environment))
         {
             builder.UseEnvironment(environment);
@@ -62,14 +69,9 @@ public abstract class SentrySdkTestFixture : IDisposable
 
         ConfigureWebHost?.Invoke(builder);
         ConfigureBuilder(builder);
-
-        TestServer = new TestServer(builder);
-        HttpClient = TestServer.CreateClient();
-        ServiceProvider = TestServer.Host.Services;
-        LastExceptionFilter = ServiceProvider.GetRequiredService<LastExceptionFilter>();
     }
 
-    protected virtual void ConfigureBuilder(WebHostBuilder builder)
+    protected virtual void ConfigureBuilder(IWebHostBuilder builder)
     {
 
     }
@@ -77,7 +79,7 @@ public abstract class SentrySdkTestFixture : IDisposable
     public void Dispose()
     {
         HttpClient?.Dispose();
-        TestServer?.Dispose();
+        _host?.Dispose();
         SentrySdk.Close();
     }
 }
