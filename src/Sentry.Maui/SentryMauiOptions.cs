@@ -79,6 +79,7 @@ public class SentryMauiOptions : SentryHostOptions
     /// <summary>
     /// Gets or sets whether the SDK automatically binds to common <see cref=" Microsoft.Maui.Controls.Element"/> events
     /// like 'ChildAdded', 'ChildRemoved', 'ParentChanged' and 'BindingContextChanged'.
+    /// A 'BindingContextChanged' breadcrumb includes only the type name of the new binding context, not its values.
     /// Use caution when enabling, as depending on your application this might incur a performance overhead.
     /// </summary>
     public bool CreateElementEventsBreadcrumbs { get; set; } = false;
