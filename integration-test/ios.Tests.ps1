@@ -21,7 +21,7 @@ Describe 'iOS app (<tfm>, <configuration>, <runtime>)' -ForEach @(
     # this job can't build alongside net11.0 because of the Xcode pinning noted above. See
     # https://devblogs.microsoft.com/dotnet/coreclr-progress-and-mono-timeline-dotnet-maui/
     @{ tfm = "net11.0-ios"; configuration = "Release"; runtime = "coreclr" }
-    @{ tfm = "net11.0-ios"; configuration = "Debug";   runtime = "coreclr" }
+    @{ tfm = "net11.0-ios"; configuration = "Debug"; runtime = "coreclr" }
 ) -Skip:(-not $script:simulator) {
     BeforeAll {
         . $PSScriptRoot/../scripts/device-test-utils.ps1
