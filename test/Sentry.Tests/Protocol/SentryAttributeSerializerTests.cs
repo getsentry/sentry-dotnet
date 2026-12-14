@@ -25,8 +25,8 @@ public class SentryAttributeSerializerTests
             { new KeyValuePair<string, string>("key", "value"), """{"value":"[key, value]","type":"string"}""", "*System.Collections.Generic.KeyValuePair`2[System.String,System.String]*is not supported*ToString*" },
         };
 #if NET5_0_OR_GREATER
-        data.Add(nint.MinValue, $$"""{"value":{{nint.MinValue}},"type":"integer"}""", null);
-        data.Add(nuint.MaxValue, $$"""{"value":"{{nuint.MaxValue}}","type":"string"}""", "*nuint*is not supported*64-bit*");
+        data.Add(nint.MinValue, $$"""{"value":{{nint.MinValue.ToString(NumberFormatInfo.InvariantInfo)}},"type":"integer"}""", null);
+        data.Add(nuint.MaxValue, $$"""{"value":"{{nuint.MaxValue.ToString(NumberFormatInfo.InvariantInfo)}}","type":"string"}""", "*nuint*is not supported*64-bit*");
 #endif
         return data;
     }
