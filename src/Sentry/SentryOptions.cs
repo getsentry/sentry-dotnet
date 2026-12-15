@@ -1079,6 +1079,7 @@ public class SentryOptions
     /// The trade off here is: Ensure a crash that happens during app start is sent to Sentry
     /// even though that might slow down the app start. If set to false, the app might crash
     /// too quickly, before Sentry can capture the cached error in the background.
+    /// Initialization resumes before the timeout if the network is offline or sending fails.
     /// </remarks>
     public TimeSpan InitCacheFlushTimeout { get; set; } = TimeSpan.FromSeconds(1);
 
