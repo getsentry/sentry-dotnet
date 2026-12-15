@@ -15,7 +15,7 @@ public partial class MauiEventsBinderTests
         var application = MockApplication.Create();
         _fixture.Binder.HandleApplicationEvents(application);
 
-        var element = Substitute.For<Element>();
+        var element = new MockElement();
 
         // Act
         application.RaiseEvent(eventName, new ElementEventArgs(element));
@@ -26,7 +26,7 @@ public partial class MauiEventsBinderTests
         Assert.Equal(BreadcrumbLevel.Info, crumb.Level);
         Assert.Equal(MauiEventsBinder.SystemType, crumb.Type);
         Assert.Equal(MauiEventsBinder.RenderingCategory, crumb.Category);
-        crumb.Data.Should().Contain("Element", element.ToString());
+        crumb.Data.Should().Contain("Element", nameof(MockElement));
     }
 
     [Theory]
