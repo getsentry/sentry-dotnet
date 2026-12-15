@@ -2,7 +2,7 @@
 <!-- Sentry.targets runs this as a separate project, so that MSBuild downloads the CLI once per build instead of once per project and target framework. -->
 <Project DefaultTargets="GetSentryCLI">
 
-  <!-- Both the version and the hashes are updated by scripts/update-cli.ps1 -->
+  <!-- Both the version and the hashes are updated by scripts/update-cli-v4.ps1 -->
   <PropertyGroup>
     <SentryCLIVersion>4.6.0</SentryCLIVersion>
   </PropertyGroup>

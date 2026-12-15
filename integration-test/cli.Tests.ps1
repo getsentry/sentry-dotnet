@@ -94,12 +94,23 @@ Describe 'Console apps (<framework>) - release creation' -ForEach @(
             if ($IsWindows)
             {
                 $stub = Join-Path $PSScriptRoot 'release-app' 'sentry-cli.cmd'
-                "@echo %* for %SENTRY_ORG%/%SENTRY_PROJECT% >> `"$cliLog`"`n@if `"%1`"==`"info`" (echo $infoOutput& exit $infoExitCode)" | Set-Content $stub
+                @(
+                    "@echo %* for %SENTRY_ORG%/%SENTRY_PROJECT% telemetry=%SENTRY_CLI_NO_TELEMETRY% >> `"$cliLog`""
+                    "@if `"%1`"==`"info`" (echo $infoOutput& exit $infoExitCode)"
+                    '@if "%1 %2"=="release propose-version" (echo {"version": "proposed@1.0"}& exit 0)'
+                    '@if "%1 %2"=="releases propose-version" (echo proposed@1.0& exit 0)'
+                ) | Set-Content $stub
             }
             else
             {
                 $stub = Join-Path $PSScriptRoot 'release-app' 'sentry-cli.sh'
-                "#!/bin/sh`necho `"`$* for `$SENTRY_ORG/`$SENTRY_PROJECT`" >> `"$cliLog`"`nif [ `"`$1`" = info ]; then echo '$infoOutput'; exit $infoExitCode; fi" | Set-Content $stub
+                @(
+                    '#!/bin/sh'
+                    "echo `"`$* for `$SENTRY_ORG/`$SENTRY_PROJECT telemetry=`$SENTRY_CLI_NO_TELEMETRY`" >> `"$cliLog`""
+                    "if [ `"`$1`" = info ]; then echo '$infoOutput'; exit $infoExitCode; fi"
+                    'if [ "$1 $2" = "release propose-version" ]; then echo ''{"version": "proposed@1.0"}''; fi'
+                    'if [ "$1 $2" = "releases propose-version" ]; then echo proposed@1.0; fi'
+                ) | Set-Content $stub
                 chmod +x $stub
             }
             $stub
@@ -135,7 +146,7 @@ Describe 'Console apps (<framework>) - release creation' -ForEach @(
         function ReleaseCall([string] $command, [string] $arguments, [string] $org = 'org')
         {
             $sentryCLIv4 `
-                ? "^release $command $arguments\s+for $org/project\s*$" `
+                ? "^release $command $arguments\s+for $org/project telemetry=1\s*$" `
                 : "^releases $($command -replace '^create$', 'new') $arguments\s+--org $org --project project\s+for\b"
         }
     }
@@ -185,6 +196,11 @@ Describe 'Console apps (<framework>) - release creation' -ForEach @(
             Should -AnyElementMatch (ReleaseCall 'create' 'release-app@7\.7\.7\.7')
     }
 
+    It "creates a release named after the version the Sentry CLI proposes when it can't read the assembly's version" {
+        (BuildWithSentryCLIStub '/p:SentryCreateRelease=true', '/p:TargetName=missing', '-t:CheckSentryCLI;_CreateSentryRelease').CliCalls |
+            Should -AnyElementMatch (ReleaseCall 'create' 'proposed@1\.0')
+    }
+
     It "creates a release and sets commits when only SentrySetCommits is enabled" {
         $calls = (BuildWithSentryCLIStub '/p:SentrySetCommits=true').CliCalls
         $calls | Should -AnyElementMatch (ReleaseCall 'create' 'release-app@1\.2\.3\+abcdef')
@@ -221,24 +237,33 @@ Describe 'Console apps (<framework>) - release creation' -ForEach @(
         'pdb' | Set-Content "$linked/release-app.pdb"
         try
         {
-            $calls = (BuildWithSentryCLIStub '/p:SentryUploadSymbols=true', '/p:SentryUploadSources=true', "/p:SentryCLIUploadOptions=$options").CliCalls
+            $calls = (BuildWithSentryCLIStub '/p:SentryUploadSymbols=true', '/p:SentryUploadSources=true', "/p:SentryCLIUploadOptions=$options",
+                '/p:SentryUploadAndroidProGuardMapping=true', '/p:AndroidProguardMappingFile=mapping.txt', '/p:SentryProGuardUUID=a5fb4278-bcb5-4464-8585-d811dc3c3959').CliCalls
         }
         finally
         {
             Remove-Item $linked -Recurse -Force
         }
-        $uploads = @($calls -match '^debug-files upload ' -replace '\\', '/' -replace '"' -replace '\s+', ' ' -replace ' for org/project ?$')
+        $uploads = @($calls -match '^(debug-files|proguard) upload ' -replace '\\', '/' -replace '"' -replace '\s+', ' ' -replace ' for org/project.*$')
         $uploads | Should -Be @(
             "debug-files upload $symbolsWait -t pdb -t portablepdb bin/Release/$framework/"
             "debug-files upload $symbolsWait -t pdb -t portablepdb obj/Release/$framework/linked/release-app.pdb"
             "debug-files upload $sourcesWait --include-sources -t pdb -t portablepdb bin/Release/$framework/"
             "debug-files upload $sourcesWait --include-sources -t pdb -t portablepdb obj/Release/$framework/linked/release-app.pdb"
+            'proguard upload --uuid a5fb4278-bcb5-4464-8585-d811dc3c3959 mapping.txt'
         )
+    }
+
+    It "turns off Sentry CLI 4's telemetry" -Skip:(!$sentryCLIv4) {
+        $calls = (BuildWithSentryCLIStub '/p:SentryCreateRelease=true', '/p:SentryUploadSymbols=true', '/p:SentryUploadSources=true').CliCalls
+        $calls | Should -AnyElementMatch '^debug-files upload '
+        $calls | Should -Not -AnyElementMatch 'telemetry=(?!1\s*$)'
     }
 
     It "skips uploads and release creation without failing the build when <reason>" -ForEach ($sentryCLIv4 ? @(
             @{ reason = 'there is no auth token'; infoOutput = '"type": null'; infoExitCode = 0; expected = 'The Sentry CLI is not fully configured' }
             @{ reason = 'the CLI rejects its configuration'; infoOutput = 'Error: Refusing to route requests here'; infoExitCode = 13; expected = 'warning : The Sentry CLI could not read its configuration.*Refusing to route' }
+            @{ reason = "the Sentry server can't be reached"; infoOutput = '"type": "token" Failed to get current user: Network error'; infoExitCode = 0; expected = 'warning : The Sentry CLI could not reach the Sentry server' }
         ) : @(
             @{ reason = 'there is no auth token'; infoOutput = 'error: Auth token is required for this request.'; infoExitCode = 1; expected = 'The Sentry CLI is not fully configured' }
             @{ reason = 'the Sentry API request fails'; infoOutput = 'error: API request failed'; infoExitCode = 1; expected = 'warning : Sentry API request failed' }
@@ -438,6 +463,28 @@ Describe 'Console apps (<framework>) - trimmed publish' -ForEach @(
         }
         UploadedFiles $result | Should -Be @('trimmed-app.src.zip', 'trimmed-lib.src.zip')
         UploadedPdbsNotMatching $result (Get-ChildItem "trimmed-app/bin/Release/$framework/custom-publish/trimmed-*.dll") | Should -BeNullOrEmpty
+    }
+
+    It "uploads the sources it can find when a published PDB's sources are missing" {
+        dotnet build trimmed-lib -c Release --nologo /p:GenerateAssemblyInfo=false /p:GenerateTargetFrameworkAttribute=false | ForEach-Object { Write-Host "  $_" }
+        $LASTEXITCODE | Should -Be 0
+        $libSource = Get-Content trimmed-lib/Class1.cs
+        Remove-Item trimmed-lib/Class1.cs
+        $env:BuildProjectReferences = 'false'
+        try
+        {
+            $result = RunDotnetWithSentryCLI 'publish' 'trimmed-app' $False $True $framework
+        }
+        finally
+        {
+            Remove-Item env:BuildProjectReferences
+            $libSource | Set-Content trimmed-lib/Class1.cs
+        }
+        UploadedFiles $result | Should -Be @('trimmed-app.src.zip')
+        if ($sentryCLIv4)
+        {
+            $result.ScriptOutput | Should -AnyElementMatch 'warning : Sentry CLI could not upload debug files'
+        }
     }
 
     It "uploads symbols that match the published assemblies for a partially trimmed publish without PDBs" {
