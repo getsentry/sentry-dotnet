@@ -31,15 +31,20 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
-function Read-Allowlist([string] $path) {
-    if (-not (Test-Path -LiteralPath $path)) {
+function Read-Allowlist([string] $path)
+{
+    if (-not (Test-Path -LiteralPath $path))
+    {
         throw "Allowlist not found: $path"
     }
     $parsed = Get-Content -LiteralPath $path -Raw | ConvertFrom-Json
     $entries = @($parsed.allowed)
-    foreach ($entry in $entries) {
-        foreach ($field in 'advisory', 'package', 'reason') {
-            if ([string]::IsNullOrWhiteSpace($entry.$field)) {
+    foreach ($entry in $entries)
+    {
+        foreach ($field in 'advisory', 'package', 'reason')
+        {
+            if ([string]::IsNullOrWhiteSpace($entry.$field))
+            {
                 throw "Allowlist entry is missing '$field': $($entry | ConvertTo-Json -Compress)"
             }
         }
@@ -49,9 +54,12 @@ function Read-Allowlist([string] $path) {
     return , $entries
 }
 
-function Get-ScanReport([string] $project, [string] $inputJson) {
-    if ($inputJson) {
-        if (-not (Test-Path -LiteralPath $inputJson)) {
+function Get-ScanReport([string] $project, [string] $inputJson)
+{
+    if ($inputJson)
+    {
+        if (-not (Test-Path -LiteralPath $inputJson))
+        {
             throw "Input JSON not found: $inputJson"
         }
         return Get-Content -LiteralPath $inputJson -Raw
@@ -65,10 +73,12 @@ function Get-ScanReport([string] $project, [string] $inputJson) {
     # A non-zero exit still yields a valid report when the cause is per-project problems, which
     # Assert-NoProblems explains far better than the raw JSON would. Only treat output we can't
     # parse at all as a hard failure here.
-    try {
+    try
+    {
         $null = $output | ConvertFrom-Json
     }
-    catch {
+    catch
+    {
         throw "dotnet package list exited with $LASTEXITCODE and produced no readable report:`n$output"
     }
     return $output
@@ -76,14 +86,16 @@ function Get-ScanReport([string] $project, [string] $inputJson) {
 
 # A project that failed to report wasn't scanned, so we can't say it's clean. Usually it just
 # wasn't restored - `dotnet restore Sentry.slnx` covers projects the .slnf filters leave out.
-function Assert-NoProblems($report) {
+function Assert-NoProblems($report)
+{
     if ($report.PSObject.Properties.Name -notcontains 'problems') { return }
     $problems = @($report.problems)
     if ($problems.Count -eq 0) { return }
 
     Write-Host ''
     Write-Host "$($problems.Count) project(s) could not be scanned:"
-    foreach ($problem in $problems) {
+    foreach ($problem in $problems)
+    {
         $name = if ($problem.PSObject.Properties.Name -contains 'project') { Split-Path -Leaf $problem.project } else { '?' }
         Write-Host "  [$($problem.level)] $name - $($problem.text)"
     }
@@ -92,26 +104,32 @@ function Assert-NoProblems($report) {
 
 # `dotnet package list` reports a vulnerability once per project/framework/package, so the
 # same advisory shows up many times. Flatten to one row each so we can group and count.
-function Get-Findings($report) {
+function Get-Findings($report)
+{
     $rows = [System.Collections.Generic.List[object]]::new()
-    foreach ($project in @($report.projects)) {
+    foreach ($project in @($report.projects))
+    {
         $name = [System.IO.Path]::GetFileNameWithoutExtension($project.path)
         # A project with nothing to report has no 'frameworks' member at all.
         $frameworks = if ($project.PSObject.Properties.Name -contains 'frameworks') { @($project.frameworks) } else { @() }
-        foreach ($framework in $frameworks) {
-            foreach ($kind in 'topLevelPackages', 'transitivePackages') {
+        foreach ($framework in $frameworks)
+        {
+            foreach ($kind in 'topLevelPackages', 'transitivePackages')
+            {
                 if ($framework.PSObject.Properties.Name -notcontains $kind) { continue }
-                foreach ($package in @($framework.$kind)) {
+                foreach ($package in @($framework.$kind))
+                {
                     if ($package.PSObject.Properties.Name -notcontains 'vulnerabilities') { continue }
-                    foreach ($vulnerability in @($package.vulnerabilities)) {
+                    foreach ($vulnerability in @($package.vulnerabilities))
+                    {
                         $rows.Add([pscustomobject]@{
-                            Project   = $name
-                            Framework = $framework.framework
-                            Package   = $package.id
-                            Version   = $package.resolvedVersion
-                            Severity  = $vulnerability.severity
-                            Advisory  = $vulnerability.advisoryurl
-                        })
+                                Project   = $name
+                                Framework = $framework.framework
+                                Package   = $package.id
+                                Version   = $package.resolvedVersion
+                                Severity  = $vulnerability.severity
+                                Advisory  = $vulnerability.advisoryurl
+                            })
                     }
                 }
             }
@@ -121,7 +139,8 @@ function Get-Findings($report) {
     return , $rows
 }
 
-function Write-Findings([string] $heading, $findings) {
+function Write-Findings([string] $heading, $findings)
+{
     Write-Host ''
     Write-Host $heading
     $findings |
@@ -141,35 +160,42 @@ $findings = Get-Findings $report
 $matched = @{}
 $allowed = [System.Collections.Generic.List[object]]::new()
 $blocking = [System.Collections.Generic.List[object]]::new()
-foreach ($finding in $findings) {
+foreach ($finding in $findings)
+{
     $entry = $allowlist | Where-Object { $_.advisory -eq $finding.Advisory -and $_.package -eq $finding.Package } | Select-Object -First 1
-    if ($entry) {
+    if ($entry)
+    {
         $matched["$($entry.advisory)|$($entry.package)"] = $true
         $allowed.Add($finding)
     }
-    else {
+    else
+    {
         $blocking.Add($finding)
     }
 }
 
 Write-Host "Scanned $(@($report.projects).Count) projects; $($findings.Count) vulnerability findings."
 
-if ($allowed.Count -gt 0) {
+if ($allowed.Count -gt 0)
+{
     Write-Findings "Allowlisted ($($allowed.Count) findings) - see $(Split-Path -Leaf $AllowlistPath) for the reasoning:" $allowed
 }
 
 # An entry that matches nothing is stale - the finding it covered is gone. Report it so the
 # allowlist does not rot, but do not fail on it: fixing a vulnerability must never break CI.
 $stale = $allowlist | Where-Object { -not $matched.ContainsKey("$($_.advisory)|$($_.package)") }
-if ($stale) {
+if ($stale)
+{
     Write-Host ''
     Write-Host '::warning::Stale allowlist entries - these no longer match any finding and should be removed:'
-    foreach ($entry in $stale) {
+    foreach ($entry in $stale)
+    {
         Write-Host "  $($entry.package) $($entry.advisory)"
     }
 }
 
-if ($blocking.Count -eq 0) {
+if ($blocking.Count -eq 0)
+{
     Write-Host ''
     Write-Host 'No vulnerable packages outside the allowlist.'
     exit 0
