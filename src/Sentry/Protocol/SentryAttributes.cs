@@ -108,6 +108,11 @@ internal class SentryAttributes : Dictionary<string, SentryAttribute>, ISentryJs
             SetAttribute("sentry.release", release);
         }
 
+        if (defaults.ServerName is { } serverName)
+        {
+            SetAttribute("server.address", serverName);
+        }
+
         sdk ??= defaults.GetEffectiveSdk(scope);
         if (sdk.Name is { } name)
         {
@@ -116,18 +121,6 @@ internal class SentryAttributes : Dictionary<string, SentryAttribute>, ISentryJs
         if (sdk.Version is { } version)
         {
             SetAttribute("sentry.sdk.version", version);
-        }
-    }
-
-    internal void SetServerAddress(SentryOptions options)
-    {
-        if (!string.IsNullOrEmpty(options.ServerName))
-        {
-            SetAttribute("server.address", options.ServerName!);
-        }
-        else if (options.DataCollectionResolver.AttachServerNameWithLegacyPiiGate)
-        {
-            SetAttribute("server.address", Environment.MachineName);
         }
     }
 

@@ -163,8 +163,6 @@ public sealed partial class SentryLog
             }
         }
 
-        Attributes.SetServerAddress(options);
-
         // User Attributes
         if (scope?.User is { } user)
         {
