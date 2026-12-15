@@ -76,7 +76,7 @@ public class GlobalSessionManagerTests
         var sut = _fixture.GetSut();
 
         var filePath = Path.Combine(
-#if ANDROID || __IOS__
+#if ANDROID || (__IOS__ && !__MACCATALYST__)
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
 #else
             _fixture.Options.CacheDirectoryPath!,

@@ -55,7 +55,7 @@ internal class InstallationIdHelper(SentryOptions options)
 
         try
         {
-#if ANDROID || __IOS__
+#if ANDROID || (__IOS__ && !__MACCATALYST__)
             // The OS can empty the cache directory, which would give the same user a new installation ID
             var rootPath = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
 #else
