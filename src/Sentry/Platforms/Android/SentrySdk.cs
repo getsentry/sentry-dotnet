@@ -149,6 +149,7 @@ public static partial class SentrySdk
             o.AttachThreads = options.Native.AttachThreads;
             o.ConnectionTimeoutMillis = (int)options.Native.ConnectionTimeout.TotalMilliseconds;
             o.EnableNdk = options.Native.EnableNdk;
+            o.EnableScopePersistence = options.Native.EnableScopePersistence;
             o.EnableShutdownHook = options.Native.EnableShutdownHook;
             o.EnableUncaughtExceptionHandler = options.Native.EnableUncaughtExceptionHandler;
             o.ProfilesSampleRate = (JavaDouble?)options.Native.ProfilesSampleRate;

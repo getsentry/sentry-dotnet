@@ -80,6 +80,9 @@ pwsh scripts/device-test.ps1 ios
 
 # Format code
 dotnet format Sentry.slnx --no-restore --exclude ./modules --exclude ./**/*OptionsSetup.cs --exclude ./test/Sentry.Tests/AttributeReaderTests.cs
+
+# Format PowerShell and shell scripts (Allman braces; needs shfmt)
+pwsh scripts/format-scripts.ps1
 ```
 
 ### Before you're done
@@ -312,7 +315,7 @@ foreach (var item in envelope.Items)
 internal static SentryStackFrame ParseNativeAOTToString(string info)
 ```
 
-(that last one is real, from `src/Sentry/Internal/DebugStackTrace.cs` — it records an upstream
+(that last one is real, from `src/Sentry/Internal/DebugStackTrace.NativeAot.cs` — it records an upstream
 runtime limitation the code itself can't convey.)
 
 **This applies to the library, not to `samples/`.** Samples are documentation: people read them

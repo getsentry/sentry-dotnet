@@ -1,3 +1,5 @@
+using System.Diagnostics;
+
 namespace Sentry.Maui.Internal;
 
 internal static class Extensions
@@ -28,7 +30,7 @@ internal static class Extensions
 
         addExtraData?.Invoke(data);
 
-        var message = sender != null ? $"{sender.ToStringOrTypeName()}.{eventName}" : eventName;
+        var message = sender != null ? $"{sender.GetTypeDisplayName()}.{eventName}" : eventName;
         hub.AddBreadcrumb(message, category, type, data, level);
     }
 
@@ -42,7 +44,7 @@ internal static class Extensions
             return;
         }
 
-        var typeName = element.ToStringOrTypeName();
+        var typeName = element.GetTypeDisplayName();
         var prefix = (property ?? typeName) + ".";
 
         if (property != null)
@@ -70,16 +72,15 @@ internal static class Extensions
             data.Add(prefix + nameof(ITitledElement.Title), title);
         }
 
-        if (options.IncludeTextInBreadcrumbs && element is IText { Text: { } text })
+        if (options.IncludeTextInBreadcrumbs && element is not ITextInput and IText { Text: { } text })
         {
             data.Add(prefix + nameof(IText.Text), text);
         }
     }
 
-    public static string ToStringOrTypeName(this object o)
+    public static string GetTypeDisplayName(this object o)
     {
-        var t = o.GetType();
-        var s = o.ToString();
-        return s == null || s == t.FullName ? t.Name : s;
+        var type = o.GetType();
+        return type.IsGenericType ? TypeNameHelper.GetTypeDisplayName(type, fullName: false) : type.Name;
     }
 }

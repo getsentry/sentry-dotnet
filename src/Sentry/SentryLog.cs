@@ -163,16 +163,6 @@ public sealed partial class SentryLog
             }
         }
 
-        // Server Attributes
-        if (!string.IsNullOrEmpty(options.ServerName))
-        {
-            SetAttribute("server.address", options.ServerName!);
-        }
-        else if (options.DataCollectionResolver.AttachServerNameWithLegacyPiiGate)
-        {
-            SetAttribute("server.address", Environment.MachineName);
-        }
-
         // User Attributes
         if (scope?.User is { } user)
         {

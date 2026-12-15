@@ -157,6 +157,54 @@ public class RuntimeMarshalManagedExceptionIntegrationTests
     }
 
     [Fact]
+    public void Handle_FlushThrows_StillAbortsAndIgnoresSigabrt()
+    {
+        _fixture.Hub.FlushAsync(Arg.Any<TimeSpan>()).Returns<Task>(_ => throw new ThreadStateException());
+        var sut = _fixture.GetSut();
+        sut.Register(_fixture.Hub, SentryOptions);
+        var args = new MarshalManagedExceptionEventArgs { Exception = new Exception(), ExceptionMode = MarshalManagedExceptionMode.Default };
+
+        sut.Handle(this, args);
+
+        _fixture.Hub.Received(1).CaptureEvent(Arg.Any<SentryEvent>());
+        Assert.Equal(MarshalManagedExceptionMode.Abort, args.ExceptionMode);
+        _fixture.Runtime.Received(1).IgnoreNextSignal(6);
+    }
+
+    [Fact]
+    public void Handle_FlushInProgress_WaitsForFlushToComplete()
+    {
+        var flushed = false;
+        _fixture.Hub.FlushAsync(Arg.Any<TimeSpan>()).Returns(_ => Task.Run(async () =>
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(200));
+            Volatile.Write(ref flushed, true);
+        }));
+        var sut = _fixture.GetSut();
+        sut.Register(_fixture.Hub, SentryOptions);
+
+        sut.Handle(this, new MarshalManagedExceptionEventArgs { Exception = new Exception() });
+
+        Assert.True(Volatile.Read(ref flushed));
+    }
+
+    [Fact]
+    public async Task Handle_FlushNeverCompletes_ReturnsAfterFlushTimeout()
+    {
+        _fixture.Hub.FlushAsync(Arg.Any<TimeSpan>()).Returns(new TaskCompletionSource().Task);
+        var options = new SentryOptions { FlushTimeout = TimeSpan.FromMilliseconds(200) };
+        var sut = _fixture.GetSut();
+        sut.Register(_fixture.Hub, options);
+        var args = new MarshalManagedExceptionEventArgs { Exception = new Exception() };
+
+        var stopwatch = Stopwatch.StartNew();
+        await Task.Run(() => sut.Handle(this, args)).WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.True(stopwatch.Elapsed >= options.FlushTimeout);
+        Assert.Equal(MarshalManagedExceptionMode.Abort, args.ExceptionMode);
+    }
+
+    [Fact]
     public void Handle_NoException_DoesNotIgnoreSigabrt()
     {
         var sut = _fixture.GetSut();

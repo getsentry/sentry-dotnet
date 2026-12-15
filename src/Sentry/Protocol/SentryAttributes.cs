@@ -108,6 +108,11 @@ internal class SentryAttributes : Dictionary<string, SentryAttribute>, ISentryJs
             SetAttribute("sentry.release", release);
         }
 
+        if (defaults.ServerName is { } serverName)
+        {
+            SetAttribute("server.address", serverName);
+        }
+
         sdk ??= defaults.GetEffectiveSdk(scope);
         if (sdk.Name is { } name)
         {

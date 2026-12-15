@@ -1,4 +1,5 @@
 #nullable enable
+#pragma warning disable CS0618
 
 namespace Sentry.Tests;
 
@@ -163,6 +164,77 @@ public partial class SentryMetricEmitterTests : IDisposable
         entry.Exception.Should().BeOfType<InvalidOperationException>();
         entry.Args.Should().BeEmpty();
         _fixture.ClientReportRecorder.Received(1).RecordDiscardedEvent(DiscardReason.CallbackError, DataCategory.TraceMetric);
+    }
+
+    [Fact]
+    public void Emit_OptionsServerName_SetsServerAddress()
+    {
+        _fixture.Options.ServerName = "my-server";
+        _fixture.Options.AttachServerName = false;
+
+        var metric = EmitAndCapture();
+
+        metric.TryGetAttribute<string>("server.address", out var serverAddress).Should().BeTrue();
+        serverAddress.Should().Be("my-server");
+    }
+
+    [Fact]
+    public void Emit_SendDefaultPii_SetsServerAddressToMachineName()
+    {
+        _fixture.Options.AttachServerName = true;
+        _fixture.Options.SendDefaultPii = true;
+
+        var metric = EmitAndCapture();
+
+        metric.TryGetAttribute<string>("server.address", out var serverAddress).Should().BeTrue();
+        serverAddress.Should().Be(Environment.MachineName);
+    }
+
+    [Fact]
+    public void Emit_AttachServerNameFalse_OmitsServerAddress()
+    {
+        _fixture.Options.AttachServerName = false;
+        _fixture.Options.SendDefaultPii = true;
+        _fixture.Options.ConfigureDataCollection();
+
+        var metric = EmitAndCapture();
+
+        metric.TryGetAttribute<string>("server.address", out _).Should().BeFalse();
+    }
+
+    [Fact]
+    public void Emit_NoServerNameNoPii_OmitsServerAddress()
+    {
+        var metric = EmitAndCapture();
+
+        metric.TryGetAttribute<string>("server.address", out _).Should().BeFalse();
+    }
+
+    [Fact]
+    public void Emit_ServerAddressAttribute_OverridesOptionsServerName()
+    {
+        _fixture.Options.ServerName = "options-server";
+
+        var metric = EmitAndCapture([new KeyValuePair<string, object>("server.address", "custom-server")]);
+
+        metric.TryGetAttribute<string>("server.address", out var serverAddress).Should().BeTrue();
+        serverAddress.Should().Be("custom-server");
+    }
+
+    private SentryMetric EmitAndCapture(KeyValuePair<string, object>[]? attributes = null)
+    {
+        SentryMetric captured = null!;
+        _fixture.Options.SetBeforeSendMetric((SentryMetric metric) =>
+        {
+            captured = metric;
+            return metric;
+        });
+
+        var metrics = _fixture.GetSut();
+        metrics.EmitCounter<int>("sentry_tests.sentry_trace_metrics_tests.counter", 1, attributes);
+        metrics.Flush();
+
+        return captured;
     }
 
     [Fact]

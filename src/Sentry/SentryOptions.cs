@@ -352,7 +352,7 @@ public class SentryOptions
     /// });
     /// options.AttachServerName = false;
     /// </code>
-    /// ASP.NET and ASP.NET Core apps ignore the last line, so their logs include the machine name, which
+    /// ASP.NET and ASP.NET Core apps ignore the last line, so their logs and metrics include the machine name, which
     /// <c>SendDefaultPii = false</c> left out.
     /// This still differs from <c>SendDefaultPii = false</c> in four ways. Failed HTTP request events include
     /// headers: <see cref="DataCollectionOptions.HttpHeaders"/> sets one behavior for those and for the headers of
@@ -446,7 +446,7 @@ public class SentryOptions
     /// <remarks>
     /// The default is <c>false</c> on Android and iOS, where the machine name is the name of the user's device, and
     /// <c>true</c> elsewhere. ASP.NET and ASP.NET Core apps ignore it and behave as if it were <c>true</c>. Until
-    /// <see cref="ConfigureDataCollection()"/> is called, events and logs only include it when
+    /// <see cref="ConfigureDataCollection()"/> is called, events, logs and metrics only include it when
     /// <see cref="SendDefaultPii"/> is also <c>true</c>, except for ASP.NET Core events and ASP.NET request events.
     /// </remarks>
 #if ANDROID || IOS
@@ -995,8 +995,21 @@ public class SentryOptions
 
     /// <summary>
     /// Path to the root directory used for storing events locally for resilience.
-    /// If set to <i>null</i>, caching will not be used.
+    /// If set to <i>null</i>, managed event caching will not be used.
     /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Defaults to the app's cache directory on Android, iOS and Mac Catalyst, and in MAUI apps on any platform.
+    /// Otherwise it defaults to <i>null</i>.
+    /// </para>
+    /// <para>
+    /// In Native AOT apps on Windows, Linux and macOS, native crashes are always stored on disk so that they can be
+    /// sent the next time the app starts. They are stored in a <c>SentryNative</c> subdirectory of this path or, if
+    /// this is <i>null</i>, in <c>.sentry-native</c> under the current working directory. On macOS, that can trigger
+    /// a permission prompt if the working directory is in a protected folder such as Documents. Setting this path
+    /// avoids that, but also enables caching for managed events.
+    /// </para>
+    /// </remarks>
     public string? CacheDirectoryPath { get; set; }
 
     /// <summary>
@@ -1069,6 +1082,7 @@ public class SentryOptions
     /// The trade off here is: Ensure a crash that happens during app start is sent to Sentry
     /// even though that might slow down the app start. If set to false, the app might crash
     /// too quickly, before Sentry can capture the cached error in the background.
+    /// Initialization resumes before the timeout if the network is offline or sending fails.
     /// </remarks>
     public TimeSpan InitCacheFlushTimeout { get; set; } = TimeSpan.FromSeconds(1);
 
@@ -1608,8 +1622,13 @@ public class SentryOptions
         var reader = new Lazy<IAndroidAssemblyReader?>(() => AndroidHelpers.GetAndroidAssemblyReader(DiagnosticLogger));
         AssemblyReader = name => reader.Value?.TryReadAssembly(name);
 
+        CacheDirectoryPath = global::Android.App.Application.Context.CacheDir?.AbsolutePath;
 #elif __IOS__
         Native = new NativeOptions(this);
+
+        CacheDirectoryPath = Foundation.NSSearchPath
+            .GetDirectories(Foundation.NSSearchPathDirectory.CachesDirectory, Foundation.NSSearchPathDomain.User)
+            .FirstOrDefault();
 #endif
 
         InAppExclude = GetDefaultInAppExclude();

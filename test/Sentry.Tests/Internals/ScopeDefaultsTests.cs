@@ -12,6 +12,7 @@ public class ScopeDefaultsTests
             Release = "options-release",
             Distribution = "options-dist",
             Environment = "options-environment",
+            ServerName = "options-server",
             DefaultTags = { ["key"] = "value" }
         };
 
@@ -20,7 +21,27 @@ public class ScopeDefaultsTests
         sut.Release.Should().Be("options-release");
         sut.Distribution.Should().Be("options-dist");
         sut.Environment.Should().Be("options-environment");
+        sut.ServerName.Should().Be("options-server");
         sut.Tags.Should().Equal(new Dictionary<string, string> { ["key"] = "value" });
+    }
+
+    [Fact]
+    public void Ctor_AttachServerNameWithDataCollection_UsesMachineName()
+    {
+        var options = new SentryOptions { AttachServerName = true };
+        options.ConfigureDataCollection();
+
+        var sut = new ScopeDefaults(options);
+
+        sut.ServerName.Should().Be(Environment.MachineName);
+    }
+
+    [Fact]
+    public void Ctor_DefaultOptions_NoServerName()
+    {
+        var sut = new ScopeDefaults(new SentryOptions());
+
+        sut.ServerName.Should().BeNull();
     }
 
     [Fact]
@@ -39,13 +60,15 @@ public class ScopeDefaultsTests
     [Fact]
     public void Ctor_OptionsChangedAfterwards_KeepsOriginalValues()
     {
-        var options = new SentryOptions { Release = "original", DefaultTags = { ["key"] = "original" } };
+        var options = new SentryOptions { Release = "original", ServerName = "original", DefaultTags = { ["key"] = "original" } };
         var sut = new ScopeDefaults(options);
 
         options.Release = "changed";
+        options.ServerName = "changed";
         options.DefaultTags["key"] = "changed";
 
         sut.Release.Should().Be("original");
+        sut.ServerName.Should().Be("original");
         sut.Tags["key"].Should().Be("original");
     }
 

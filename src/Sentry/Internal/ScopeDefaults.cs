@@ -12,6 +12,7 @@ internal sealed class ScopeDefaults
         Release = ResolveRelease(options);
         Distribution = options.Distribution ?? GetPlatformDefaultDistribution();
         Environment = options.SettingLocator.GetEnvironment();
+        ServerName = ResolveServerName(options);
         Sdk = CreateSdk(options.Sdk);
         Tags = new Dictionary<string, string>(options.DefaultTags);
         Contexts = CreateContexts();
@@ -22,6 +23,8 @@ internal sealed class ScopeDefaults
     public string? Distribution { get; }
 
     public string Environment { get; }
+
+    public string? ServerName { get; }
 
     public SdkVersion Sdk { get; }
 
@@ -97,6 +100,16 @@ internal sealed class ScopeDefaults
         }
 #endif
         return options.SettingLocator.GetRelease();
+    }
+
+    private static string? ResolveServerName(SentryOptions options)
+    {
+        if (!string.IsNullOrEmpty(options.ServerName))
+        {
+            return options.ServerName;
+        }
+
+        return options.DataCollectionResolver.AttachServerNameWithLegacyPiiGate ? System.Environment.MachineName : null;
     }
 
     private static string? GetPlatformDefaultDistribution()
