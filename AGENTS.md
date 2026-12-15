@@ -104,18 +104,19 @@ touches public API, and commit it deliberately.
 For a full Release-mode build and test — what CI runs — use `./build.sh` (`./build.cmd` on
 Windows).
 
-### Review your change before opening a PR
+### Review your change before marking the PR ready
 
 A green build and test run doesn't show that the tests would catch a regression, or that what you
-wrote about the change is true. Before opening a PR, review the diff against this list. Do it in a
-fresh session or subagent that sees only the diff, so the review isn't anchored on the reasoning
-that produced the change.
+wrote about the change is true. Before marking a PR ready for review, review the diff against this
+list. Do it in a fresh session or subagent that has the repo and the PR description, but not the
+conversation that produced the change, so the review isn't anchored on that reasoning.
 
 1. **Prove each test can fail.** Break each behaviour the change adds (revert the fix, drop a guard,
    swap an order) and check that a test fails. Drop tests that can't fail. Where the test host
    differs from production (`TestServer` vs Kestrel, substitutes vs a real `Hub`, `WebHostBuilder`
    vs the generic host), test on the real one. The Mutation Testing check only makes simple edits
-   to changed C# lines, and none to MSBuild targets or scripts.
+   to changed C# lines. It runs on Linux without the mobile targets, so it never mutates Android,
+   iOS or Mac Catalyst code, and it doesn't touch MSBuild targets or scripts.
 2. **Check every claim.** Run the sample a README describes, and read the code behind each doc
    comment, changelog line and claim in the PR description. Write `cref`s without an ID prefix
    such as `M:`, so the compiler checks them.
