@@ -96,10 +96,8 @@ internal static class SentryAISpanEnricher
         SentryAIOptions aiOptions, SentryOptions? sentryOptions)
     {
         var recordOutputs = aiOptions.Experimental.ShouldRecordOutputs(sentryOptions);
-        // Under FunctionInvokingChatClient, every chat call of the tool loop reports to the same invoke_agent span,
-        // so we add to the usage it already has
-        var inputTokenCount = GetTokenCount(span, SentryAIConstants.SpanAttributes.UsageInputTokens);
-        var outputTokenCount = GetTokenCount(span, SentryAIConstants.SpanAttributes.UsageOutputTokens);
+        long inputTokenCount = 0;
+        long outputTokenCount = 0;
         var finalText = new StringBuilder();
 
         foreach (var message in messages)
@@ -137,9 +135,15 @@ internal static class SentryAISpanEnricher
             span.SetData(SentryAIConstants.SpanAttributes.ResponseText, finalText.ToString());
         }
 
-        span.SetData(SentryAIConstants.SpanAttributes.UsageInputTokens, inputTokenCount);
-        span.SetData(SentryAIConstants.SpanAttributes.UsageOutputTokens, outputTokenCount);
-        span.SetData(SentryAIConstants.SpanAttributes.UsageTotalTokens, inputTokenCount + outputTokenCount);
+        // Every chat call of a tool loop adds to its invoke_agent span, and tools can make those calls in parallel
+        lock (span)
+        {
+            inputTokenCount += GetTokenCount(span, SentryAIConstants.SpanAttributes.UsageInputTokens);
+            outputTokenCount += GetTokenCount(span, SentryAIConstants.SpanAttributes.UsageOutputTokens);
+            span.SetData(SentryAIConstants.SpanAttributes.UsageInputTokens, inputTokenCount);
+            span.SetData(SentryAIConstants.SpanAttributes.UsageOutputTokens, outputTokenCount);
+            span.SetData(SentryAIConstants.SpanAttributes.UsageTotalTokens, inputTokenCount + outputTokenCount);
+        }
     }
 
     private static long GetTokenCount(ISpan span, string key) =>

@@ -31,7 +31,8 @@ BeforeAll {
 
     function GetAndroidTpv($framework)
     {
-        switch ($framework) {
+        switch ($framework)
+        {
             'net10.0' { return '36.0' }  # matches PreviousAndroidTfm (net10.0-android36.0)
             'net11.0' { return '37.0' }  # matches LatestAndroidTfm (net11.0-android37.0)
             default { throw "Unsupported framework '$framework' for Android target platform version." }
@@ -40,7 +41,8 @@ BeforeAll {
 
     function GetIosTpv($framework)
     {
-        switch ($framework) {
+        switch ($framework)
+        {
             'net10.0' { return '26' }     # matches PreviousIosTfm / PreviousMacCatalystTfm
             'net11.0' { return '27.2' }   # matches LatestIosTfm / LatestMacCatalystTfm
             default { throw "Unsupported framework '$framework' for iOS target platform version." }
@@ -125,7 +127,7 @@ BeforeAll {
         $cliArgs = $sentryCLIv4 ? @('/p:SentryCLIUploadOptions=--json') : @()
 
         $result = Invoke-SentryServer {
-            Param([string]$url)
+            param([string]$url)
             Write-Host "::group::${action}ing $project"
             try
             {
@@ -278,7 +280,7 @@ BeforeAll {
 
         if ($type -eq 'maui')
         {
-                            @"
+            @"
 <Project>
   <PropertyGroup>
       <SentryUploadAndroidProguardMapping>true</SentryUploadAndroidProguardMapping>

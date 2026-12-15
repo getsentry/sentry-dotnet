@@ -70,7 +70,7 @@ internal static class Extensions
             data.Add(prefix + nameof(ITitledElement.Title), title);
         }
 
-        if (options.IncludeTextInBreadcrumbs && element is IText { Text: { } text })
+        if (options.IncludeTextInBreadcrumbs && element is not ITextInput and IText { Text: { } text })
         {
             data.Add(prefix + nameof(IText.Text), text);
         }

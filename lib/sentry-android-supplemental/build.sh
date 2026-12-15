@@ -8,7 +8,7 @@ fi
 
 echo "Starting Java Build"
 echo "Using Java SDK at $JAVA_HOME_21"
-pushd "$(dirname "$0")" > /dev/null
+pushd "$(dirname "$0")" >/dev/null
 
 # create the output directories if they don't exist
 mkdir -p obj
@@ -24,5 +24,5 @@ find obj bin -mindepth 1 -delete
 cd obj
 "$JAVA_HOME_21/bin/jar" -cvf ../bin/sentry-android-supplemental.jar *
 
-popd > /dev/null
+popd >/dev/null
 echo "Java Build Complete"

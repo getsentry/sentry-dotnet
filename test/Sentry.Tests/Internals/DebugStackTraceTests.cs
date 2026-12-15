@@ -130,6 +130,19 @@ public partial class DebugStackTraceTests
     }
 
     [Fact]
+    public void GetManagedModuleDebugImage_NoLocationAndNoAssemblyReader_DoesNotReadFromDisk()
+    {
+        var fileSystem = Substitute.For<IFileSystem>();
+        fileSystem.FileExists(Arg.Any<string>()).Returns(true);
+        _fixture.SentryOptions.FileSystem = fileSystem;
+
+        var debugImage = DebugStackTrace.GetManagedModuleDebugImage(new StubModule("<Unknown>", "Foo.dll"), _fixture.SentryOptions);
+
+        debugImage.Should().BeNull();
+        fileSystem.DidNotReceiveWithAnyArgs().FileExists(default!);
+    }
+
+    [Fact]
     public void MergeDebugImages_Empty()
     {
         var sut = _fixture.GetSut();
@@ -247,6 +260,31 @@ public partial class DebugStackTraceTests
         Assert.Null(frame.Module);
         Assert.Null(frame.Function);
         Assert.Null(frame.Package);
+    }
+
+    [Fact]
+    public void CreateFrame_NoMethodAndNoNativeImage_ReturnsNull()
+    {
+        var sut = _fixture.GetSut();
+
+        var frame = sut.CreateFrame(new StubNativeAOTStackFrame { NativeImage = false });
+
+        frame.Should().BeNull();
+    }
+
+    [Fact]
+    public void CreateFrame_ForNativeAOT_AddsEachNativeDebugImageOnce()
+    {
+        var debugImage = new DebugImage { ImageAddress = 0x1000, CodeFile = "native.so" };
+        var sut = _fixture.GetSut();
+        sut.NativeDebugImages = new() { [0x1000] = debugImage };
+
+        sut.CreateFrame(new StubNativeAOTStackFrame { ImageBase = 0x1000, IP = 0x1010 });
+        sut.CreateFrame(new StubNativeAOTStackFrame { ImageBase = 0x1000, IP = 0x1020 });
+        var evt = new SentryEvent();
+        sut.MergeDebugImagesInto(evt);
+
+        evt.DebugImages.Should().ContainSingle().Which.Should().BeSameAs(debugImage);
     }
 
 #if NET9_0_OR_GREATER
@@ -420,6 +458,7 @@ public partial class DebugStackTraceTests
         internal int LineNumber;
         internal nint ImageBase;
         internal nint IP;
+        internal bool NativeImage = true;
 #if NET9_0_OR_GREATER
         internal DiagnosticMethodInfo? DiagnosticMethodInfo;
 #endif
@@ -444,7 +483,7 @@ public partial class DebugStackTraceTests
 
         public nint GetNativeIP() => IP;
 
-        public bool HasNativeImage() => true;
+        public bool HasNativeImage() => NativeImage;
 
         public override string ToString()
         {

@@ -162,15 +162,22 @@ internal static class SentryAttributeSerializer
 
             logger?.LogWarning("Type 'nuint' (unsigned platform-dependent integer) is not supported by Sentry-Attributes due to possible overflows on 64-bit processes. Using 'ToString' and type=string. Please use a supported numeric type instead. To suppress this message, convert the value of this Attribute to type string explicitly.");
         }
-        else if (value is float single)
+        else if (value is float single && !float.IsNaN(single) && !float.IsInfinity(single))
         {
             writer.WriteNumber("value", single);
             writer.WriteString("type", "double");
         }
-        else if (value is double @double)
+        else if (value is double @double && !double.IsNaN(@double) && !double.IsInfinity(@double))
         {
             writer.WriteNumber("value", @double);
             writer.WriteString("type", "double");
+        }
+        else if (value is float or double)
+        {
+            writer.WriteString("value", ((IFormattable)value).ToString(null, NumberFormatInfo.InvariantInfo));
+            writer.WriteString("type", "string");
+
+            logger?.LogWarning("Non-finite value '{0}' is not supported by Sentry-Attributes of type double. Using 'ToString' and type=string. To suppress this message, convert the value of this Attribute to type string explicitly.", value);
         }
         else if (value is decimal @decimal)
         {
