@@ -63,18 +63,7 @@ internal class MainSentryEventProcessor : ISentryEventProcessor, ISdkProcessor
 
         AddMemoryInfo(@event.Contexts);
         AddThreadPoolInfo(@event.Contexts);
-        if (@event.ServerName == null)
-        {
-            // Value set on the options take precedence over device name.
-            if (!string.IsNullOrEmpty(_options.ServerName))
-            {
-                @event.ServerName = _options.ServerName;
-            }
-            else if (_options.DataCollectionResolver.AttachServerNameWithLegacyPiiGate)
-            {
-                @event.ServerName = Environment.MachineName;
-            }
-        }
+        @event.ServerName ??= _options.ScopeDefaults.ServerName;
 
         @event.Level ??= SentryLevel.Error;
 
