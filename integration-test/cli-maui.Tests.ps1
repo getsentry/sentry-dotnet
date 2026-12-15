@@ -65,20 +65,20 @@ Describe 'MAUI (<framework>)' -ForEach @(
         $result = RunDotnetWithSentryCLI 'build' 'maui-app' $True $True "$framework-android$androidTpv"
         Write-Host "UploadedDebugFiles: $($result.UploadedDebugFiles() | Out-String)"
         UploadedFiles $result | Should -Be @(WithSourceBundle @(
-            '/proguard/a5fb4278-bcb5-4464-8585-d811dc3c3959.txt',
-            'libsentry-android.so',
-            'libsentry.so',
-            'libsentrysupplemental.so',
-            # .NET 11 splits the debug symbols into a separate .dbg.so
-            'libxamarin-app.dbg.so',
-            'libxamarin-app.so',
-            'maui-app.pdb'
-        ) @(
-            'maui-app.pdb'
-            # Sentry CLI 4 also bundles sources for Sentry's native libraries: all of them on Linux, only this one elsewhere
-            'libsentrysupplemental.so'
-            if ($IsLinux) { 'libsentry-android.so', 'libsentry.so' }
-        ))
+                '/proguard/a5fb4278-bcb5-4464-8585-d811dc3c3959.txt',
+                'libsentry-android.so',
+                'libsentry.so',
+                'libsentrysupplemental.so',
+                # .NET 11 splits the debug symbols into a separate .dbg.so
+                'libxamarin-app.dbg.so',
+                'libxamarin-app.so',
+                'maui-app.pdb'
+            ) @(
+                'maui-app.pdb'
+                # Sentry CLI 4 also bundles sources for Sentry's native libraries: all of them on Linux, only this one elsewhere
+                'libsentrysupplemental.so'
+                if ($IsLinux) { 'libsentry-android.so', 'libsentry.so' }
+            ))
         # The exact count differs per SDK version (went from 23 to 25 in .NET 11)
         # So only assert it's non-zero (same as we do for iOS)
         $nonZeroNumberRegex = '[1-9][0-9]*';
@@ -125,30 +125,30 @@ Describe 'MAUI (<framework>)' -ForEach @(
         $result = RunDotnetWithSentryCLI 'build' 'maui-app' $True $True "$framework-ios$iosTpv"
         Write-Host "UploadedDebugFiles: $($result.UploadedDebugFiles() | Out-String)"
         UploadedFiles $result | Should -Be @(WithSourceBundle @(
-            'libclrjit.dylib',
-            'libcoreclr.dylib',
-            'libmscordaccore.dylib',
-            'libmscordbi.dylib',
-            'libSystem.Globalization.Native.dylib',
-            'libSystem.IO.Compression.Native.dylib',
-            'libSystem.Native.dylib',
-            'libSystem.Net.Security.Native.dylib',
-            'libSystem.Security.Cryptography.Native.Apple.dylib',
-            'libxamarin-dotnet-coreclr-debug.dylib',
-            'libxamarin-dotnet-coreclr.dylib',
-            'libxamarin-dotnet-debug.dylib',
-            'libxamarin-dotnet.dylib',
-            'maui-app',
-            'maui-app.pdb',
-            'maui-app.r2r',
-            'Microsoft.iOS.pdb',
-            'Microsoft.Maui.Controls.pdb',
-            'Microsoft.Maui.Controls.Xaml.pdb',
-            'Microsoft.Maui.Essentials.pdb',
-            'Microsoft.Maui.Graphics.pdb',
-            'Microsoft.Maui.pdb',
-            'SentryObjC'
-        ) 'maui-app.pdb')
+                'libclrjit.dylib',
+                'libcoreclr.dylib',
+                'libmscordaccore.dylib',
+                'libmscordbi.dylib',
+                'libSystem.Globalization.Native.dylib',
+                'libSystem.IO.Compression.Native.dylib',
+                'libSystem.Native.dylib',
+                'libSystem.Net.Security.Native.dylib',
+                'libSystem.Security.Cryptography.Native.Apple.dylib',
+                'libxamarin-dotnet-coreclr-debug.dylib',
+                'libxamarin-dotnet-coreclr.dylib',
+                'libxamarin-dotnet-debug.dylib',
+                'libxamarin-dotnet.dylib',
+                'maui-app',
+                'maui-app.pdb',
+                'maui-app.r2r',
+                'Microsoft.iOS.pdb',
+                'Microsoft.Maui.Controls.pdb',
+                'Microsoft.Maui.Controls.Xaml.pdb',
+                'Microsoft.Maui.Essentials.pdb',
+                'Microsoft.Maui.Graphics.pdb',
+                'Microsoft.Maui.pdb',
+                'SentryObjC'
+            ) 'maui-app.pdb')
         UploadedPdbsNotMatching $result (AppBundleAssemblies "$framework-ios$iosTpv") | Should -BeNullOrEmpty
         # The specific number of debug information files seems to change with different SDK - so we just check for non-zero
         $nonZeroNumberRegex = '[1-9][0-9]*';
@@ -162,30 +162,30 @@ Describe 'MAUI (<framework>)' -ForEach @(
         $result = RunDotnetWithSentryCLI 'build' 'maui-app' $True $True "$framework-maccatalyst$iosTpv"
         Write-Host "UploadedDebugFiles: $($result.UploadedDebugFiles() | Out-String)"
         UploadedFiles $result | Should -Be @(WithSourceBundle @(
-            'libclrjit.dylib',
-            'libcoreclr.dylib',
-            'libmscordaccore.dylib',
-            'libmscordbi.dylib',
-            'libSystem.Globalization.Native.dylib',
-            'libSystem.IO.Compression.Native.dylib',
-            'libSystem.Native.dylib',
-            'libSystem.Net.Security.Native.dylib',
-            'libSystem.Security.Cryptography.Native.Apple.dylib',
-            'libxamarin-dotnet-coreclr-debug.dylib',
-            'libxamarin-dotnet-coreclr.dylib',
-            'libxamarin-dotnet-debug.dylib',
-            'libxamarin-dotnet.dylib',
-            'maui-app',
-            'maui-app.pdb',
-            'maui-app.r2r.dylib',
-            'Microsoft.MacCatalyst.pdb',
-            'Microsoft.Maui.Controls.pdb',
-            'Microsoft.Maui.Controls.Xaml.pdb',
-            'Microsoft.Maui.Essentials.pdb',
-            'Microsoft.Maui.Graphics.pdb',
-            'Microsoft.Maui.pdb',
-            'SentryObjC'
-        ) 'maui-app.pdb')
+                'libclrjit.dylib',
+                'libcoreclr.dylib',
+                'libmscordaccore.dylib',
+                'libmscordbi.dylib',
+                'libSystem.Globalization.Native.dylib',
+                'libSystem.IO.Compression.Native.dylib',
+                'libSystem.Native.dylib',
+                'libSystem.Net.Security.Native.dylib',
+                'libSystem.Security.Cryptography.Native.Apple.dylib',
+                'libxamarin-dotnet-coreclr-debug.dylib',
+                'libxamarin-dotnet-coreclr.dylib',
+                'libxamarin-dotnet-debug.dylib',
+                'libxamarin-dotnet.dylib',
+                'maui-app',
+                'maui-app.pdb',
+                'maui-app.r2r.dylib',
+                'Microsoft.MacCatalyst.pdb',
+                'Microsoft.Maui.Controls.pdb',
+                'Microsoft.Maui.Controls.Xaml.pdb',
+                'Microsoft.Maui.Essentials.pdb',
+                'Microsoft.Maui.Graphics.pdb',
+                'Microsoft.Maui.pdb',
+                'SentryObjC'
+            ) 'maui-app.pdb')
         UploadedPdbsNotMatching $result (AppBundleAssemblies "$framework-maccatalyst$iosTpv") | Should -BeNullOrEmpty
     }
 }
