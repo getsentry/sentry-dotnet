@@ -51,8 +51,10 @@ public class SentryMauiOptions : SentryHostOptions
 
     /// <summary>
     /// Gets or sets whether elements that implement <see cref="IText"/>
-    /// (such as <see cref="Button"/>, <see cref="Label"/>, <see cref="Entry"/>, and others)
+    /// (such as <see cref="Button"/>, <see cref="Label"/>, and others)
     /// will have their text included on breadcrumbs.
+    /// Input controls that implement <see cref="ITextInput"/>, such as <see cref="Entry"/>,
+    /// <see cref="Editor"/>, and <see cref="SearchBar"/>, don't have their text included.
     /// Use caution when enabling, as such values may contain personally identifiable information (PII).
     /// The default is <c>false</c> (exclude).
     /// </summary>
