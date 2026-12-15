@@ -132,6 +132,7 @@ public static partial class SentrySdk
         nativeOptions.EnableAutoBreadcrumbTracking = options.Native.EnableAutoBreadcrumbTracking;
         nativeOptions.EnableAutoPerformanceTracing = options.Native.EnableAutoPerformanceTracing;
         nativeOptions.EnableCoreDataTracing = options.Native.EnableCoreDataTracing;
+        nativeOptions.EnableCrashHandler = options.Native.EnableCrashHandler;
         nativeOptions.EnableFileIOTracing = options.Native.EnableFileIOTracing;
         nativeOptions.EnableMemoryIntrospection = options.Native.EnableMemoryIntrospection;
         nativeOptions.EnableNetworkBreadcrumbs = options.Native.EnableNetworkBreadcrumbs;
