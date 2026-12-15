@@ -89,6 +89,7 @@ public class RequestDecompressionMiddlewareTests : IDisposable
         {
             _client.Dispose();
             _host.Dispose();
+            SentrySdk.Close();
             _sentry.Dispose();
         }
     }

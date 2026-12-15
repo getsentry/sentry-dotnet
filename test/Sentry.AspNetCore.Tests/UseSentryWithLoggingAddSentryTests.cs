@@ -3,7 +3,6 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using Sentry.AspNetCore.TestUtils;
 using Sentry.Extensions.Logging;
 
 namespace Sentry.AspNetCore.Tests;
@@ -213,11 +212,14 @@ public class UseSentryWithLoggingAddSentryTests : IDisposable
     [Fact]
     public void WebHostBuilderUseSentry_ClearProvidersInStartupThenLoggingAddSentry_CapturesEventOnce()
     {
-        using var host = TestServerHost.Start(web => web
+        // The legacy WebHostBuilder copies the services before Startup.ConfigureServices runs; the generic host doesn't
+#pragma warning disable ASPDEPR004, ASPDEPR008
+        using var server = new TestServer(new WebHostBuilder()
             .UseSentry((SentryAspNetCoreOptions options) => Configure(options))
             .UseStartup<ClearProvidersThenLoggingAddSentryStartup>());
+#pragma warning restore ASPDEPR004, ASPDEPR008
 
-        host.Services.GetRequiredService<ILoggerFactory>().CreateLogger("test_category").LogError("event");
+        server.Services.GetRequiredService<ILoggerFactory>().CreateLogger("test_category").LogError("event");
 
         _events.Should().ContainSingle();
     }
