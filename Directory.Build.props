@@ -48,7 +48,6 @@
   </PropertyGroup>
 
   <PropertyGroup>
-    <!-- Keep the Condition on this element: craft's release bump blanks a bare VersionSuffix tag. https://github.com/getsentry/sentry-dotnet/issues/5922 -->
     <VersionSuffix Condition="'$(Configuration)' != 'Release' And '$(VersionSuffix)' == ''">dev</VersionSuffix>
   </PropertyGroup>
 
