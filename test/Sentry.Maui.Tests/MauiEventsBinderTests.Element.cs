@@ -109,7 +109,7 @@ public partial class MauiEventsBinderTests
         var element = new MockElement("element");
         _fixture.Binder.HandleElementEvents(element);
 
-        var bindingContext = new Customer("Ann", "ann@example.com");
+        var bindingContext = new Group<Customer>("A", new Customer("Ann", "ann@example.com"));
 
         // Act
         element.BindingContext = bindingContext;
@@ -121,7 +121,7 @@ public partial class MauiEventsBinderTests
         Assert.Equal(MauiEventsBinder.SystemType, crumb.Type);
         Assert.Equal(MauiEventsBinder.RenderingCategory, crumb.Category);
         crumb.Data.Should().Contain($"{nameof(MockElement)}.Name", "element");
-        crumb.Data.Should().Contain("BindingContext", nameof(Customer));
+        crumb.Data.Should().Contain("BindingContext", "Group<Customer>");
     }
 
     [Fact]
@@ -147,6 +147,8 @@ public partial class MauiEventsBinderTests
     }
 
     private record Customer(string Name, string Email);
+
+    private record Group<T>(string Key, T Item);
 
     private class ElementWithToString(string name) : MockElement(name)
     {

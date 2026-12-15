@@ -407,7 +407,7 @@ internal class MauiEventsBinder : IMauiEventsBinder
         }
 
         var e = sender as Element;
-        _hub.AddBreadcrumbForEvent(_options, e, nameof(BindableObject.BindingContextChanged), SystemType, RenderingCategory, data => data.Add(nameof(BindableObject.BindingContext), bindingContext.GetType().Name));
+        _hub.AddBreadcrumbForEvent(_options, e, nameof(BindableObject.BindingContextChanged), SystemType, RenderingCategory, data => data.Add(nameof(BindableObject.BindingContext), bindingContext.GetTypeDisplayName()));
     }
 
     // Visual Events
