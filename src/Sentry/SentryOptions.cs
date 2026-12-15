@@ -995,11 +995,17 @@ public class SentryOptions
     /// If set to <i>null</i>, managed event caching will not be used.
     /// </summary>
     /// <remarks>
+    /// <para>
+    /// Defaults to the app's cache directory on Android, iOS and Mac Catalyst, and in MAUI apps on any platform.
+    /// Otherwise it defaults to <i>null</i>.
+    /// </para>
+    /// <para>
     /// In Native AOT apps on Windows, Linux and macOS, native crashes are always stored on disk so that they can be
     /// sent the next time the app starts. They are stored in a <c>SentryNative</c> subdirectory of this path or, if
     /// this is <i>null</i>, in <c>.sentry-native</c> under the current working directory. On macOS, that can trigger
     /// a permission prompt if the working directory is in a protected folder such as Documents. Setting this path
     /// avoids that, but also enables caching for managed events.
+    /// </para>
     /// </remarks>
     public string? CacheDirectoryPath { get; set; }
 
@@ -1612,8 +1618,13 @@ public class SentryOptions
         var reader = new Lazy<IAndroidAssemblyReader?>(() => AndroidHelpers.GetAndroidAssemblyReader(DiagnosticLogger));
         AssemblyReader = name => reader.Value?.TryReadAssembly(name);
 
+        CacheDirectoryPath = global::Android.App.Application.Context.CacheDir?.AbsolutePath;
 #elif __IOS__
         Native = new NativeOptions(this);
+
+        CacheDirectoryPath = Foundation.NSSearchPath
+            .GetDirectories(Foundation.NSSearchPathDirectory.CachesDirectory, Foundation.NSSearchPathDomain.User)
+            .FirstOrDefault();
 #endif
 
         InAppExclude = GetDefaultInAppExclude();
