@@ -51,12 +51,14 @@ public class SentryAttributeSerializerTests
         AssertWarning(expectedWarning);
     }
 
-    [Fact]
-    public void WriteAttribute_TypedStringSentryAttribute_WritesString()
+    [Theory]
+    [InlineData("string", "string", """{"value":"string","type":"string"}""")]
+    [InlineData(1, "integer", """{"value":1,"type":"integer"}""")]
+    public void WriteAttribute_TypedSentryAttribute_WritesValueAndType(object value, string type, string expectedJson)
     {
-        var json = Serialize(writer => SentryAttributeSerializer.WriteAttribute(writer, "attribute", SentryAttribute.CreateString("string"), _logger));
+        var json = Serialize(writer => SentryAttributeSerializer.WriteAttribute(writer, "attribute", new SentryAttribute(value, type), _logger));
 
-        json.GetProperty("attribute").GetRawText().Should().Be("""{"value":"string","type":"string"}""");
+        json.GetProperty("attribute").GetRawText().Should().Be(expectedJson);
         _logger.Entries.Should().BeEmpty();
     }
 
