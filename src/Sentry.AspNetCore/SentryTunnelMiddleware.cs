@@ -47,15 +47,10 @@ public class SentryTunnelMiddleware : IMiddleware
         return TunnelForwarder.ForwardAsync(context, client, ResolveTarget, options);
     }
 
-    private TunnelDsn? ResolveTarget(TunnelDsn dsn)
-    {
-        if (_allowedHosts.Contains(dsn.Host, StringComparer.OrdinalIgnoreCase))
-        {
-            return dsn;
-        }
-
-        return IsSentryHost(dsn.Host) ? dsn.ToHttpsWithoutPortOrPath() : null;
-    }
+    private TunnelDsn? ResolveTarget(TunnelDsn dsn) =>
+        _allowedHosts.Contains(dsn.Host, StringComparer.OrdinalIgnoreCase) || IsSentryHost(dsn.Host)
+            ? dsn.ToHttpsWithoutPortOrPath()
+            : null;
 
     private static bool IsSentryHost(string host) =>
         host.EndsWith(".sentry.io", StringComparison.OrdinalIgnoreCase) ||

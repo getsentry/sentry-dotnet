@@ -100,13 +100,13 @@ internal sealed partial class TunnelDsn
         return new TunnelDsn(normalized, $"/{ToBase36(Fnv1a32(normalized))}", envelopeEndpoint, host, publicKey, projectId);
     }
 
-    // fnv1a32 in sentry-javascript's packages/core/src/utils/hash.ts, which hashes UTF-16 code units.
+    // fnv1a32 in sentry-javascript's packages/core/src/utils/hash.ts, over the DSN's UTF-8 bytes.
     internal static uint Fnv1a32(string input)
     {
         var hash = 0x811c9dc5u;
-        foreach (var c in input)
+        foreach (var b in Encoding.UTF8.GetBytes(input))
         {
-            hash ^= c;
+            hash ^= b;
             hash = unchecked(hash * 0x01000193u);
         }
 

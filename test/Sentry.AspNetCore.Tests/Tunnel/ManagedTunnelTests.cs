@@ -1,6 +1,8 @@
+using System.IO.Pipelines;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Sentry.AspNetCore.Tunnel;
@@ -330,19 +332,40 @@ public class ManagedTunnelTests : IDisposable
             .Should().ContainSingle().Which.Request.Url.Should().EndWith("/other");
     }
 
-    [Fact]
-    public async Task InvokeAsync_TunnelRequest_DropsTheRequestActivity()
+    [Theory]
+    [InlineData(ServerTunnelPath, false)]
+    [InlineData("/other", true)]
+    public async Task InvokeAsync_DropsOnlyTheTunnelRequestActivity(string path, bool expectedRecorded)
     {
         using var tunnel = CreateTunnel();
         var context = CreateTunnelContext();
+        context.Request.Path = path;
         using var activity = new Activity("Microsoft.AspNetCore.Hosting.HttpRequestIn").Start();
         activity.ActivityTraceFlags = ActivityTraceFlags.Recorded;
         activity.IsAllDataRequested = true;
 
-        await tunnel.InvokeAsync(context, NotATunnelRequest);
+        await tunnel.InvokeAsync(context, _ => Task.CompletedTask);
 
-        activity.Recorded.Should().BeFalse();
-        activity.IsAllDataRequested.Should().BeFalse();
+        activity.Recorded.Should().Be(expectedRecorded);
+        activity.IsAllDataRequested.Should().Be(expectedRecorded);
+    }
+
+    [Fact]
+    public async Task InvokeAsync_EnvelopeHeaderSplitAcrossReads_ForwardsWholeEnvelope()
+    {
+        using var tunnel = CreateTunnel();
+        var envelope = Encoding.UTF8.GetBytes(Envelope(ServerDsn));
+        var body = new Pipe();
+        var context = CreateTunnelContext();
+        context.Features.Set<IRequestBodyPipeFeature>(new PipeBody(body.Reader));
+        await body.Writer.WriteAsync(envelope.AsMemory(0, 10));
+
+        var forward = tunnel.InvokeAsync(context, NotATunnelRequest);
+        await body.Writer.WriteAsync(envelope.AsMemory(10));
+        await body.Writer.CompleteAsync();
+        await forward;
+
+        _sentry.Requests.Should().ContainSingle().Which.Body.Should().Be(Envelope(ServerDsn));
     }
 
     [Fact]
@@ -428,6 +451,11 @@ public class ManagedTunnelTests : IDisposable
     private Dictionary<string, string> ForwardedHeaders() => _sentry.Requests.Should().ContainSingle().Subject.Headers;
 
     public void Dispose() => _server?.Dispose();
+
+    private sealed class PipeBody(PipeReader reader) : IRequestBodyPipeFeature
+    {
+        public PipeReader Reader => reader;
+    }
 
     private sealed class SentryStub : HttpMessageHandler
     {

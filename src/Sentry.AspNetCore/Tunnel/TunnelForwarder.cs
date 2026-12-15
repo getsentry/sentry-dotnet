@@ -141,7 +141,7 @@ internal static class TunnelForwarder
             var header = headerLine.Length <= MaxEnvelopeHeaderBytes
                 ? ReadDsn(headerLine)
                 : (null, "Invalid envelope");
-            reader.AdvanceTo(buffer.Start);
+            reader.AdvanceTo(buffer.Start, buffer.End);
             return header;
         }
     }

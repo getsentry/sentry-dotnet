@@ -112,13 +112,13 @@ public class IntegrationsTests : IDisposable
     }
 
     [Fact]
-    public async Task TunnelMiddleware_SelfHostedDsn_KeepsSchemePortAndPath()
+    public async Task TunnelMiddleware_ListedHost_ForwardsOverHttpsWithoutPortOrPath()
     {
         var requestMessage = new HttpRequestMessage(new HttpMethod("POST"), "/tunnel")
         {
             Content = new StringContent(
                 """
-                {"dsn":"http://dns@sentry.mywebsite.com:9000/prefix/1"}
+                {"dsn":"http://dns@sentry.mywebsite.com:9000/secret/admin#/1"}
                 {"type":"session"}
                 {"sid":"fda00e933162466c849962eaea0cfaff"}
                 """)
@@ -126,7 +126,7 @@ public class IntegrationsTests : IDisposable
         await _server.CreateClient().SendAsync(requestMessage);
 
         _httpMessageHandler.LastRequest.RequestUri!.AbsoluteUri.Should()
-            .Be("http://sentry.mywebsite.com:9000/prefix/api/1/envelope/?sentry_version=7&sentry_key=dns");
+            .Be("https://sentry.mywebsite.com/api/1/envelope/?sentry_version=7&sentry_key=dns");
     }
 
     [Theory]

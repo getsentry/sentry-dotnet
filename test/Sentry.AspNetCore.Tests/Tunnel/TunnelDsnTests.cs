@@ -17,6 +17,8 @@ public class TunnelDsnTests
     [InlineData("http://public@localhost:9000/sentry/1337", "/1bpx1j3")]
     [InlineData("https://public@Sentry.Example.com/a/b/42", "/1qhclt7")]
     [InlineData("https://public@[::1]:8000/7", "/ycwyck")]
+    [InlineData("http://key@localhost:9000/sub/path/42", "/11v3nru")]
+    [InlineData("https://public@dsn.ingest.sentry.io/pfäd/1337", "/1fj150w")]
     public void TryParse_ValidDsn_TunnelPathMatchesJavaScriptSdk(string dsn, string expectedPath)
     {
         var parsed = TunnelDsn.TryParse(dsn);
