@@ -26,7 +26,8 @@ public partial class HubTests : IDisposable
             {
                 Dsn = ValidDsn,
                 TracesSampleRate = 1.0,
-                AutoSessionTracking = false
+                AutoSessionTracking = false,
+                CacheDirectoryPath = null
             };
             Client = Substitute.For<ISentryClient>();
             ReplaySession = Substitute.For<IReplaySession>();
@@ -2116,7 +2117,8 @@ public partial class HubTests : IDisposable
             TracesSampleRate = 1.0,
             ProfilesSampleRate = 1.0,
             Transport = transport,
-            TransactionProfilerFactory = new ThrowingProfilerFactory()
+            TransactionProfilerFactory = new ThrowingProfilerFactory(),
+            CacheDirectoryPath = null
         });
 
         // Act
@@ -2142,6 +2144,7 @@ public partial class HubTests : IDisposable
             Transport = transport,
             TransactionProfilerFactory = new AsyncThrowingProfilerFactory(),
             DiagnosticLogger = logger,
+            CacheDirectoryPath = null,
         });
 
         // Act
@@ -2179,6 +2182,7 @@ public partial class HubTests : IDisposable
             Transport = transport,
             TransactionProfilerFactory = new TestProfilerFactory(),
             DiagnosticLogger = logger,
+            CacheDirectoryPath = null,
         });
 
         // Act

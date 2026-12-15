@@ -13,7 +13,8 @@ public partial class SentryClientTests : IDisposable
         {
             Dsn = ValidDsn,
             AttachStacktrace = false,
-            AutoSessionTracking = false
+            AutoSessionTracking = false,
+            CacheDirectoryPath = null
         };
 
         public IBackgroundWorker BackgroundWorker { get; set; } = Substitute.For<IBackgroundWorker, IDisposable>();
@@ -2384,6 +2385,21 @@ public partial class SentryClientTests : IDisposable
 
         var cachingTransport = Assert.IsType<CachingTransport>(_fixture.SentryOptions.Transport);
         _ = Assert.IsType<FakeTransport>(cachingTransport.InnerTransport);
+    }
+
+    [Fact]
+    public void Ctor_CacheDirectoryCannotBeCreated_FallsBackToUncachedTransport()
+    {
+        var fileSystem = Substitute.For<IFileSystem>();
+        fileSystem.CreateDirectory(Arg.Any<string>()).Returns(_ => throw new UnauthorizedAccessException("denied"));
+        var transport = Substitute.For<ITransport>();
+        _fixture.SentryOptions.CacheDirectoryPath = "/cache";
+        _fixture.SentryOptions.FileSystem = fileSystem;
+        _fixture.SentryOptions.Transport = transport;
+
+        using var sut = new SentryClient(_fixture.SentryOptions);
+
+        _fixture.SentryOptions.Transport.Should().BeSameAs(transport);
     }
 
     [Fact]
