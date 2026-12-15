@@ -33,7 +33,8 @@ function Get-AndroidEmulatorId
     }
 }
 
-function Get-IosSimulatorUdid {
+function Get-IosSimulatorUdid
+{
     [CmdletBinding()]
     param(
         [string]$IosVersion,
@@ -42,65 +43,79 @@ function Get-IosSimulatorUdid {
             'com.apple.CoreSimulator.SimDeviceType.iPhone-16',
             'com.apple.CoreSimulator.SimDeviceType.iPhone-17'
         ),
-        [string[]]$PreferredStates = @('Shutdown','Booted')
+        [string[]]$PreferredStates = @('Shutdown', 'Booted')
     )
 
-    try {
-        if (-not $IosVersion) {
+    try
+    {
+        if (-not $IosVersion)
+        {
             $IosVersion = & xcrun --sdk iphonesimulator --show-sdk-version
         }
         $simDevices = & xcrun simctl list devices --json | ConvertFrom-Json
-    } catch {
+    }
+    catch
+    {
         Write-Verbose "Failed to query simctl: $($_.Exception.Message)"
         return $null
     }
-    if (-not $simDevices -or -not $simDevices.devices) {
+    if (-not $simDevices -or -not $simDevices.devices)
+    {
         Write-Verbose "No devices structure returned."
         return $null
     }
 
     $devicesByRuntime = $simDevices.devices
     $preferredIndex = @{}
-    for ($i = 0; $i -lt $PreferredDeviceTypes.Count; $i++) {
+    for ($i = 0; $i -lt $PreferredDeviceTypes.Count; $i++)
+    {
         $preferredIndex[$PreferredDeviceTypes[$i]] = $i
     }
 
-    $dashVer  = $IosVersion -replace '\.','-'
+    $dashVer = $IosVersion -replace '\.', '-'
     $exactKey = "com.apple.CoreSimulator.SimRuntime.iOS-$dashVer"
     $runtimeKey = $null
 
     $allRuntimeNames = $devicesByRuntime.PSObject.Properties.Name
-    if ($allRuntimeNames -contains $exactKey) {
+    if ($allRuntimeNames -contains $exactKey)
+    {
         $runtimeKey = $exactKey
         Write-Verbose "Found exact runtime: $runtimeKey"
-    } else {
+    }
+    else
+    {
         $major = ($IosVersion.Split('.')[0])
         $candidates = $allRuntimeNames | Where-Object { $_ -match "com\.apple\.CoreSimulator\.SimRuntime\.iOS-$major-" }
-        if ($candidates) {
+        if ($candidates)
+        {
             $runtimeKey = $candidates |
-                    Sort-Object {
-                        $v = ($_ -replace '.*iOS-','') -replace '-','.'
-                        try { [Version]$v } catch { [Version]'0.0' }
-                    } -Descending |
-                    Select-Object -First 1
+                Sort-Object {
+                    $v = ($_ -replace '.*iOS-', '') -replace '-', '.'
+                    try { [Version]$v } catch { [Version]'0.0' }
+                } -Descending |
+                Select-Object -First 1
             Write-Verbose "Exact runtime $exactKey not found. Using fallback runtime $runtimeKey"
-        } else {
+        }
+        else
+        {
             Write-Verbose "No simulator runtime found for iOS major $major"
             return $null
         }
     }
 
     $runtimeDevices = $devicesByRuntime.PSObject.Properties |
-            Where-Object { $_.Name -eq $runtimeKey } |
-            Select-Object -ExpandProperty Value
+        Where-Object { $_.Name -eq $runtimeKey } |
+        Select-Object -ExpandProperty Value
 
-    if (-not $runtimeDevices) {
+    if (-not $runtimeDevices)
+    {
         Write-Verbose "Runtime key $runtimeKey present but no devices listed."
         return $null
     }
 
     $usable = $runtimeDevices | Where-Object { $_.isAvailable -and $_.state -in $PreferredStates }
-    if (-not $usable) {
+    if (-not $usable)
+    {
         Write-Verbose "No available devices in runtime $runtimeKey"
         return $null
     }
@@ -124,7 +139,8 @@ function Get-IosSimulatorUdid {
     }
 
     $selected = $sorted | Select-Object -First 1
-    if (-not $selected) {
+    if (-not $selected)
+    {
         Write-Verbose "Failed to select a simulator."
         return $null
     }
