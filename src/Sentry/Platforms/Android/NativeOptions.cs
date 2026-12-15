@@ -204,7 +204,9 @@ public partial class SentryOptions
         /// <remarks>
         /// The scope (user, tags, extras, contexts, breadcrumbs, …) is written to the app's cache directory on
         /// every change. Disable this to stop the Android SDK writing scope data to disk, at the cost of less
-        /// context on ANR and tombstone events.
+        /// context on ANR and tombstone events. With <c>OnErrorSampleRate</c>, a crash also loses its Session
+        /// Replay, because the Android SDK sends that replay on the next app launch and finds it through the
+        /// persisted scope.
         /// </remarks>
         public bool EnableScopePersistence { get; set; } = true;
 
