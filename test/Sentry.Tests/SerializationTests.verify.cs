@@ -1,6 +1,3 @@
-#if NET7_0_OR_GREATER
-#endif
-
 namespace Sentry.Tests;
 
 public partial class SerializationTests
