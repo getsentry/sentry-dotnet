@@ -219,8 +219,19 @@ public partial class SentryOptions
         /// <summary>
         /// Gets or sets a value that indicates if the handler that attaches to Java's
         /// <c>Thread.UncaughtExceptionHandler</c> is enabled. The default value is <c>true</c> (enabled).
-        /// </summary>s
+        /// </summary>
         public bool EnableUncaughtExceptionHandler { get; set; } = true;
+
+        /// <summary>
+        /// Gets or sets how long the Java SDK waits for its events to be saved or sent. Most importantly, it's how
+        /// long a crashing Java thread waits for the crash event to be saved before the app closes. The wait ends
+        /// as soon as the event is saved. The default value is 15 seconds.
+        /// </summary>
+        /// <remarks>
+        /// The Java SDK also uses it for ANRs, tombstones and the shutdown hook. It doesn't affect the .NET SDK's
+        /// <see cref="SentryOptions.FlushTimeout"/> or <see cref="SentryOptions.InitCacheFlushTimeout"/>.
+        /// </remarks>
+        public TimeSpan FlushTimeout { get; set; } = TimeSpan.FromSeconds(15);
 
         /// <summary>
         /// Gets or sets a value that indicates if uncaught Java errors will have their stack traces

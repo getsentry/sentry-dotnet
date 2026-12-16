@@ -151,6 +151,7 @@ public static partial class SentrySdk
             o.EnableScopePersistence = options.Native.EnableScopePersistence;
             o.EnableShutdownHook = options.Native.EnableShutdownHook;
             o.EnableUncaughtExceptionHandler = options.Native.EnableUncaughtExceptionHandler;
+            o.FlushTimeoutMillis = (long)options.Native.FlushTimeout.TotalMilliseconds;
             o.ProfilesSampleRate = (JavaDouble?)options.Native.ProfilesSampleRate;
             o.PrintUncaughtStackTrace = options.Native.PrintUncaughtStackTrace;
             o.ReadTimeoutMillis = (int)options.Native.ReadTimeout.TotalMilliseconds;
@@ -179,7 +180,6 @@ public static partial class SentrySdk
             // These options are intentionally not expose or modified
             //o.MaxRequestBodySize   // N/A for Android apps
             //o.MaxSpans             // See https://github.com/getsentry/sentry-dotnet/discussions/1698
-            //o.FlushTimeoutMillis   // See https://github.com/getsentry/sentry-dotnet/issues/6174
 
             // Don't capture managed exceptions in the native SDK, since we already capture them in the managed SDK
             TryAddIgnoredExceptionForType(o, "android/runtime/JavaProxyThrowable");
