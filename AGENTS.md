@@ -307,6 +307,15 @@ Co-Authored-By: <Agent Name> <agent-email-or-noreply@example.com>
 [Essential Commands](#essential-commands)) enforces it — run it before pushing rather than
 hand-formatting.
 
+### Unused usings
+
+IDE0005 makes the format job remove unused `using` directives, and on same-repo PRs it commits
+the result. `dotnet format` only checks the target frameworks it loads. In CI that leaves out iOS,
+Mac Catalyst and the Windows-only `net48` test targets, and on a machine without the Android
+workload it leaves out Android too. A using that only those targets need looks unused there, so
+put it inside the matching `#if`, such as `#if IOS`, `#if MACCATALYST`, `#if ANDROID` or
+`#if NETFRAMEWORK`. Otherwise the format job deletes it and that target's build breaks.
+
 ### Prefer no comments
 
 This repository favours clean, readable code that needs no comments at all. Reach for a
