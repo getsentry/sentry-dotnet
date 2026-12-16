@@ -50,7 +50,6 @@ public static partial class SentrySdk
             // Hardcode to false because .NET SDK manages sessions itself
             o.EnableAutoSessionTracking = false;
             o.Environment = defaults.Environment;
-            o.FlushTimeoutMillis = (long)options.InitCacheFlushTimeout.TotalMilliseconds;
             o.MaxAttachmentSize = options.MaxAttachmentSize;
             o.MaxBreadcrumbs = options.MaxBreadcrumbs;
             o.MaxCacheItems = options.MaxCacheItems;
@@ -180,6 +179,7 @@ public static partial class SentrySdk
             // These options are intentionally not expose or modified
             //o.MaxRequestBodySize   // N/A for Android apps
             //o.MaxSpans             // See https://github.com/getsentry/sentry-dotnet/discussions/1698
+            //o.FlushTimeoutMillis   // See https://github.com/getsentry/sentry-dotnet/issues/6174
 
             // Don't capture managed exceptions in the native SDK, since we already capture them in the managed SDK
             TryAddIgnoredExceptionForType(o, "android/runtime/JavaProxyThrowable");
