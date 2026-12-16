@@ -1,5 +1,3 @@
-using System.Diagnostics;
-
 namespace ELFSharp.MachO
 {
     [DebuggerDisplay("Symbol({Name,nq},{Value}) in {Section}")]
