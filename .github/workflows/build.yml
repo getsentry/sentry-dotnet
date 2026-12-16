@@ -286,14 +286,14 @@ jobs:
       # Deterministic reports name every file /_/<repo path> on every OS, so the coverage job can merge them
       - name: Merge code coverage
         continue-on-error: true
-        run: dotnet run scripts/merge-coverage.cs -- coverage/Cobertura.xml test coverage.cobertura.xml /_/src/
+        run: dotnet run scripts/merge-coverage.cs -- coverage/coverage.cobertura.xml test coverage.cobertura.xml /_/src/
 
       - name: Upload code coverage
         continue-on-error: true
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: coverage-${{ matrix.rid }}
-          path: coverage/Cobertura.xml
+          path: coverage/coverage.cobertura.xml
           if-no-files-found: error
           retention-days: 1
 
@@ -404,16 +404,8 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          sparse-checkout: |
-            /.github/coverage.yml
-            /global.json
-            /scripts/merge-coverage.cs
+          sparse-checkout: /.github/coverage.yml
           sparse-checkout-cone-mode: false
-
-      - name: Install .NET SDK
-        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
-        with:
-          global-json-file: global.json
 
       - name: Download code coverage
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -421,17 +413,11 @@ jobs:
           pattern: coverage-*
           path: coverage
 
-      # global.json pins a workload set this job doesn't install, and the script needs no workloads
-      - name: Merge code coverage
-        env:
-          MSBuildEnableWorkloadResolver: false
-        run: dotnet run scripts/merge-coverage.cs -- coverage/merged/Cobertura.xml coverage Cobertura.xml
-
       - name: Report code coverage
-        uses: getsentry/coverage-action@1b98af193c601517d58c6b4fb6293a4e5256cec3 # 0.5.0
+        uses: getsentry/coverage-action@d46dec1f0e6900bbcfac9eef730a6e4dd8f48013 # 0.6.0
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
-          files: coverage/merged/Cobertura.xml
+          directory: coverage
           enable-tests: false
           fail-ci-if-error: true
 

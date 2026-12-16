@@ -6,14 +6,13 @@ using System.Text.RegularExpressions;
 using System.Xml;
 using System.Xml.Linq;
 
-if (args.Length is < 3 or > 4)
+if (args.Length != 4)
 {
-    Console.Error.WriteLine("Usage: merge-coverage.cs <output> <directory> <file-pattern> [<path-prefix>]");
+    Console.Error.WriteLine("Usage: merge-coverage.cs <output> <directory> <file-pattern> <path-prefix>");
     return 1;
 }
 
-var (output, directory, pattern) = (args[0], args[1], args[2]);
-var pathPrefix = args.Length > 3 ? args[3] : "";
+var (output, directory, pattern, pathPrefix) = (args[0], args[1], args[2], args[3]);
 
 var reports = Directory.GetFiles(directory, pattern, SearchOption.AllDirectories);
 if (reports.Length == 0)
@@ -30,7 +29,7 @@ foreach (var report in reports)
         foreach (var @class in package.Descendants("class"))
         {
             var path = (string)@class.Attribute("filename")!;
-            if (!path.StartsWith(pathPrefix, StringComparison.Ordinal))
+            if (!path.StartsWith(pathPrefix, StringComparison.Ordinal) || path.Contains("/obj/", StringComparison.Ordinal))
             {
                 continue;
             }
