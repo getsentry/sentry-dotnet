@@ -26,7 +26,6 @@ on:
 env:
   CONTAINER_BASE_IMAGE_GLIBC: 'mcr.microsoft.com/dotnet/runtime-deps:11.0-resolute-chiseled'
   CONTAINER_BASE_IMAGE_MUSL: ''
-  REPORTGENERATOR_VERSION: '5.6.3'
 
 jobs:
   build-sentry-native:
@@ -287,9 +286,7 @@ jobs:
       # Deterministic reports name every file /_/<repo path> on every OS, so the coverage job can merge them
       - name: Merge code coverage
         continue-on-error: true
-        run: |
-          dotnet tool install dotnet-reportgenerator-globaltool --version ${{ env.REPORTGENERATOR_VERSION }} --tool-path .tools
-          ./.tools/reportgenerator '-reports:test/**/coverage.cobertura.xml' '-targetdir:coverage' '-reporttypes:Cobertura' '-filefilters:+/_/src/*'
+        run: dotnet run scripts/merge-coverage.cs -- coverage/Cobertura.xml test coverage.cobertura.xml /_/src/
 
       - name: Upload code coverage
         continue-on-error: true
@@ -410,6 +407,7 @@ jobs:
           sparse-checkout: |
             /.github/coverage.yml
             /global.json
+            /scripts/merge-coverage.cs
           sparse-checkout-cone-mode: false
 
       - name: Install .NET SDK
@@ -424,9 +422,7 @@ jobs:
           path: coverage
 
       - name: Merge code coverage
-        run: |
-          dotnet tool install dotnet-reportgenerator-globaltool --version ${{ env.REPORTGENERATOR_VERSION }} --tool-path .tools
-          ./.tools/reportgenerator '-reports:coverage/*/Cobertura.xml' '-targetdir:coverage/merged' '-reporttypes:Cobertura'
+        run: dotnet run scripts/merge-coverage.cs -- coverage/merged/Cobertura.xml coverage Cobertura.xml
 
       - name: Report code coverage
         uses: getsentry/coverage-action@1b98af193c601517d58c6b4fb6293a4e5256cec3 # 0.5.0
