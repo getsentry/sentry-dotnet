@@ -87,4 +87,18 @@ public class GraphQlRequestContentTests
 
         result.Should().BeNull();
     }
+
+    [Theory]
+    [InlineData("query", " ", "!")]
+    [InlineData("", "query{", "\n}")]
+    public void Constructor_LongDocument_ParsesInLinearTime(string prefix, string repeated, string suffix)
+    {
+        var document = prefix + string.Concat(Enumerable.Repeat(repeated, 200_000 / repeated.Length)) + suffix;
+        var requestBody = SentryGraphQlTestHelpers.WrapRequestContent(document);
+        var parsing = new Thread(() => _ = new GraphQLRequestContent(requestBody)) { IsBackground = true };
+
+        parsing.Start();
+
+        parsing.Join(TimeSpan.FromSeconds(5)).Should().BeTrue();
+    }
 }

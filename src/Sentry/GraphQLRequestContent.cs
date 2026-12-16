@@ -12,10 +12,11 @@ internal class GraphQLRequestContent
 
     private static JsonSerializerOptions SerializerOptions => new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
 
-    private static readonly Regex Expression = new(
-        @"\s*(?<operationType>\bquery\b|\bmutation\b|\bsubscription\b)\s*(?<operationName>\w+)?\s*(?<query>{.*})\s*",
-        RegexOptions.IgnorePatternWhitespace | RegexOptions.Multiline | RegexOptions.IgnoreCase
-        );
+    private static readonly Regex OperationExpression = new(
+        @"\b(?<operationType>query|mutation|subscription)\b(?>\s*)(?:(?<operationName>(?>\w+))(?>\s*))?{",
+        RegexOptions.IgnoreCase);
+
+    private static readonly char[] ClosingBraceOrNewLine = ['}', '\n'];
 
     private readonly SentryOptions? _options;
 
@@ -53,7 +54,7 @@ internal class GraphQLRequestContent
             Query = query?.ToString();
         }
 
-        var match = Expression.Match(Query ?? requestContent);
+        var match = MatchOperation(Query ?? requestContent);
 
         if (match.Success)
         {
@@ -66,6 +67,32 @@ internal class GraphQLRequestContent
         {
             OperationType = "query";
         }
+    }
+
+    private static Match MatchOperation(string document)
+    {
+        var searchedUpTo = -1;
+        for (var match = OperationExpression.Match(document); match.Success; match = match.NextMatch())
+        {
+            var afterOpeningBrace = match.Index + match.Length;
+            if (afterOpeningBrace <= searchedUpTo)
+            {
+                continue;
+            }
+
+            searchedUpTo = document.IndexOfAny(ClosingBraceOrNewLine, afterOpeningBrace);
+            if (searchedUpTo < 0)
+            {
+                break;
+            }
+
+            if (document[searchedUpTo] == '}')
+            {
+                return match;
+            }
+        }
+
+        return Match.Empty;
     }
 
     internal string? RequestContent { get; }
