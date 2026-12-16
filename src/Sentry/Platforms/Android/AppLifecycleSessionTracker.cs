@@ -1,6 +1,6 @@
 using Android.App;
-using AndroidX.Lifecycle;
 using Sentry.Extensibility;
+using Sentry.JavaSdk.Android.Core;
 
 namespace Sentry.Android;
 
@@ -10,7 +10,6 @@ internal sealed class AppLifecycleSessionTracker : IDisposable
     private readonly SentryOptions _options;
     private readonly AndroidHandler _mainHandler = new(AndroidLooper.MainLooper!);
     private readonly Func<bool> _isInForeground;
-    private readonly Observer _observer;
     private volatile bool _disposed;
 
     internal AppLifecycleSessionTracker(IHub hub, SentryOptions options, Func<bool>? isInForeground = null)
@@ -18,17 +17,19 @@ internal sealed class AppLifecycleSessionTracker : IDisposable
         _hub = hub;
         _options = options;
         _isInForeground = isInForeground ?? HasForegroundImportance;
-        _observer = new Observer(this);
+        Listener = new AppStateListener(this);
     }
+
+    internal AppState.IAppStateListener Listener { get; }
 
     public static AppLifecycleSessionTracker Start(IHub hub, SentryOptions options)
     {
         var tracker = new AppLifecycleSessionTracker(hub, options);
-        tracker.RunOnMainThread(tracker.AddObserver);
+        tracker.RunOnMainThread(tracker.AddListener);
         return tracker;
     }
 
-    private void AddObserver()
+    internal void AddListener()
     {
         if (_disposed)
         {
@@ -37,7 +38,7 @@ internal sealed class AppLifecycleSessionTracker : IDisposable
 
         try
         {
-            ProcessLifecycleOwner.Get().Lifecycle.AddObserver(_observer);
+            AppState.Instance.AddAppStateListener(Listener);
         }
         catch (Exception e)
         {
@@ -45,6 +46,18 @@ internal sealed class AppLifecycleSessionTracker : IDisposable
         }
 
         StartSessionIfInForeground();
+    }
+
+    internal void RemoveListener()
+    {
+        try
+        {
+            AppState.Instance.RemoveAppStateListener(Listener);
+        }
+        catch (Exception e)
+        {
+            _options.LogError(e, "Failed to stop observing the app lifecycle.");
+        }
     }
 
     internal void StartSessionIfInForeground()
@@ -70,25 +83,13 @@ internal sealed class AppLifecycleSessionTracker : IDisposable
         }
     }
 
-    internal void OnStateChanged(Lifecycle.Event e)
+    private void OnForeground()
     {
         if (_disposed)
         {
             return;
         }
 
-        if (e == Lifecycle.Event.OnStop)
-        {
-            _hub.PauseSession();
-        }
-        else if (e == Lifecycle.Event.OnStart)
-        {
-            ResumeOrStartSession();
-        }
-    }
-
-    private void ResumeOrStartSession()
-    {
         if (_hub.IsSessionActive)
         {
             _hub.ResumeSession();
@@ -99,6 +100,16 @@ internal sealed class AppLifecycleSessionTracker : IDisposable
         }
     }
 
+    private void OnBackground()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _hub.PauseSession();
+    }
+
     public void Dispose()
     {
         if (_disposed)
@@ -107,17 +118,7 @@ internal sealed class AppLifecycleSessionTracker : IDisposable
         }
 
         _disposed = true;
-        RunOnMainThread(() =>
-        {
-            try
-            {
-                ProcessLifecycleOwner.Get().Lifecycle.RemoveObserver(_observer);
-            }
-            catch (Exception e)
-            {
-                _options.LogError(e, "Failed to stop observing the app lifecycle.");
-            }
-        });
+        RunOnMainThread(RemoveListener);
     }
 
     private void RunOnMainThread(Action action)
@@ -132,8 +133,10 @@ internal sealed class AppLifecycleSessionTracker : IDisposable
         }
     }
 
-    private sealed class Observer(AppLifecycleSessionTracker tracker) : JavaObject, ILifecycleEventObserver
+    private sealed class AppStateListener(AppLifecycleSessionTracker tracker) : JavaObject, AppState.IAppStateListener
     {
-        public void OnStateChanged(ILifecycleOwner source, Lifecycle.Event e) => tracker.OnStateChanged(e);
+        public void OnForeground() => tracker.OnForeground();
+
+        public void OnBackground() => tracker.OnBackground();
     }
 }
