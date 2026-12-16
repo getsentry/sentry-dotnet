@@ -14,8 +14,12 @@ mkdir obj
 mkdir bin
 
 rem use the latest NDK installed, if not already specified
-if "%ANDROID_NDK%" == "" for /f %%i in ('dir %LOCALAPPDATA%\Android\Sdk\ndk /b /a:d /o:n') do (
-    set ANDROID_NDK=%LOCALAPPDATA%\Android\Sdk\ndk\%%i
+if "%ANDROID_NDK%" == "" for /f %%i in ('dir "%ANDROID_HOME%\ndk" /b /a:d /o:n') do (
+    set "ANDROID_NDK=%ANDROID_HOME%\ndk\%%i"
+)
+if not exist "%ANDROID_NDK%\build\cmake\android.toolchain.cmake" (
+    echo NDK not installed.
+    exit /b 1
 )
 echo Using Android NDK at %ANDROID_NDK%
 
