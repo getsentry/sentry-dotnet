@@ -429,7 +429,7 @@ jobs:
           ./.tools/reportgenerator '-reports:coverage/*/Cobertura.xml' '-targetdir:coverage/merged' '-reporttypes:Cobertura'
 
       - name: Report code coverage
-        uses: getsentry/coverage-action@b3db4e382bd9859c913a96093a3d369b67f59177 # 0.4.4
+        uses: getsentry/coverage-action@1b98af193c601517d58c6b4fb6293a4e5256cec3 # 0.5.0
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           files: coverage/merged/Cobertura.xml
