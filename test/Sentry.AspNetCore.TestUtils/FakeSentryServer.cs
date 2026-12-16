@@ -1,15 +1,15 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.Hosting;
 
 namespace Sentry.AspNetCore.TestUtils;
 
 public static class FakeSentryServer
 {
-    public static TestServer CreateServer(IReadOnlyCollection<RequestHandler> handlers)
+    public static IHost CreateServer(IReadOnlyCollection<RequestHandler> handlers)
     {
-        var builder = new WebHostBuilder()
+        return TestServerHost.Start(builder => builder
             .UseDefaultServiceProvider(di => di.EnableValidation())
             .Configure(app =>
             {
@@ -19,12 +19,10 @@ public static class FakeSentryServer
 
                     await (handler?.Handler(context) ?? next());
                 });
-            });
-
-        return new TestServer(builder);
+            }));
     }
 
-    public static TestServer CreateServer()
+    public static IHost CreateServer()
     {
         return CreateServer(new[]
         {

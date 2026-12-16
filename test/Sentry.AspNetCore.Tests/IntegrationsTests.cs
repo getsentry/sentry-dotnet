@@ -1,8 +1,7 @@
 using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Sentry.AspNetCore.TestUtils;
 
@@ -82,28 +81,7 @@ public partial class IntegrationsTests : AspNetSentrySdkTestFixture
             app.UseRouting();
             app.UseEndpoints(routeBuilder => routeBuilder.MapControllers());
         };
-
-        //Build();
-        var builder = new WebHostBuilder();
-
-        _ = builder.ConfigureServices(s =>
-        {
-            var lastException = new LastExceptionFilter();
-            _ = s.AddSingleton<IStartupFilter>(lastException);
-            _ = s.AddSingleton(lastException);
-
-            ConfigureServices?.Invoke(s);
-        });
-        _ = builder.Configure(app =>
-        {
-            ConfigureApp?.Invoke(app);
-        });
-
-        ConfigureWebHost?.Invoke(builder);
-        ConfigureBuilder(builder);
-
-        TestServer = new TestServer(builder);
-        HttpClient = TestServer.CreateClient();
+        Build();
 
         // Act
         _ = await HttpClient.GetAsync(throwPath);
@@ -168,7 +146,7 @@ public partial class IntegrationsTests : AspNetSentrySdkTestFixture
 
         Assert.True(SentrySdk.IsEnabled);
 
-        await TestServer.Host.StopAsync();
+        await ServiceProvider.GetRequiredService<IHost>().StopAsync();
         Assert.False(SentrySdk.IsEnabled);
     }
 

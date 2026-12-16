@@ -5,6 +5,8 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Sentry.AspNetCore.TestUtils;
 using Sentry.AspNetCore.Tunnel;
 
 namespace Sentry.AspNetCore.Tests.Tunnel;
@@ -23,7 +25,7 @@ public class ManagedTunnelTests : IDisposable
 
     private readonly SentryStub _sentry = new();
     private readonly RecordingTransport _transport = new();
-    private TestServer _server;
+    private IHost _host;
 
     private static string Envelope(string dsn) =>
         $$"""
@@ -34,7 +36,7 @@ public class ManagedTunnelTests : IDisposable
 
     private TestServer CreateServer(Action<SentryAspNetCoreOptions> configureOptions = null)
     {
-        _server = new TestServer(new WebHostBuilder()
+        _host = TestServerHost.Start(web => web
             .UseSentry(o =>
             {
                 o.Dsn = ServerDsn;
@@ -56,7 +58,7 @@ public class ManagedTunnelTests : IDisposable
                     return Task.CompletedTask;
                 }));
             }));
-        return _server;
+        return _host.GetTestServer();
     }
 
     private static HttpRequestMessage Post(string path, string body) =>
@@ -321,12 +323,11 @@ public class ManagedTunnelTests : IDisposable
     [Fact]
     public async Task Post_TunnelRequest_RecordsNoTransaction()
     {
-        var server = CreateServer();
-        var client = server.CreateClient();
+        var client = CreateServer().CreateClient();
 
         await client.SendAsync(Post(BrowserTunnelPath, Envelope(BrowserDsn)));
         await client.SendAsync(Post("/other", Envelope(BrowserDsn)));
-        server.Dispose();
+        await _host.StopAsync();
 
         _transport.Payloads.OfType<JsonSerializable>().Select(p => p.Source).OfType<SentryTransaction>()
             .Should().ContainSingle().Which.Request.Url.Should().EndWith("/other");
@@ -450,7 +451,11 @@ public class ManagedTunnelTests : IDisposable
 
     private Dictionary<string, string> ForwardedHeaders() => _sentry.Requests.Should().ContainSingle().Subject.Headers;
 
-    public void Dispose() => _server?.Dispose();
+    public void Dispose()
+    {
+        _host?.Dispose();
+        SentrySdk.Close();
+    }
 
     private sealed class PipeBody(PipeReader reader) : IRequestBodyPipeFeature
     {

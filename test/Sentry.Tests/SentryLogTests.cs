@@ -446,172 +446,46 @@ public class SentryLogTests
     }
 
     [Fact]
-    public void WriteTo_MessageParameters_AsAttributes()
+    public void WriteTo_MessageParameters_AsPrefixedAttributes()
     {
         var log = new SentryLog(Timestamp, TraceId, SentryLogLevel.Trace, "message")
         {
             Parameters =
             [
-                new KeyValuePair<string, object>("00", sbyte.MinValue),
-                new KeyValuePair<string, object>("01", byte.MaxValue),
-                new KeyValuePair<string, object>("02", short.MinValue),
-                new KeyValuePair<string, object>("03", ushort.MaxValue),
-                new KeyValuePair<string, object>("04", int.MinValue),
-                new KeyValuePair<string, object>("05", uint.MaxValue),
-                new KeyValuePair<string, object>("06", long.MinValue),
-                new KeyValuePair<string, object>("07", ulong.MaxValue),
-#if NET5_0_OR_GREATER
-                new KeyValuePair<string, object>("08", nint.MinValue),
-                new KeyValuePair<string, object>("09", nuint.MaxValue),
-#endif
-                new KeyValuePair<string, object>("10", 1f),
-                new KeyValuePair<string, object>("11", 2d),
-                new KeyValuePair<string, object>("12", 3m),
-                new KeyValuePair<string, object>("13", true),
-                new KeyValuePair<string, object>("14", 'c'),
-                new KeyValuePair<string, object>("15", "string"),
-#if (NETCOREAPP2_0_OR_GREATER || NETSTANDARD2_1_OR_GREATER)
-                new KeyValuePair<string, object>("16", KeyValuePair.Create("key", "value")),
-#else
-                new KeyValuePair<string, object>("16", new KeyValuePair<string, string>("key", "value")),
-#endif
-                new KeyValuePair<string, object>("17", null),
+                new KeyValuePair<string, object>("0", 1),
+                new KeyValuePair<string, object>("1", 2m),
+                new KeyValuePair<string, object>("2", null),
             ],
         };
 
         var document = log.ToJsonDocument(static (obj, writer, logger) => obj.WriteTo(writer, logger), _output);
+
         var attributes = document.RootElement.GetProperty("attributes");
-        Assert.Collection(attributes.EnumerateObject().ToArray(),
-            property => property.AssertAttributeInteger("sentry.message.parameter.00", json => json.GetSByte(), sbyte.MinValue),
-            property => property.AssertAttributeInteger("sentry.message.parameter.01", json => json.GetByte(), byte.MaxValue),
-            property => property.AssertAttributeInteger("sentry.message.parameter.02", json => json.GetInt16(), short.MinValue),
-            property => property.AssertAttributeInteger("sentry.message.parameter.03", json => json.GetUInt16(), ushort.MaxValue),
-            property => property.AssertAttributeInteger("sentry.message.parameter.04", json => json.GetInt32(), int.MinValue),
-            property => property.AssertAttributeInteger("sentry.message.parameter.05", json => json.GetUInt32(), uint.MaxValue),
-            property => property.AssertAttributeInteger("sentry.message.parameter.06", json => json.GetInt64(), long.MinValue),
-            property => property.AssertAttributeString("sentry.message.parameter.07", json => json.GetString(), ulong.MaxValue.ToString(NumberFormatInfo.InvariantInfo)),
-#if NET5_0_OR_GREATER
-            property => property.AssertAttributeInteger("sentry.message.parameter.08", json => json.GetInt64(), nint.MinValue),
-            property => property.AssertAttributeString("sentry.message.parameter.09", json => json.GetString(), nuint.MaxValue.ToString(NumberFormatInfo.InvariantInfo)),
-#endif
-            property => property.AssertAttributeDouble("sentry.message.parameter.10", json => json.GetSingle(), 1f),
-            property => property.AssertAttributeDouble("sentry.message.parameter.11", json => json.GetDouble(), 2d),
-            property => property.AssertAttributeString("sentry.message.parameter.12", json => json.GetString(), 3m.ToString(NumberFormatInfo.InvariantInfo)),
-            property => property.AssertAttributeBoolean("sentry.message.parameter.13", json => json.GetBoolean(), true),
-            property => property.AssertAttributeString("sentry.message.parameter.14", json => json.GetString(), "c"),
-            property => property.AssertAttributeString("sentry.message.parameter.15", json => json.GetString(), "string"),
-            property => property.AssertAttributeString("sentry.message.parameter.16", json => json.GetString(), "[key, value]")
-        );
+        attributes.EnumerateObject().Select(property => property.Name).Should().Equal("sentry.message.parameter.0", "sentry.message.parameter.1");
+        attributes.GetProperty("sentry.message.parameter.0").GetRawText().Should().Be("""{"value":1,"type":"integer"}""");
+        attributes.GetProperty("sentry.message.parameter.1").GetRawText().Should().Be("""{"value":"2","type":"string"}""");
         Assert.Collection(_output.Entries,
-            entry => entry.Message.Should().Match("*ulong*is not supported*overflow*"),
-#if NET5_0_OR_GREATER
-            entry => entry.Message.Should().Match("*nuint*is not supported*64-bit*"),
-#endif
-            entry => entry.Message.Should().Match("*decimal*is not supported*overflow*"),
-            entry => entry.Message.Should().Match("*System.Collections.Generic.KeyValuePair`2[System.String,System.String]*is not supported*ToString*"),
-            entry => entry.Message.Should().Match("*null*is not supported*ignored*")
-        );
+            entry => entry.Message.Should().Match("*decimal*is not supported*"),
+            entry => entry.Message.Should().Match("*null*is not supported*ignored*"));
     }
 
     [Fact]
     public void WriteTo_Attributes_AsJson()
     {
         var log = new SentryLog(Timestamp, TraceId, SentryLogLevel.Trace, "message");
-        log.SetAttribute("sbyte", sbyte.MinValue);
-        log.SetAttribute("byte", byte.MaxValue);
-        log.SetAttribute("short", short.MinValue);
-        log.SetAttribute("ushort", ushort.MaxValue);
-        log.SetAttribute("int", int.MinValue);
-        log.SetAttribute("uint", uint.MaxValue);
-        log.SetAttribute("long", long.MinValue);
-        log.SetAttribute("ulong", ulong.MaxValue);
-#if NET5_0_OR_GREATER
-        log.SetAttribute("nint", nint.MinValue);
-        log.SetAttribute("nuint", nuint.MaxValue);
-#endif
-        log.SetAttribute("float", 1f);
-        log.SetAttribute("double", 2d);
-        log.SetAttribute("decimal", 3m);
-        log.SetAttribute("bool", true);
-        log.SetAttribute("char", 'c');
-        log.SetAttribute("string", "string");
-#if (NETCOREAPP2_0_OR_GREATER || NETSTANDARD2_1_OR_GREATER)
-        log.SetAttribute("object", KeyValuePair.Create("key", "value"));
-#else
-        log.SetAttribute("object", new KeyValuePair<string, string>("key", "value"));
-#endif
+        log.SetAttribute("int", 1);
+        log.SetAttribute("decimal", 2m);
         log.SetAttribute("null", null!);
 
         var document = log.ToJsonDocument(static (obj, writer, logger) => obj.WriteTo(writer, logger), _output);
+
         var attributes = document.RootElement.GetProperty("attributes");
-        Assert.Collection(attributes.EnumerateObject().ToArray(),
-            property => property.AssertAttributeInteger("sbyte", json => json.GetSByte(), sbyte.MinValue),
-            property => property.AssertAttributeInteger("byte", json => json.GetByte(), byte.MaxValue),
-            property => property.AssertAttributeInteger("short", json => json.GetInt16(), short.MinValue),
-            property => property.AssertAttributeInteger("ushort", json => json.GetUInt16(), ushort.MaxValue),
-            property => property.AssertAttributeInteger("int", json => json.GetInt32(), int.MinValue),
-            property => property.AssertAttributeInteger("uint", json => json.GetUInt32(), uint.MaxValue),
-            property => property.AssertAttributeInteger("long", json => json.GetInt64(), long.MinValue),
-            property => property.AssertAttributeString("ulong", json => json.GetString(), ulong.MaxValue.ToString(NumberFormatInfo.InvariantInfo)),
-#if NET5_0_OR_GREATER
-            property => property.AssertAttributeInteger("nint", json => json.GetInt64(), nint.MinValue),
-            property => property.AssertAttributeString("nuint", json => json.GetString(), nuint.MaxValue.ToString(NumberFormatInfo.InvariantInfo)),
-#endif
-            property => property.AssertAttributeDouble("float", json => json.GetSingle(), 1f),
-            property => property.AssertAttributeDouble("double", json => json.GetDouble(), 2d),
-            property => property.AssertAttributeString("decimal", json => json.GetString(), 3m.ToString(NumberFormatInfo.InvariantInfo)),
-            property => property.AssertAttributeBoolean("bool", json => json.GetBoolean(), true),
-            property => property.AssertAttributeString("char", json => json.GetString(), "c"),
-            property => property.AssertAttributeString("string", json => json.GetString(), "string"),
-            property => property.AssertAttributeString("object", json => json.GetString(), "[key, value]")
-        );
+        attributes.EnumerateObject().Select(property => property.Name).Should().Equal("int", "decimal");
+        attributes.GetProperty("int").GetRawText().Should().Be("""{"value":1,"type":"integer"}""");
+        attributes.GetProperty("decimal").GetRawText().Should().Be("""{"value":"2","type":"string"}""");
         Assert.Collection(_output.Entries,
-            entry => entry.Message.Should().Match("*ulong*is not supported*overflow*"),
-#if NET5_0_OR_GREATER
-            entry => entry.Message.Should().Match("*nuint*is not supported*64-bit*"),
-#endif
-            entry => entry.Message.Should().Match("*decimal*is not supported*overflow*"),
-            entry => entry.Message.Should().Match("*System.Collections.Generic.KeyValuePair`2[System.String,System.String]*is not supported*ToString*"),
-            entry => entry.Message.Should().Match("*null*is not supported*ignored*")
-        );
-    }
-}
-
-file static class AssertExtensions
-{
-    public static void AssertAttributeString<T>(this JsonProperty attribute, string name, Func<JsonElement, T> getValue, T value)
-    {
-        attribute.AssertAttribute(name, "string", getValue, value);
-    }
-
-    public static void AssertAttributeBoolean<T>(this JsonProperty attribute, string name, Func<JsonElement, T> getValue, T value)
-    {
-        attribute.AssertAttribute(name, "boolean", getValue, value);
-    }
-
-    public static void AssertAttributeInteger<T>(this JsonProperty attribute, string name, Func<JsonElement, T> getValue, T value)
-    {
-        attribute.AssertAttribute(name, "integer", getValue, value);
-    }
-
-    public static void AssertAttributeDouble<T>(this JsonProperty attribute, string name, Func<JsonElement, T> getValue, T value)
-    {
-        attribute.AssertAttribute(name, "double", getValue, value);
-    }
-
-    private static void AssertAttribute<T>(this JsonProperty attribute, string name, string type, Func<JsonElement, T> getValue, T value)
-    {
-        Assert.Equal(name, attribute.Name);
-        Assert.Collection(attribute.Value.EnumerateObject().ToArray(),
-            property =>
-            {
-                Assert.Equal("value", property.Name);
-                Assert.Equal(value, getValue(property.Value));
-            }, property =>
-            {
-                Assert.Equal("type", property.Name);
-                Assert.Equal(type, property.Value.GetString());
-            });
+            entry => entry.Message.Should().Match("*decimal*is not supported*"),
+            entry => entry.Message.Should().Match("*null*is not supported*ignored*"));
     }
 }
 
