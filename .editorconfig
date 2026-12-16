@@ -203,6 +203,9 @@ dotnet_diagnostic.RCS1080.severity = silent
 # Declare type inside namespace
 dotnet_diagnostic.RCS1110.severity = silent
 
+# Remove unnecessary using directives
+dotnet_diagnostic.IDE0005.severity = warning
+
 # Verify settings
 [*.{received,verified}.{txt,xml,json}]
 charset = "utf-8-bom"
