@@ -102,7 +102,7 @@ internal sealed class AppLifecycleSessionTracker : IDisposable
 
     private void OnBackground()
     {
-        if (_disposed)
+        if (_disposed || !_hub.IsSessionActive)
         {
             return;
         }
