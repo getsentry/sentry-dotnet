@@ -1,5 +1,4 @@
 using Sentry.Extensibility;
-using Sentry.Infrastructure;
 
 namespace Sentry.Internal;
 
@@ -16,23 +15,27 @@ internal class StartupCrashMarker
     private static readonly TimeSpan DetectionDuration = TimeSpan.FromSeconds(2);
 
     private readonly SentryOptions _options;
-    private readonly ISystemClock _clock;
+    private readonly Func<long> _getTimestamp;
 
-    private DateTimeOffset? _detectionStarted;
+    private long? _detectionStartTimestamp;
 
-    public StartupCrashMarker(SentryOptions options, ISystemClock? clock = null)
+    public StartupCrashMarker(SentryOptions options, Func<long>? getTimestamp = null)
     {
         _options = options;
-        _clock = clock ?? SystemClock.Clock;
+        _getTimestamp = getTimestamp ?? Stopwatch.GetTimestamp;
     }
 
-    public void StartDetection() => _detectionStarted = _clock.GetUtcNow();
+    public void StartDetection() => _detectionStartTimestamp = _getTimestamp();
 
     public void WriteIfStartupCrash()
     {
-        if (_options.DisableFileWrite ||
-            _detectionStarted is null ||
-            _clock.GetUtcNow() - _detectionStarted.Value > DetectionDuration)
+        if (_options.DisableFileWrite || _detectionStartTimestamp is null)
+        {
+            return;
+        }
+
+        var secondsSinceInit = (double)(_getTimestamp() - _detectionStartTimestamp.Value) / Stopwatch.Frequency;
+        if (secondsSinceInit > DetectionDuration.TotalSeconds)
         {
             return;
         }

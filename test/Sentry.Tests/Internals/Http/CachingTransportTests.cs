@@ -737,7 +737,7 @@ public class CachingTransportTests : IDisposable
         stopwatch.Stop();
 
         // Assert
-        stopwatch.Elapsed.Should().BeGreaterThan(TimeSpan.FromSeconds(4.5)).And.BeLessThan(TimeSpan.FromSeconds(10));
+        stopwatch.Elapsed.Should().BeGreaterThan(TimeSpan.FromSeconds(4.5)).And.BeLessThan(TimeSpan.FromSeconds(7));
 
         // The cache is still flushed in the background
         sendingCompleted.Cancel();

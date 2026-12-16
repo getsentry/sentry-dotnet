@@ -2,8 +2,8 @@ namespace Sentry.Tests.Internals;
 
 public class StartupCrashMarkerTests
 {
-    private readonly MockClock _clock = new(DateTimeOffset.UtcNow);
     private readonly SentryOptions _options;
+    private long _timestamp = Stopwatch.GetTimestamp();
 
     public StartupCrashMarkerTests(ITestOutputHelper output)
     {
@@ -20,12 +20,12 @@ public class StartupCrashMarkerTests
     private string MarkerPath =>
         Path.Combine(_options.TryGetProcessSpecificCacheDirectoryPath()!, StartupCrashMarker.FileName);
 
-    private StartupCrashMarker GetSut() => new(_options, _clock);
+    private StartupCrashMarker GetSut() => new(_options, () => _timestamp);
 
     private void Crash(StartupCrashMarker sut, TimeSpan afterInit)
     {
         sut.StartDetection();
-        _clock.SetUtcNow(_clock.GetUtcNow() + afterInit);
+        _timestamp += (long)(afterInit.TotalSeconds * Stopwatch.Frequency);
         sut.WriteIfStartupCrash();
     }
 
