@@ -421,7 +421,10 @@ jobs:
           pattern: coverage-*
           path: coverage
 
+      # global.json pins a workload set this job doesn't install, and the script needs no workloads
       - name: Merge code coverage
+        env:
+          MSBuildEnableWorkloadResolver: false
         run: dotnet run scripts/merge-coverage.cs -- coverage/merged/Cobertura.xml coverage Cobertura.xml
 
       - name: Report code coverage
