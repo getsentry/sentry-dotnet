@@ -1,7 +1,3 @@
-using System;
-using System.IO;
-using System.Net;
-
 namespace ELFSharp.Utilities
 {
     internal sealed class SimpleEndianessAwareReader : IDisposable

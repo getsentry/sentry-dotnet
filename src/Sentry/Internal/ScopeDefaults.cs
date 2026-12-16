@@ -1,6 +1,5 @@
 using Sentry.Internal.Extensions;
 using Sentry.PlatformAbstractions;
-using OperatingSystem = Sentry.Protocol.OperatingSystem;
 using Runtime = Sentry.Protocol.Runtime;
 
 namespace Sentry.Internal;

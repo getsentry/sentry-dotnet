@@ -1,4 +1,3 @@
-using Sentry.Protocol;
 using OperatingSystem = Sentry.Protocol.OperatingSystem;
 
 namespace Sentry.Tests;

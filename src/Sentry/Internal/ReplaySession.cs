@@ -1,4 +1,3 @@
-using System.Runtime.ExceptionServices;
 using Sentry.Extensibility;
 #if __IOS__
 using CoreFoundation;

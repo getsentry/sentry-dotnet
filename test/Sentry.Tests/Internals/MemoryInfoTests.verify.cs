@@ -1,6 +1,4 @@
 #if NETCOREAPP3_1_OR_GREATER
-using Sentry.Testing;
-
 namespace Sentry.Tests.Internals;
 
 public class MemoryInfoTests
