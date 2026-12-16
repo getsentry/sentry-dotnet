@@ -40,27 +40,41 @@ public class InstallationIdHelperTests
     private readonly Fixture _fixture = new();
 
     [Fact]
-    public void GetMachineNameInstallationId_Hashed()
+    public void TryGetInstallationId_FileWriteDisabled_UsesRandomIdForTheLifeOfTheProcess()
     {
+        // Arrange
+        using var first = new Fixture(o => o.DisableFileWrite = true);
+        using var second = new Fixture(o => o.DisableFileWrite = true);
+
         // Act
-        var installationId = InstallationIdHelper.GetMachineNameInstallationId();
+        var installationId1 = first.GetSut().TryGetInstallationId();
+        var installationId2 = second.GetSut().TryGetInstallationId();
 
         // Assert
-        installationId.Should().NotBeNullOrWhiteSpace();
-        installationId.Should().NotBeEquivalentTo(Environment.MachineName);
+        Guid.TryParse(installationId1, out _).Should().BeTrue();
+        installationId2.Should().Be(installationId1);
     }
 
     [Fact]
-    public void GetMachineNameInstallationId_Idempotent()
+    public void TryGetInstallationId_IdFileExists_ReturnsStoredId()
     {
+        // Arrange
+        var directoryPath = Path.Combine(
+#if ANDROID || (__IOS__ && !__MACCATALYST__)
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+#else
+            _fixture.Options.CacheDirectoryPath!,
+#endif
+            "Sentry",
+            _fixture.Options.Dsn!.GetHashString());
+        _fixture.Options.FileSystem.CreateDirectory(directoryPath);
+        _fixture.Options.FileSystem.WriteAllTextToFile(Path.Combine(directoryPath, ".installation"), "stored-id");
+
         // Act
-        var installationIds = Enumerable
-            .Range(0, 10)
-            .Select(_ => InstallationIdHelper.GetMachineNameInstallationId())
-            .ToArray();
+        var installationId = _fixture.GetSut().TryGetInstallationId();
 
         // Assert
-        installationIds.Distinct().Should().ContainSingle();
+        installationId.Should().Be("stored-id");
     }
 
     [Fact]
