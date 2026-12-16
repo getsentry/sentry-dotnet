@@ -89,6 +89,44 @@ public class AppDomainUnhandledExceptionIntegrationTests
     }
 
     [Fact]
+    public void Handle_TerminatingTrueOnStartup_WritesStartupCrashMarkerBeforeCapturing()
+    {
+        // Arrange
+        var markerExistsOnCapture = false;
+        _fixture.Hub
+            .When(x => x.CaptureEvent(Arg.Any<SentryEvent>()))
+            .Do(_ => markerExistsOnCapture = SentryOptions.StartupCrashMarker.TryClear());
+
+        // Act
+        CrashOnStartup(isTerminating: true);
+
+        // Assert
+        markerExistsOnCapture.Should().BeTrue();
+    }
+
+    [Fact]
+    public void Handle_TerminatingFalseOnStartup_DoesNotWriteStartupCrashMarker()
+    {
+        // Act
+        CrashOnStartup(isTerminating: false);
+
+        // Assert
+        SentryOptions.StartupCrashMarker.TryClear().Should().BeFalse();
+    }
+
+    private void CrashOnStartup(bool isTerminating)
+    {
+        SentryOptions.Dsn = ValidDsn;
+        SentryOptions.CacheDirectoryPath = "/cache";
+        SentryOptions.FileSystem = new FakeFileSystem();
+        SentryOptions.StartupCrashMarker.StartDetection();
+
+        var sut = _fixture.GetSut();
+        sut.Register(_fixture.Hub, SentryOptions);
+        sut.Handle(this, new UnhandledExceptionEventArgs(new Exception(), isTerminating));
+    }
+
+    [Fact]
     public void Register_UnhandledException_Subscribes()
     {
         var sut = _fixture.GetSut();

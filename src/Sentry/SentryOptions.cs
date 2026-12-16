@@ -1071,15 +1071,12 @@ public class SentryOptions
     public bool DisableFileWrite { get; set; }
 
     /// <summary>
-    /// If set to a positive value, Sentry will attempt to flush existing local event cache when initializing.
-    /// Set to <see cref="TimeSpan.Zero"/> to disable this feature.
-    /// This option only works if <see cref="CacheDirectoryPath"/> is configured as well.
+    /// This option no longer controls how long initialization waits for cached events to be sent, and will be removed
+    /// in the next major version.
     /// </summary>
     /// <remarks>
-    /// The trade off here is: Ensure a crash that happens during app start is sent to Sentry
-    /// even though that might slow down the app start. If set to false, the app might crash
-    /// too quickly, before Sentry can capture the cached error in the background.
-    /// Initialization resumes before the timeout if the network is offline or sending fails.
+    /// Initialization only waits if the app crashed within two seconds of the previous initialization, for up to
+    /// five seconds. It resumes earlier if the network is offline or sending fails.
     /// </remarks>
     public TimeSpan InitCacheFlushTimeout { get; set; } = TimeSpan.FromSeconds(1);
 
@@ -1367,6 +1364,10 @@ public class SentryOptions
     /// Delegate which is used to check whether the application crashed during last run.
     /// </summary>
     internal Func<bool>? CrashedLastRun { get; set; }
+
+    private StartupCrashMarker? _startupCrashMarker;
+
+    internal StartupCrashMarker StartupCrashMarker => _startupCrashMarker ??= new StartupCrashMarker(this);
 
 #if IOS || MACCATALYST
     // this event currently isn't being pushed from Android

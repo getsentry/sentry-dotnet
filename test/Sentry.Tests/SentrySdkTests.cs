@@ -228,10 +228,9 @@ public class SentrySdkTests : IDisposable
 
 #if !__MOBILE__ && !CI_BUILD // Too slow on mobile. Too flaky in CI.
     [Theory]
-    [InlineData(true)] // InitCacheFlushTimeout is more than enough time to process all messages
-    [InlineData(false)] // InitCacheFlushTimeout is less time than needed to process all messages
-    [InlineData(null)] // InitCacheFlushTimeout is not set
-    public async Task Init_WithCache_BlocksUntilExistingCacheIsFlushed(bool? testDelayWorking)
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Init_WithCache_BlocksUntilExistingCacheIsFlushedOnlyAfterStartupCrash(bool crashedOnStartup)
     {
         // Note: We use a fake filesystem for this test, which uses only memory instead of disk.
         //       This keeps file IO access time out of the test.
@@ -248,17 +247,18 @@ public class SentrySdkTests : IDisposable
 
         // Pre-populate cache
         var initialInnerTransport = Substitute.For<ITransport>();
+        var initialOptions = new SentryOptions
+        {
+            Debug = true,
+            DiagnosticLogger = _logger,
+            Dsn = ValidDsn,
+            CacheDirectoryPath = cachePath,
+            AutoSessionTracking = false,
+            InitNativeSdks = false,
+        };
         var initialTransport = CachingTransport.Create(
             initialInnerTransport,
-            new SentryOptions
-            {
-                Debug = true,
-                DiagnosticLogger = _logger,
-                Dsn = ValidDsn,
-                CacheDirectoryPath = cachePath,
-                AutoSessionTracking = false,
-                InitNativeSdks = false,
-            },
+            initialOptions,
             startWorker: false);
         await using (initialTransport)
         {
@@ -271,6 +271,12 @@ public class SentrySdkTests : IDisposable
 
         _logger.Log(SentryLevel.Debug, "Done adding to cache directory.");
 
+        if (crashedOnStartup)
+        {
+            initialOptions.StartupCrashMarker.StartDetection();
+            initialOptions.StartupCrashMarker.WriteIfStartupCrash();
+        }
+
         var countCompleted = 0;
         var transport = Substitute.For<ITransport>();
         transport.SendEnvelopeAsync(Arg.Any<Envelope>(), Arg.Any<CancellationToken>())
@@ -281,17 +287,6 @@ public class SentrySdkTests : IDisposable
                 Interlocked.Increment(ref countCompleted);
                 _logger.Log(SentryLevel.Debug, $"Sent envelope {countCompleted}.");
             });
-
-        // Set the timeout for the desired result
-        var initFlushTimeout = testDelayWorking switch
-        {
-            // more than enough
-            true => TimeSpan.FromTicks(processingDelayPerEnvelope.Ticks * (numEnvelopes * 10)),
-            // enough for at least one, but not all
-            false => TimeSpan.FromTicks(processingDelayPerEnvelope.Ticks * (numEnvelopes - 1)),
-            // none at all
-            null => TimeSpan.Zero
-        };
 
         // Act
         SentryOptions options = null;
@@ -308,7 +303,6 @@ public class SentrySdkTests : IDisposable
                 o.Debug = true;
                 o.DiagnosticLogger = _logger;
                 o.CacheDirectoryPath = cachePath;
-                o.InitCacheFlushTimeout = initFlushTimeout;
                 o.Transport = transport;
                 o.AutoSessionTracking = false;
                 o.InitNativeSdks = false;
@@ -318,23 +312,17 @@ public class SentrySdkTests : IDisposable
             stopwatch.Stop();
 
             // Assert
-            switch (testDelayWorking)
+            if (crashedOnStartup)
             {
-                case true:
-                    // We waited long enough to have them all
-                    Assert.Equal(numEnvelopes, countCompleted);
+                // We waited long enough to have them all
+                Assert.Equal(numEnvelopes, countCompleted);
 
-                    // But we should not have waited longer than we needed to
-                    Assert.True(stopwatch.Elapsed < initFlushTimeout, "Should not have waited for the entire timeout!");
-                    break;
-                case false:
-                    // We only waited long enough to have at least one, but not all of them
-                    Assert.InRange(countCompleted, 1, numEnvelopes - 1);
-                    break;
-                case null:
-                    // We shouldn't have any, as we didn't ask to flush the cache on init
-                    Assert.Equal(0, countCompleted);
-                    break;
+                // But we should not have waited longer than we needed to
+                Assert.True(stopwatch.Elapsed < CachingTransport.StartupCrashFlushDuration, "Should not have waited for the entire timeout!");
+            }
+            else
+            {
+                Assert.Equal(0, countCompleted);
             }
         }
         finally
@@ -352,8 +340,8 @@ public class SentrySdkTests : IDisposable
         // Arrange
         using var cacheDirectory = new TempDirectory();
 
-        var cachePath = new SentryOptions { Dsn = ValidDsn, CacheDirectoryPath = cacheDirectory.Path }
-            .TryGetProcessSpecificCacheDirectoryPath();
+        var crashedOptions = new SentryOptions { Dsn = ValidDsn, CacheDirectoryPath = cacheDirectory.Path };
+        var cachePath = crashedOptions.TryGetProcessSpecificCacheDirectoryPath();
         Directory.CreateDirectory(cachePath!);
 
         // A crash mid-write leaves a file with no header and no newline anywhere in it
@@ -378,6 +366,9 @@ public class SentrySdkTests : IDisposable
 
         async Task RunSdk()
         {
+            crashedOptions.StartupCrashMarker.StartDetection();
+            crashedOptions.StartupCrashMarker.WriteIfStartupCrash();
+
             SentryOptions options = null;
             try
             {
@@ -389,7 +380,6 @@ public class SentrySdkTests : IDisposable
                     o.Debug = true;
                     o.DiagnosticLogger = _logger;
                     o.CacheDirectoryPath = cacheDirectory.Path;
-                    o.InitCacheFlushTimeout = TimeSpan.FromSeconds(30);
                     o.Transport = Substitute.For<ITransport>();
                     o.AutoSessionTracking = false;
                     o.InitNativeSdks = false;

@@ -97,6 +97,8 @@ internal class Hub : IHub, IDisposable
         }
 #endif
 
+        options.StartupCrashMarker.StartDetection();
+
         foreach (var integration in options.Integrations)
         {
             options.LogDebug("Registering integration: '{0}'.", integration.GetType().Name);

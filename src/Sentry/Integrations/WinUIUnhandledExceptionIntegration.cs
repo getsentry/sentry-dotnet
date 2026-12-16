@@ -123,6 +123,7 @@ internal class WinUIUnhandledExceptionIntegration : ISdkIntegration
         if (!handled)
         {
             description += " The application likely crashed as a result of this exception.";
+            _options.StartupCrashMarker.WriteIfStartupCrash();
         }
 
         exception.SetSentryMechanism("Microsoft.UI.Xaml.UnhandledException", description, handled);

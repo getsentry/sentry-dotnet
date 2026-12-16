@@ -28,6 +28,11 @@ internal class AppDomainUnhandledExceptionIntegration : ISdkIntegration
     {
         _options?.LogDebug("AppDomain Unhandled Exception");
 
+        if (e.IsTerminating)
+        {
+            _options?.StartupCrashMarker.WriteIfStartupCrash();
+        }
+
         if (e.ExceptionObject is Exception ex)
         {
             ex.SetSentryMechanism(

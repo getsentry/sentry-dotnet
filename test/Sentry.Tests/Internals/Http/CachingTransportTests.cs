@@ -651,11 +651,11 @@ public class CachingTransportTests : IDisposable
 
     [Theory]
     [MemberData(nameof(NetworkTestData))]
-    public async Task Create_SendingCachedEnvelopeFailsOnNetwork_DoesNotWaitForInitCacheFlushTimeout(Exception exception)
+    public async Task Create_SendingStartupCrashFailsOnNetwork_StopsWaiting(Exception exception)
     {
         // Arrange
         await CacheEnvelopeFromPreviousSessionAsync();
-        _options.InitCacheFlushTimeout = TimeSpan.FromSeconds(10);
+        CrashOnStartup();
 
         var innerTransport = Substitute.For<ITransport>();
         innerTransport
@@ -668,17 +668,17 @@ public class CachingTransportTests : IDisposable
         stopwatch.Stop();
 
         // Assert
-        stopwatch.Elapsed.Should().BeLessThan(_options.InitCacheFlushTimeout);
+        stopwatch.Elapsed.Should().BeLessThan(CachingTransport.StartupCrashFlushDuration);
         await innerTransport.Received(1).SendEnvelopeAsync(Arg.Any<Envelope>(), Arg.Any<CancellationToken>());
         GetAllCachedFiles().Should().ContainSingle();
     }
 
     [Fact]
-    public async Task Create_NetworkIsOffline_DoesNotWaitForInitCacheFlushTimeout()
+    public async Task Create_StartupCrashWhileNetworkIsOffline_StopsWaiting()
     {
         // Arrange
         await CacheEnvelopeFromPreviousSessionAsync();
-        _options.InitCacheFlushTimeout = TimeSpan.FromSeconds(10);
+        CrashOnStartup();
 
         var listener = Substitute.For<INetworkStatusListener>();
         listener.Online.Returns(false);
@@ -694,9 +694,113 @@ public class CachingTransportTests : IDisposable
         stopwatch.Stop();
 
         // Assert
-        stopwatch.Elapsed.Should().BeLessThan(_options.InitCacheFlushTimeout);
+        stopwatch.Elapsed.Should().BeLessThan(CachingTransport.StartupCrashFlushDuration);
         innerTransport.GetSentEnvelopes().Should().BeEmpty();
         GetAllCachedFiles().Should().ContainSingle();
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(30)]
+    public async Task Create_AfterStartupCrash_WaitsUntilCacheIsFlushed(int initCacheFlushTimeoutSeconds)
+    {
+        // Arrange
+        await CacheEnvelopeFromPreviousSessionAsync();
+        CrashOnStartup();
+        _options.InitCacheFlushTimeout = TimeSpan.FromSeconds(initCacheFlushTimeoutSeconds);
+
+        using var sendingCompleted = new CancellationTokenSource(TimeSpan.FromMilliseconds(200));
+        var innerTransport = GetTransportSendingUntil(sendingCompleted.Token);
+
+        // Act
+        await using var transport = CachingTransport.Create(innerTransport, _options);
+
+        // Assert
+        sendingCompleted.IsCancellationRequested.Should().BeTrue();
+        GetAllCachedFiles().Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Create_SendingStartupCrashTakesTooLong_WaitsForFiveSeconds()
+    {
+        // Arrange
+        await CacheEnvelopeFromPreviousSessionAsync();
+        CrashOnStartup();
+        _options.InitCacheFlushTimeout = TimeSpan.FromMilliseconds(1);
+
+        using var sendingCompleted = new CancellationTokenSource();
+        var innerTransport = GetTransportSendingUntil(sendingCompleted.Token);
+
+        // Act
+        var stopwatch = Stopwatch.StartNew();
+        await using var transport = CachingTransport.Create(innerTransport, _options);
+        stopwatch.Stop();
+
+        // Assert
+        stopwatch.Elapsed.Should().BeGreaterThan(TimeSpan.FromSeconds(4.5)).And.BeLessThan(TimeSpan.FromSeconds(10));
+
+        // The cache is still flushed in the background
+        sendingCompleted.Cancel();
+        await transport.FlushAsync();
+        GetAllCachedFiles().Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Create_NoStartupCrash_DoesNotWaitForCache()
+    {
+        // Arrange
+        await CacheEnvelopeFromPreviousSessionAsync();
+        _options.InitCacheFlushTimeout = TimeSpan.FromSeconds(30);
+
+        using var sendingCompleted = new CancellationTokenSource(TimeSpan.FromSeconds(3));
+        var innerTransport = GetTransportSendingUntil(sendingCompleted.Token);
+
+        // Act
+        await using var transport = CachingTransport.Create(innerTransport, _options);
+
+        // Assert
+        sendingCompleted.IsCancellationRequested.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Create_SecondTimeAfterStartupCrash_DoesNotWaitForCache()
+    {
+        // Arrange
+        CrashOnStartup();
+        await using (CachingTransport.Create(Substitute.For<ITransport>(), _options))
+        {
+        }
+        await CacheEnvelopeFromPreviousSessionAsync();
+
+        using var sendingCompleted = new CancellationTokenSource(TimeSpan.FromSeconds(3));
+        var innerTransport = GetTransportSendingUntil(sendingCompleted.Token);
+
+        // Act
+        await using var transport = CachingTransport.Create(innerTransport, _options);
+
+        // Assert
+        sendingCompleted.IsCancellationRequested.Should().BeFalse();
+    }
+
+    private void CrashOnStartup()
+    {
+        _options.StartupCrashMarker.StartDetection();
+        _options.StartupCrashMarker.WriteIfStartupCrash();
+    }
+
+    private static ITransport GetTransportSendingUntil(CancellationToken sendingCompleted)
+    {
+        var transport = Substitute.For<ITransport>();
+        transport
+            .SendEnvelopeAsync(Arg.Any<Envelope>(), Arg.Any<CancellationToken>())
+            .Returns(async callInfo =>
+            {
+                var transportDisposed = callInfo.Arg<CancellationToken>();
+                using var sending = CancellationTokenSource.CreateLinkedTokenSource(sendingCompleted, transportDisposed);
+                await Task.WhenAny(Task.Delay(Timeout.Infinite, sending.Token));
+                transportDisposed.ThrowIfCancellationRequested();
+            });
+        return transport;
     }
 
     private async Task CacheEnvelopeFromPreviousSessionAsync()

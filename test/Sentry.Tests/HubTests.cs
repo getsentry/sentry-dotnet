@@ -2969,6 +2969,25 @@ public partial class HubTests : IDisposable
     }
 
     [Fact]
+    public void Ctor_IntegrationCrashesWhenRegistered_IsStartupCrash()
+    {
+        // Arrange
+        _fixture.Options.CacheDirectoryPath = "/cache";
+        _fixture.Options.FileSystem = new FakeFileSystem();
+        var integration = Substitute.For<ISdkIntegration>();
+        integration
+            .When(x => x.Register(Arg.Any<IHub>(), Arg.Any<SentryOptions>()))
+            .Do(callInfo => callInfo.Arg<SentryOptions>().StartupCrashMarker.WriteIfStartupCrash());
+        _fixture.Options.AddIntegration(integration);
+
+        // Act
+        using var hub = _fixture.GetSut();
+
+        // Assert
+        _fixture.Options.StartupCrashMarker.TryClear().Should().BeTrue();
+    }
+
+    [Fact]
     public void Dispose_IntegrationsWithCleanup_CleanupCalled()
     {
         // Arrange
