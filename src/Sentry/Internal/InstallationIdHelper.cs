@@ -31,14 +31,7 @@ internal class InstallationIdHelper(SentryOptions options)
 
             var id = TryGetPersistentInstallationId() ?? ProcessInstallationId;
 
-            if (!string.IsNullOrWhiteSpace(id))
-            {
-                options.LogDebug("Resolved installation ID '{0}'.", id);
-            }
-            else
-            {
-                options.LogDebug("Failed to resolve installation ID.");
-            }
+            options.LogDebug("Resolved installation ID '{0}'.", id);
 
             return _installationId = id;
         }
@@ -77,9 +70,13 @@ internal class InstallationIdHelper(SentryOptions options)
             // Read installation ID stored in a file
             if (fileSystem.FileExists(filePath))
             {
-                return fileSystem.ReadAllTextFromFile(filePath);
+                var storedId = fileSystem.ReadAllTextFromFile(filePath);
+                if (!string.IsNullOrWhiteSpace(storedId))
+                {
+                    return storedId;
+                }
             }
-            options.LogDebug("File containing installation ID does not exist ({0}).", filePath);
+            options.LogDebug("File containing installation ID does not exist or is empty ({0}).", filePath);
 
             // Generate new installation ID and store it in a file
             var id = Guid.NewGuid().ToString();

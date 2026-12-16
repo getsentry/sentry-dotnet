@@ -34,21 +34,40 @@ public class InstallationIdHelperTests
 
         public InstallationIdHelper GetSut() => new(Options);
 
+        public string WriteInstallationIdFile(string contents)
+        {
+            var directoryPath = Path.Combine(
+#if ANDROID || (__IOS__ && !__MACCATALYST__)
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+#else
+                Options.CacheDirectoryPath!,
+#endif
+                "Sentry",
+                Options.Dsn!.GetHashString());
+            var filePath = Path.Combine(directoryPath, ".installation");
+            Options.FileSystem.CreateDirectory(directoryPath);
+            Options.FileSystem.WriteAllTextToFile(filePath, contents);
+            return filePath;
+        }
+
         public void Dispose() => _cacheDirectory.Dispose();
     }
 
     private readonly Fixture _fixture = new();
 
     [Fact]
-    public void TryGetInstallationId_FileWriteDisabled_UsesRandomIdForTheLifeOfTheProcess()
+    public void TryGetInstallationId_CannotStoreId_UsesRandomIdForTheLifeOfTheProcess()
     {
         // Arrange
-        using var first = new Fixture(o => o.DisableFileWrite = true);
-        using var second = new Fixture(o => o.DisableFileWrite = true);
+        var failingFileSystem = Substitute.For<IFileSystem>();
+        failingFileSystem.CreateDirectory(Arg.Any<string>()).Returns(true);
+        failingFileSystem.WriteAllTextToFile(Arg.Any<string>(), Arg.Any<string>()).Returns(false);
+        using var fileWriteDisabled = new Fixture(o => o.DisableFileWrite = true);
+        using var fileWriteFails = new Fixture(o => o.FileSystem = failingFileSystem);
 
         // Act
-        var installationId1 = first.GetSut().TryGetInstallationId();
-        var installationId2 = second.GetSut().TryGetInstallationId();
+        var installationId1 = fileWriteDisabled.GetSut().TryGetInstallationId();
+        var installationId2 = fileWriteFails.GetSut().TryGetInstallationId();
 
         // Assert
         Guid.TryParse(installationId1, out _).Should().BeTrue();
@@ -59,22 +78,27 @@ public class InstallationIdHelperTests
     public void TryGetInstallationId_IdFileExists_ReturnsStoredId()
     {
         // Arrange
-        var directoryPath = Path.Combine(
-#if ANDROID || (__IOS__ && !__MACCATALYST__)
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-#else
-            _fixture.Options.CacheDirectoryPath!,
-#endif
-            "Sentry",
-            _fixture.Options.Dsn!.GetHashString());
-        _fixture.Options.FileSystem.CreateDirectory(directoryPath);
-        _fixture.Options.FileSystem.WriteAllTextToFile(Path.Combine(directoryPath, ".installation"), "stored-id");
+        _fixture.WriteInstallationIdFile("stored-id");
 
         // Act
         var installationId = _fixture.GetSut().TryGetInstallationId();
 
         // Assert
         installationId.Should().Be("stored-id");
+    }
+
+    [Fact]
+    public void TryGetInstallationId_IdFileEmpty_StoresNewId()
+    {
+        // Arrange
+        var filePath = _fixture.WriteInstallationIdFile("");
+
+        // Act
+        var installationId = _fixture.GetSut().TryGetInstallationId();
+
+        // Assert
+        Guid.TryParse(installationId, out _).Should().BeTrue();
+        _fixture.Options.FileSystem.ReadAllTextFromFile(filePath).Should().Be(installationId);
     }
 
     [Fact]
