@@ -52,6 +52,15 @@ Describe 'Console apps (<framework>) - normal build' -ForEach @(
         $result.UploadedDebugFiles() | Should -BeNullOrEmpty
     }
 
+    It "skips uploads when Sentry CLI 4 can't reach the Sentry server" -Skip:(!$sentryCLIv4) {
+        $output = dotnet build console-app -c Release --nologo --framework $framework `
+            /p:SentryUploadSymbols=true /p:SentryOrg=org /p:SentryProject=project /p:SentryUrl=http://127.0.0.1:59999 /p:SentryAuthToken=dummy `
+        | ForEach-Object { Write-Host "  $_"; $_ }
+        $LASTEXITCODE | Should -Be 0
+        $output | Should -AnyElementMatch 'warning : The Sentry CLI could not reach the Sentry server'
+        $output | Should -Not -AnyElementMatch 'Preparing upload to Sentry'
+    }
+
     It "uploads symbols when an earlier trimmed publish left a linked directory" {
         RunDotnetWithSentryCLI 'build' 'console-app' $False $False $framework | Out-Null
         $linked = "./console-app/obj/Release/$framework/linked"
@@ -89,7 +98,7 @@ Describe 'Console apps (<framework>) - release creation' -ForEach @(
 
         $cliLog = Join-Path $PSScriptRoot 'release-app' 'sentry-cli.log'
 
-        function NewSentryCLIStub([string] $infoOutput, [int] $infoExitCode = 0)
+        function NewSentryCLIStub([string] $infoOutput, [int] $infoExitCode = 0, [string] $failingCommand = 'none')
         {
             if ($IsWindows)
             {
@@ -97,6 +106,7 @@ Describe 'Console apps (<framework>) - release creation' -ForEach @(
                 @(
                     "@echo %* for %SENTRY_ORG%/%SENTRY_PROJECT% telemetry=%SENTRY_CLI_NO_TELEMETRY% >> `"$cliLog`""
                     "@if `"%1`"==`"info`" (echo $infoOutput& exit $infoExitCode)"
+                    "@if `"%1 %2`"==`"$failingCommand`" exit 1"
                     '@if "%1 %2"=="release propose-version" (echo {"version": "proposed@1.0"}& exit 0)'
                     '@if "%1 %2"=="releases propose-version" (echo proposed@1.0& exit 0)'
                 ) | Set-Content $stub
@@ -108,6 +118,7 @@ Describe 'Console apps (<framework>) - release creation' -ForEach @(
                     '#!/bin/sh'
                     "echo `"`$* for `$SENTRY_ORG/`$SENTRY_PROJECT telemetry=`$SENTRY_CLI_NO_TELEMETRY`" >> `"$cliLog`""
                     "if [ `"`$1`" = info ]; then echo '$infoOutput'; exit $infoExitCode; fi"
+                    "if [ `"`$1 `$2`" = '$failingCommand' ]; then exit 1; fi"
                     'if [ "$1 $2" = "release propose-version" ]; then echo ''{"version": "proposed@1.0"}''; fi'
                     'if [ "$1 $2" = "releases propose-version" ]; then echo proposed@1.0; fi'
                 ) | Set-Content $stub
@@ -265,6 +276,13 @@ Describe 'Console apps (<framework>) - release creation' -ForEach @(
             Should -AnyElementMatch '^info --config-status-json\s+for\b'
     }
 
+    It "doesn't blame the upload for a release creation that failed before it" -Skip:(!$sentryCLIv4) {
+        $result = BuildWithSentryCLIStub '/p:SentryCreateRelease=true', '/p:SentryUploadSymbols=true', '-t:CheckSentryCLI;_CreateSentryRelease;UploadDebugInfoToSentry' `
+            -stub (NewSentryCLIStub '"type": "token"' 0 'release create')
+        $result.CliCalls | Should -AnyElementMatch '^debug-files upload '
+        $result.Output | Should -Not -AnyElementMatch 'could not upload debug files'
+    }
+
     It "skips uploads and release creation without failing the build when <reason>" -ForEach ($sentryCLIv4 ? @(
             @{ reason = 'there is no auth token'; infoOutput = '"type": null'; infoExitCode = 0; expected = 'The Sentry CLI is not fully configured' }
             @{ reason = 'the CLI rejects its configuration'; infoOutput = 'Error: Refusing to route requests here'; infoExitCode = 13; expected = 'warning : The Sentry CLI could not read its configuration.*Refusing to route' }
@@ -287,8 +305,12 @@ Describe 'Sentry CLI download' -Skip:(!$sentryCLIv4) {
 
         $cdn = "$TestDrive/cdn"
         New-Item -ItemType Directory "$cdn/tampered" | Out-Null
+        $tampered = [System.IO.MemoryStream]::new()
+        $gzip = [System.IO.Compression.GZipStream]::new($tampered, [System.IO.Compression.CompressionMode]::Compress)
+        $gzip.Write([byte[]](1..64), 0, 64)
+        $gzip.Dispose()
         'darwin-arm64', 'darwin-x64', 'linux-arm64', 'linux-arm64-musl', 'linux-x64', 'linux-x64-musl', 'windows-arm64.exe', 'windows-x64.exe' | ForEach-Object {
-            'tampered' | Set-Content "$cdn/tampered/sentry-$_.gz"
+            [System.IO.File]::WriteAllBytes("$cdn/tampered/sentry-$_.gz", $tampered.ToArray())
         }
         $cdnServer = Start-Process ($IsWindows ? 'python' : 'python3') -ArgumentList '-m', 'http.server', '8001', '--bind', '127.0.0.1', '--directory', "`"$cdn`"" -PassThru
     }
