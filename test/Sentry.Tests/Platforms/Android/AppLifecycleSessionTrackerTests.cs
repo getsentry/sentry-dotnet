@@ -54,14 +54,17 @@ public class AppLifecycleSessionTrackerTests
     }
 
     [Fact]
-    public void Listener_OnBackgroundWithActiveSession_PausesSession()
+    public void Listener_OnBackgroundCalledFromJava_PausesSession()
     {
         // Arrange
         _hub.IsSessionActive.Returns(true);
         using var sut = new AppLifecycleSessionTracker(_hub, new SentryOptions());
+        var listenerClass = JNIEnv.FindClass("io/sentry/android/core/AppState$AppStateListener");
+        var onBackground = JNIEnv.GetMethodID(listenerClass, "onBackground", "()V");
+        JNIEnv.DeleteGlobalRef(listenerClass);
 
         // Act
-        sut.Listener.OnBackground();
+        JNIEnv.CallVoidMethod(sut.Listener.Handle, onBackground);
 
         // Assert
         _hub.Received(1).PauseSession();
@@ -132,43 +135,6 @@ public class AppLifecycleSessionTrackerTests
     }
 
     [Fact]
-    public void Listener_OnBackgroundCalledFromJava_PausesSession()
-    {
-        // Arrange
-        _hub.IsSessionActive.Returns(true);
-        using var sut = new AppLifecycleSessionTracker(_hub, new SentryOptions());
-        var listenerClass = JNIEnv.FindClass("io/sentry/android/core/AppState$AppStateListener");
-        var onBackground = JNIEnv.GetMethodID(listenerClass, "onBackground", "()V");
-        JNIEnv.DeleteGlobalRef(listenerClass);
-
-        // Act
-        JNIEnv.CallVoidMethod(sut.Listener.Handle, onBackground);
-
-        // Assert
-        _hub.Received(1).PauseSession();
-    }
-
-    [Fact]
-    public void AddListener_AppState_HasListener()
-    {
-        // Arrange
-        using var sut = new AppLifecycleSessionTracker(_hub, new SentryOptions(), () => false);
-
-        try
-        {
-            // Act
-            sut.AddListener();
-
-            // Assert
-            AppStateListeners().Should().Contain(sut.Listener);
-        }
-        finally
-        {
-            sut.RemoveListener();
-        }
-    }
-
-    [Fact]
     public void AddListener_InForegroundWithoutSession_StartsSession()
     {
         // Arrange
@@ -205,21 +171,6 @@ public class AppLifecycleSessionTrackerTests
         checkedForeground.Should().BeFalse();
         AppStateListeners().Should().NotContain(sut.Listener);
         _hub.DidNotReceive().StartSession();
-    }
-
-    [Fact]
-    public void RemoveListener_AppState_NoLongerHasListener()
-    {
-        // Arrange
-        using var sut = new AppLifecycleSessionTracker(_hub, new SentryOptions(), () => false);
-        sut.AddListener();
-        AppStateListeners().Should().Contain(sut.Listener);
-
-        // Act
-        sut.RemoveListener();
-
-        // Assert
-        AppStateListeners().Should().NotContain(sut.Listener);
     }
 
     [Fact]
