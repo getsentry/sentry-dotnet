@@ -1,3 +1,5 @@
+using Microsoft.Data.SqlClient;
+
 namespace Sentry.EntityFramework.Tests;
 
 [Collection("Sequential")]
@@ -21,6 +23,10 @@ public class IntegrationTests
 #error Needs a version specific name to prevent the tests from tripping over one another when running in parallel
 #endif
 
+    private static readonly Lazy<SqlInstance<TestDbContext>> SqlInstance = new(() => new(
+        constructInstance: connection => new(connection, true),
+        storage: Storage.FromSuffix<TestDbContext>(InstanceSuffix)));
+
     [SkippableFact]
     public async Task Simple()
     {
@@ -39,11 +45,7 @@ public class IntegrationTests
 
         options.AddEntityFramework();
 
-        var sqlInstance = new SqlInstance<TestDbContext>(
-            constructInstance: connection => new(connection, true),
-            storage: Storage.FromSuffix<TestDbContext>(InstanceSuffix));
-
-        using (var database = await sqlInstance.Build())
+        using (var database = await SqlInstance.Value.Build())
         {
             // forcing a query means EF performs it startup version checks against sql.
             // so we dont include that noise in assert
@@ -72,5 +74,55 @@ public class IntegrationTests
             .UniqueForRuntime();
         Assert.DoesNotContain(shouldNotAppearInPayload, result.Text);
         options.DisableDbInterceptionIntegration();
+    }
+
+    [SkippableFact]
+    public async Task MicrosoftSqlClient_LeavesQuerySpansToSqlClient()
+    {
+        Skip.If(!RuntimeInformation.IsOSPlatform(OSPlatform.Windows));
+
+        var transport = new RecordingTransport();
+        var options = new SentryOptions
+        {
+            TracesSampleRate = 1,
+            Transport = transport,
+            Dsn = ValidDsn
+        };
+        options.AddEntityFramework();
+#if NETFRAMEWORK
+        options.AddDiagnosticSourceIntegration();
+#endif
+
+        using var database = await SqlInstance.Value.Build();
+        var connectionString = new SqlConnectionStringBuilder(database.Connection.ConnectionString)
+        {
+            Encrypt = SqlConnectionEncryptOption.Optional
+        }.ConnectionString;
+
+        using (var hub = new Hub(options))
+        {
+            var transaction = hub.StartTransaction("my transaction", "my operation");
+            hub.ConfigureScope(scope => scope.Transaction = transaction);
+
+            // No warm-up: on .NET Framework, SqlClient creates its listener only after the SDK has subscribed
+            using (var context = new TestDbContext(new SqlConnection(connectionString), true))
+            {
+                context.TestTable.Add(new() { RequiredColumn = "Value" });
+                await context.SaveChangesAsync();
+                await context.TestTable.FirstAsync();
+            }
+
+            transaction.Finish();
+        }
+        options.DisableDbInterceptionIntegration();
+
+        var spans = transport.Payloads.OfType<JsonSerializable>().Select(payload => payload.Source)
+            .OfType<SentryTransaction>().Single().Spans;
+        // Only SqlClient's spans carry an operation id
+        spans.Where(span => span.Operation != "db.connection").Should()
+            .OnlyContain(span => span.Operation == "db.query" && span.Data.ContainsKey("db.operation_id"));
+        spans.Select(span => span.Description).Should()
+            .ContainSingle(query => query != null && query.StartsWith("INSERT [dbo].[TestDatas]"))
+            .And.ContainSingle(query => query != null && query.StartsWith("SELECT TOP (1)") && query.Contains("[dbo].[TestDatas]"));
     }
 }
