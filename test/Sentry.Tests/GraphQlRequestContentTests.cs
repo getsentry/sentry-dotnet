@@ -88,6 +88,19 @@ public class GraphQlRequestContentTests
         result.Should().BeNull();
     }
 
+    [Fact]
+    public void Constructor_PersistedQueryWithoutDocument_UsesOperationNameFromBody()
+    {
+        var sut = new GraphQLRequestContent(
+            """{"operationName":"getNote","extensions":{"persistedQuery":{"version":1,"sha256Hash":"abc"}}}""");
+
+        using (new AssertionScope())
+        {
+            sut.OperationName.Should().Be("getNote");
+            sut.OperationType.Should().Be("query");
+        }
+    }
+
     [Theory]
     [InlineData("query", " ", "!")]
     [InlineData("", "query{", "\n}")]
