@@ -207,7 +207,7 @@
     </PropertyGroup>
 
     <!-- The human-readable "sentry info" fails for organization auth tokens, and only the debug log tells a network error apart from one -->
-    <Exec Condition="'$(SentryCLI)' != ''" Command="$(SentryCLIBaseCommand) info --config-status-json --log-level debug" EnvironmentVariables="$(_SentryCLIEnvironment)"
+    <Exec Condition="'$(SentryCLI)' != ''" Command="$(SentryCLIBaseCommand) info --config-status-json" EnvironmentVariables="$(_SentryCLIEnvironment);SENTRY_LOG_LEVEL=debug"
       IgnoreExitCode="true" IgnoreStandardErrorWarningFormat="true" ConsoleToMsBuild="true" StandardOutputImportance="Low" StandardErrorImportance="Low">
       <Output TaskParameter="ExitCode" PropertyName="_SentryCLIExitCode" />
       <Output TaskParameter="ConsoleOutput" PropertyName="_SentryCLIOutput" />

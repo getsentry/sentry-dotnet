@@ -260,6 +260,11 @@ Describe 'Console apps (<framework>) - release creation' -ForEach @(
         $calls | Should -Not -AnyElementMatch 'telemetry=(?!1\s*$)'
     }
 
+    It "leaves --log-level to SentryCLIBaseOptions" -Skip:(!$sentryCLIv4) {
+        (BuildWithSentryCLIStub '/p:SentryCreateRelease=true').CliCalls |
+            Should -AnyElementMatch '^info --config-status-json\s+for\b'
+    }
+
     It "skips uploads and release creation without failing the build when <reason>" -ForEach ($sentryCLIv4 ? @(
             @{ reason = 'there is no auth token'; infoOutput = '"type": null'; infoExitCode = 0; expected = 'The Sentry CLI is not fully configured' }
             @{ reason = 'the CLI rejects its configuration'; infoOutput = 'Error: Refusing to route requests here'; infoExitCode = 13; expected = 'warning : The Sentry CLI could not read its configuration.*Refusing to route' }
