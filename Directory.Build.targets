@@ -99,7 +99,7 @@ Only runs on Windows and not relevant for our library packages (dll + xml only).
     DependsOnTargets="ResolveReferences"
     Condition="'$(DesignTimeBuild)' != 'true' And $(TaskAssembly.EndsWith('UnoptimizedAssemblyDetector.dll'))">
     <ItemGroup>
-      <_UnoptimizedAssemblyCandidate Include="@(ReferencePath)" Condition="'%(ReferencePath.ReferenceSourceTarget)' != 'ProjectReference'" />
+      <_UnoptimizedAssemblyCandidate Include="@(ReferencePath)" Condition="'$(Configuration)' != 'Debug' Or '%(ReferencePath.ReferenceSourceTarget)' != 'ProjectReference'" />
     </ItemGroup>
     <DetectUnoptimizedAssembly
       Condition="'@(_UnoptimizedAssemblyCandidate)' != ''"
