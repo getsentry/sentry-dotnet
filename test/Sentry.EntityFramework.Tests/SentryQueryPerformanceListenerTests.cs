@@ -275,6 +275,21 @@ public class SentryQueryPerformanceListenerTests
     }
 
     [Fact]
+    public void Finish_NoSpanOnContext_LogsDebug()
+    {
+        var options = new SentryOptions
+        {
+            Debug = true,
+            DiagnosticLogger = _logger
+        };
+        var listener = new SentryQueryPerformanceListener(_fixture.Hub, options);
+
+        listener.ReaderExecuted(new EffortCommand(), new DbCommandInterceptionContext<DbDataReader>());
+
+        _logger.Received(1).Log(SentryLevel.Debug, Arg.Is<string>(message => message.Contains("was not found")), Arg.Any<Exception>(), Arg.Any<object[]>());
+    }
+
+    [Fact]
     public void ReaderExecuting_NoActiveSpan_StartsNoSpan()
     {
         _fixture.Hub.GetSpan().ReturnsNull();
