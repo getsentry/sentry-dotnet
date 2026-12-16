@@ -11,7 +11,6 @@ public class SqlListenerTests : IClassFixture<LocalDbFixture>
         _logger = new TestOutputDiagnosticLogger(output);
     }
 
-#if !NETFRAMEWORK
     [SkippableFact]
     public async Task RecordsSqlAsync()
     {
@@ -27,6 +26,10 @@ public class SqlListenerTests : IClassFixture<LocalDbFixture>
             Debug = true
         };
 
+#if NETFRAMEWORK
+        options.AddDiagnosticSourceIntegration();
+#endif
+
 #if NET6_0_OR_GREATER
         await using var database = await _fixture.SqlInstance.Build();
 #else
@@ -38,7 +41,11 @@ public class SqlListenerTests : IClassFixture<LocalDbFixture>
             hub.ConfigureScope(scope => scope.Transaction = transaction);
             hub.CaptureException(new("my exception"));
 
+#if NETCOREAPP
             await using (var connection = await database.OpenNewConnection())
+#else
+            using (var connection = await database.OpenNewConnection())
+#endif
             {
                 await TestDbBuilder.AddDataAsync(connection);
                 await TestDbBuilder.GetDataAsync(connection);
@@ -53,7 +60,6 @@ public class SqlListenerTests : IClassFixture<LocalDbFixture>
             .IgnoreStandardSentryMembers();
         Assert.DoesNotContain("SHOULD NOT APPEAR IN PAYLOAD", result.Text);
     }
-#endif
 
 #if NET6_0_OR_GREATER
     [SkippableFact]
