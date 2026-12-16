@@ -279,7 +279,7 @@ public class AppLifecycleSessionTrackerTests
     }
 
     private static IList<AppState.IAppStateListener> AppStateListeners() =>
-        AppState.Instance.GetLifecycleObserver()!.Listeners!;
+        AppState.Instance.GetLifecycleObserver()?.Listeners ?? [];
 
     private static bool IsTrackerListener(AppState.IAppStateListener listener) =>
         listener.GetType().DeclaringType == typeof(AppLifecycleSessionTracker);
