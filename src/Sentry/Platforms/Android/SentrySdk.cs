@@ -151,7 +151,10 @@ public static partial class SentrySdk
             o.EnableScopePersistence = options.Native.EnableScopePersistence;
             o.EnableShutdownHook = options.Native.EnableShutdownHook;
             o.EnableUncaughtExceptionHandler = options.Native.EnableUncaughtExceptionHandler;
-            o.FlushTimeoutMillis = (long)options.Native.FlushTimeout.TotalMilliseconds;
+            if (options.Native.FlushTimeout is { } flushTimeout)
+            {
+                o.FlushTimeoutMillis = (long)flushTimeout.TotalMilliseconds;
+            }
             o.ProfilesSampleRate = (JavaDouble?)options.Native.ProfilesSampleRate;
             o.PrintUncaughtStackTrace = options.Native.PrintUncaughtStackTrace;
             o.ReadTimeoutMillis = (int)options.Native.ReadTimeout.TotalMilliseconds;
