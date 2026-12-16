@@ -94,4 +94,19 @@ Only runs on Windows and not relevant for our library packages (dll + xml only).
     </ItemGroup>
   </Target>
 
+  <Target Name="WarnOnUnoptimizedAssembly"
+    AfterTargets="ResolveReferences"
+    DependsOnTargets="ResolveReferences"
+    Condition="'$(DesignTimeBuild)' != 'true' And $(TaskAssembly.EndsWith('UnoptimizedAssemblyDetector.dll'))">
+    <ItemGroup>
+      <_UnoptimizedAssemblyCandidate Include="@(ReferencePath)" Condition="'%(ReferencePath.ReferenceSourceTarget)' != 'ProjectReference'" />
+    </ItemGroup>
+    <DetectUnoptimizedAssembly
+      Condition="'@(_UnoptimizedAssemblyCandidate)' != ''"
+      ReferencePath="@(_UnoptimizedAssemblyCandidate)"
+      AssemblyName="$(AssemblyName)"
+      Configuration="$(Configuration)"
+      ProjectDirectory="$(MSBuildProjectDirectory)" />
+  </Target>
+
 </Project>
