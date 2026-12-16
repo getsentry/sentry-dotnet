@@ -4,33 +4,33 @@ namespace Sentry.DiagnosticSource.Tests;
 
 internal static class SentrySqlListenerExtensions
 {
-    public static void OpenConnectionStart(this SentrySqlListener listener, Guid operationId)
+    public static void OpenConnectionStart(this SentrySqlListener listener, object connection, Guid operationId)
         => listener.OnNext(new KeyValuePair<string, object>(
             SentrySqlListener.SqlMicrosoftWriteConnectionOpenBeforeCommand,
-            new { OperationId = operationId }));
+            new { OperationId = operationId, Connection = connection }));
 
-    public static void OpenConnectionStarted(this SentrySqlListener listener, Guid operationId, Guid connectionId)
+    public static void OpenConnectionStarted(this SentrySqlListener listener, object connection, Guid operationId, Guid connectionId)
         => listener.OnNext(new KeyValuePair<string, object>(
             SentrySqlListener.SqlMicrosoftWriteConnectionOpenAfterCommand,
-            new { OperationId = operationId, ConnectionId = connectionId }));
+            new { OperationId = operationId, ConnectionId = connectionId, Connection = connection }));
 
-    public static void OpenConnectionClose(this SentrySqlListener listener, Guid operationId, Guid connectionId)
+    public static void OpenConnectionClose(this SentrySqlListener listener, object connection, Guid operationId, Guid connectionId)
         => listener.OnNext(new KeyValuePair<string, object>(
             SentrySqlListener.SqlMicrosoftWriteConnectionCloseAfterCommand,
-            new { OperationId = operationId, ConnectionId = connectionId }));
+            new { OperationId = operationId, ConnectionId = connectionId, Connection = connection }));
 
-    public static void ExecuteQueryStart(this SentrySqlListener listener, Guid operationId, Guid connectionId)
+    public static void ExecuteQueryStart(this SentrySqlListener listener, object command, Guid operationId, Guid connectionId)
         => listener.OnNext(new KeyValuePair<string, object>(
             SentrySqlListener.SqlDataBeforeExecuteCommand,
-            new { OperationId = operationId, ConnectionId = connectionId }));
+            new { OperationId = operationId, ConnectionId = connectionId, Command = command }));
 
-    public static void ExecuteQueryFinish(this SentrySqlListener listener, Guid operationId, Guid connectionId, string query)
+    public static void ExecuteQueryFinish(this SentrySqlListener listener, object command, Guid operationId, Guid connectionId)
         => listener.OnNext(new KeyValuePair<string, object>(
             SentrySqlListener.SqlDataAfterExecuteCommand,
-            new { OperationId = operationId, ConnectionId = connectionId, Command = new { CommandText = query } }));
+            new { OperationId = operationId, ConnectionId = connectionId, Command = command }));
 
-    public static void ExecuteQueryFinishWithError(this SentrySqlListener listener, Guid operationId, Guid connectionId, string query)
+    public static void ExecuteQueryFinishWithError(this SentrySqlListener listener, object command, Guid operationId, Guid connectionId)
         => listener.OnNext(new KeyValuePair<string, object>(
             SentrySqlListener.SqlDataWriteCommandError,
-            new { OperationId = operationId, ConnectionId = connectionId, Command = new { CommandText = query } }));
+            new { OperationId = operationId, ConnectionId = connectionId, Command = command }));
 }

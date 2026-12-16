@@ -58,11 +58,7 @@
 
   <!-- SqlClient emits diagnostic events on .NET Framework from 7.0 -->
   <ItemGroup Condition="'$(TargetFramework)' == 'net48'">
-    <PackageReference Include="Microsoft.Data.SqlClient" Version="7.0.0" />
-    <!-- https://github.com/advisories/GHSA-846f-f764-76mx -->
-    <PackageReference Include="System.Security.Cryptography.Pkcs" Version="8.0.2" />
-    <!-- https://github.com/advisories/GHSA-jhxf-6qff-p2jg -->
-    <PackageReference Include="System.Text.Json" Version="10.0.16" />
+    <PackageReference Include="Microsoft.Data.SqlClient" Version="7.0.5" />
   </ItemGroup>
 
   <ItemGroup Condition="'$(TargetFramework)' == 'net481'">

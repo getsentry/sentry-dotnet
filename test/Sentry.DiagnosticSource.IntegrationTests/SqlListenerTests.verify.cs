@@ -11,6 +11,8 @@ public class SqlListenerTests : IClassFixture<LocalDbFixture>
         _logger = new TestOutputDiagnosticLogger(output);
     }
 
+    // SqlClient 6 raises no events on .NET Framework, so there this would only test SqlClient
+#if !SQLCLIENT6
     [SkippableFact]
     public async Task RecordsSqlAsync()
     {
@@ -57,12 +59,71 @@ public class SqlListenerTests : IClassFixture<LocalDbFixture>
         var result = await Verify(transport.Payloads)
             .IgnoreMember<IEventLike>(_ => _.Environment)
             .ScrubLinesWithReplace(line => line.Replace(LocalDbFixture.InstanceName, "SqlListenerTests"))
-#if SQLCLIENT6
-            .UseTextForParameters("SqlClient6")
-#endif
             .IgnoreStandardSentryMembers();
         Assert.DoesNotContain("SHOULD NOT APPEAR IN PAYLOAD", result.Text);
     }
+
+    [SkippableFact]
+    public async Task RecordsAsyncSqlWhenContinuationsCantSeeScopeAsync()
+    {
+        Skip.If(!RuntimeInformation.IsOSPlatform(OSPlatform.Windows));
+        var transport = new RecordingTransport();
+        var options = new SentryOptions
+        {
+            TracesSampleRate = 1,
+            Transport = transport,
+            Dsn = ValidDsn,
+            ScopeStackContainer = new ThreadScopeStackContainer()
+        };
+
+#if NETFRAMEWORK
+        options.AddDiagnosticSourceIntegration();
+#endif
+
+#if NET6_0_OR_GREATER
+        await using var database = await _fixture.SqlInstance.Build();
+#else
+        using var database = await _fixture.SqlInstance.Build();
+#endif
+
+        // Blocking on SqlClient's async calls keeps the scope on this thread while SqlClient ends them on others
+        await Task.Factory.StartNew(() =>
+        {
+            using var hub = new Hub(options);
+            var transaction = hub.StartTransaction("my transaction", "my operation");
+            hub.ConfigureScope(scope => scope.Transaction = transaction);
+            using (var connection = new SqlConnection(database.ConnectionString))
+            {
+                connection.OpenAsync().GetAwaiter().GetResult();
+                using var command = connection.CreateCommand();
+                command.CommandText = "SELECT 1";
+                using var reader = command.ExecuteReaderAsync().GetAwaiter().GetResult();
+                while (reader.Read())
+                {
+                }
+            }
+
+            transaction.Finish();
+        }, TaskCreationOptions.LongRunning);
+
+        var spans = transport.Payloads.OfType<JsonSerializable>().Select(payload => payload.Source)
+            .OfType<SentryTransaction>().Single().Spans;
+        spans.Should().HaveCount(2).And.OnlyContain(span => span.IsFinished);
+        spans.Should().ContainSingle(span => span.Operation == "db.query" && span.Description == "SELECT 1");
+    }
+
+    // Like Sentry.AspNet's scope, which lives in HttpContext, other threads can't see it
+    private class ThreadScopeStackContainer : Sentry.Internal.ScopeStack.IScopeStackContainer
+    {
+        private readonly ThreadLocal<KeyValuePair<Scope, ISentryClient>[]> _stack = new();
+
+        public KeyValuePair<Scope, ISentryClient>[] Stack
+        {
+            get => _stack.Value;
+            set => _stack.Value = value;
+        }
+    }
+#endif
 
 #if NET6_0_OR_GREATER
     [SkippableFact]

@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Sentry.Extensibility;
 using Sentry.Internal.DataCollection;
 using Sentry.Internal.Extensions;
@@ -6,12 +7,6 @@ namespace Sentry.Internal.DiagnosticSource;
 
 internal class SentrySqlListener : IObserver<KeyValuePair<string, object?>>
 {
-    private enum SentrySqlSpanType
-    {
-        Connection,
-        Execution
-    };
-
     internal const string SqlListenerOrigin = "auto.db.sql_listener";
 
     internal const string SqlDataWriteConnectionOpenBeforeCommand = "System.Data.SqlClient.WriteConnectionOpenBefore";
@@ -34,6 +29,10 @@ internal class SentrySqlListener : IObserver<KeyValuePair<string, object?>>
 
     private readonly IHub _hub;
     private readonly SentryOptions _options;
+
+    // SqlClient can end an operation on a thread that can't see the scope, so spans are kept with its own objects
+    private readonly ConditionalWeakTable<object, ISpan> _connectionSpans = new();
+    private readonly ConditionalWeakTable<object, ISpan> _commandSpans = new();
 
     public SentrySqlListener(IHub hub, SentryOptions options)
     {
@@ -69,11 +68,9 @@ internal class SentrySqlListener : IObserver<KeyValuePair<string, object?>>
         span.SetExtra(SqlKeys.DbOperationId, operationId);
     }
 
-    private static Guid? TryGetOperationId(ISpan span) => span.Extra.TryGetValue<string, Guid?>(SqlKeys.DbOperationId);
-
     private static Guid? TryGetConnectionId(ISpan span) => span.Extra.TryGetValue<string, Guid?>(SqlKeys.DbConnectionId);
 
-    private void AddSpan(string operation, object? value)
+    private void AddSpan(string operation, object? value, ConditionalWeakTable<object, ISpan> spans, string owner)
     {
         var transaction = _hub.GetTransactionIfSampled();
         if (transaction == null)
@@ -87,44 +84,11 @@ internal class SentrySqlListener : IObserver<KeyValuePair<string, object?>>
         span.SetExtra(OTelKeys.DbSystem, "sql");
         SetOperationId(span, value?.GetGuidProperty("OperationId", _options.DiagnosticLogger));
         SetConnectionId(span, value?.GetGuidProperty("ConnectionId", _options.DiagnosticLogger));
-    }
 
-    private ISpan? GetSpan(SentrySqlSpanType type, object? value)
-    {
-        var transaction = _hub.GetTransactionIfSampled();
-        if (transaction == null)
+        if (value?.GetProperty(owner, _options.DiagnosticLogger) is { } key)
         {
-            return null;
-        }
-
-        switch (type)
-        {
-            case SentrySqlSpanType.Execution:
-                var operationId = value?.GetGuidProperty("OperationId", _options.DiagnosticLogger);
-                if (TryGetQuerySpan(transaction, operationId) is { } querySpan)
-                {
-                    return querySpan;
-                }
-
-                _options.LogWarning(
-                    "Trying to get an execution span with operation id {0}, but it was not found.",
-                    operationId);
-                return null;
-
-            case SentrySqlSpanType.Connection:
-                var connectionId = value?.GetGuidProperty("ConnectionId", _options.DiagnosticLogger);
-                if (TryGetConnectionSpan(transaction, connectionId) is { } connectionSpan)
-                {
-                    return connectionSpan;
-                }
-
-                _options.LogWarning(
-                    "Trying to get a connection span with connection id {0}, but it was not found.",
-                    connectionId);
-                return null;
-
-            default:
-                throw new ArgumentOutOfRangeException(nameof(type), type, null);
+            spans.Remove(key);
+            spans.Add(key, span);
         }
     }
 
@@ -136,10 +100,16 @@ internal class SentrySqlListener : IObserver<KeyValuePair<string, object?>>
                     span is { IsFinished: false, Operation: "db.connection" } &&
                     TryGetConnectionId(span) == connectionId);
 
-    private static ISpan? TryGetQuerySpan(ITransactionTracer transaction, Guid? operationId) =>
-        operationId == null
-            ? null
-            : transaction.Spans.FirstOrDefault(span => TryGetOperationId(span) == operationId);
+    private static ISpan? TakeSpan(ConditionalWeakTable<object, ISpan> spans, object? key)
+    {
+        if (key == null || !spans.TryGetValue(key, out var span))
+        {
+            return null;
+        }
+
+        spans.Remove(key);
+        return span;
+    }
 
     private void UpdateConnectionSpan(object? value)
     {
@@ -148,20 +118,8 @@ internal class SentrySqlListener : IObserver<KeyValuePair<string, object?>>
             return;
         }
 
-        var transaction = _hub.GetTransactionIfSampled();
-        if (transaction == null)
-        {
-            return;
-        }
-
-        var operationId = value.GetGuidProperty("OperationId", _options.DiagnosticLogger);
-        if (operationId == null)
-        {
-            return;
-        }
-
-        var spans = transaction.Spans.Where(span => span.Operation is "db.connection").ToList();
-        if (spans.Find(span => !span.IsFinished && TryGetOperationId(span) == operationId) is { } connectionSpan)
+        if (value.GetProperty("Connection", _options.DiagnosticLogger) is { } connection &&
+            _connectionSpans.TryGetValue(connection, out var connectionSpan))
         {
             if (value.GetGuidProperty("ConnectionId", _options.DiagnosticLogger) is { } connectionId)
             {
@@ -189,7 +147,7 @@ internal class SentrySqlListener : IObserver<KeyValuePair<string, object?>>
         }
 
 
-        if (GetSpan(SentrySqlSpanType.Execution, value) is not { } commandSpan)
+        if (TakeSpan(_commandSpans, value.GetProperty("Command", _options.DiagnosticLogger)) is not { } commandSpan)
         {
             return;
         }
@@ -198,8 +156,7 @@ internal class SentrySqlListener : IObserver<KeyValuePair<string, object?>>
         // the command span as well. This will be easier for users to read/identify than the
         // ConnectionId (which is a Guid)
         var connectionId = value.GetGuidProperty("ConnectionId", _options.DiagnosticLogger);
-        var transaction = _hub.GetTransactionIfSampled();
-        if (TryGetConnectionSpan(transaction!, connectionId) is { } connectionSpan)
+        if (TryGetConnectionSpan(commandSpan.GetTransaction(), connectionId) is { } connectionSpan)
         {
             if (connectionSpan.Extra.TryGetValue<string, string>(OTelKeys.DbName) is { } dbName)
             {
@@ -226,7 +183,7 @@ internal class SentrySqlListener : IObserver<KeyValuePair<string, object?>>
             {
                 // Query
                 case SqlMicrosoftBeforeExecuteCommand or SqlDataBeforeExecuteCommand:
-                    AddSpan("db.query", kvp.Value);
+                    AddSpan("db.query", kvp.Value, _commandSpans, "Command");
                     return;
                 case SqlMicrosoftAfterExecuteCommand or SqlDataAfterExecuteCommand:
                     FinishCommandSpan(kvp.Value, SpanStatus.Ok);
@@ -237,13 +194,13 @@ internal class SentrySqlListener : IObserver<KeyValuePair<string, object?>>
 
                 // Connection
                 case SqlMicrosoftWriteConnectionOpenBeforeCommand or SqlDataWriteConnectionOpenBeforeCommand:
-                    AddSpan("db.connection", kvp.Value);
+                    AddSpan("db.connection", kvp.Value, _connectionSpans, "Connection");
                     return;
                 case SqlMicrosoftWriteConnectionOpenAfterCommand or SqlDataWriteConnectionOpenAfterCommand:
                     UpdateConnectionSpan(kvp.Value);
                     return;
                 case SqlMicrosoftWriteConnectionCloseAfterCommand or SqlDataWriteConnectionCloseAfterCommand
-                    when GetSpan(SentrySqlSpanType.Connection, kvp.Value) is { } closeSpan:
+                    when TakeSpan(_connectionSpans, kvp.Value?.GetProperty("Connection", _options.DiagnosticLogger)) is { } closeSpan:
                     TrySetConnectionStatistics(closeSpan, kvp.Value);
                     closeSpan.Finish(SpanStatus.Ok);
                     return;

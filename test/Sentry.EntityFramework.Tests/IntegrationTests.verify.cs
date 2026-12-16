@@ -104,7 +104,7 @@ public class IntegrationTests
             var transaction = hub.StartTransaction("my transaction", "my operation");
             hub.ConfigureScope(scope => scope.Transaction = transaction);
 
-            // No warm-up: on .NET Framework, SqlClient creates its listener only after the SDK has subscribed
+            // No warm-up, so on .NET Framework SqlClient's listener first appears inside the transaction
             using (var context = new TestDbContext(new SqlConnection(connectionString), true))
             {
                 context.TestTable.Add(new() { RequiredColumn = "Value" });

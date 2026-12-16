@@ -10,9 +10,7 @@
     <PackageReference Include="EntityFramework" Version="6.5.1" />
     <PackageReference Include="Microsoft.EntityFramework.SqlServer" Version="6.5.1" />
     <!-- SqlClient emits diagnostic events on .NET Framework from 7.0 -->
-    <PackageReference Include="Microsoft.Data.SqlClient" Version="7.0.0" />
-    <!-- https://github.com/advisories/GHSA-846f-f764-76mx -->
-    <PackageReference Include="System.Security.Cryptography.Pkcs" Version="9.0.21" />
+    <PackageReference Include="Microsoft.Data.SqlClient" Version="7.0.5" />
     <PackageReference Include="Effort.EF6" Version="2.2.16" />
     <PackageReference Include="EfClassicLocalDb" Version="18.0.1" />
 
@@ -30,8 +28,6 @@
 
   <ItemGroup Condition="'$(TargetFrameworkIdentifier)' == '.NETFramework'">
     <ProjectReference Include="..\..\src\Sentry.DiagnosticSource\Sentry.DiagnosticSource.csproj" />
-    <!-- https://github.com/advisories/GHSA-jhxf-6qff-p2jg -->
-    <PackageReference Include="System.Text.Json" Version="10.0.16" />
   </ItemGroup>
 
 </Project>
