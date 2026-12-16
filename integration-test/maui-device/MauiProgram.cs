@@ -5,7 +5,6 @@ namespace Sentry.Maui.Device.IntegrationTestApp;
 
 public static class MauiProgram
 {
-    // Slow CI runners can need more than the SDK's default 2 seconds to send an event before the app exits
     internal static readonly TimeSpan FlushTimeout = TimeSpan.FromSeconds(30);
 
     public static MauiApp CreateMauiApp()
