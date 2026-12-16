@@ -1,9 +1,12 @@
 #if ANDROID
-using AndroidX.Lifecycle;
+using Android.OS;
+using Android.Runtime;
 using Sentry.Android;
+using Sentry.JavaSdk.Android.Core;
 
 namespace Sentry.Tests.Platforms.Android;
 
+[Collection(nameof(SentrySdkCollection))]
 public class AppLifecycleSessionTrackerTests
 {
     private readonly IHub _hub = Substitute.For<IHub>();
@@ -51,13 +54,17 @@ public class AppLifecycleSessionTrackerTests
     }
 
     [Fact]
-    public void OnStateChanged_OnStop_PausesSession()
+    public void Listener_OnBackgroundCalledFromJava_PausesSession()
     {
         // Arrange
+        _hub.IsSessionActive.Returns(true);
         using var sut = new AppLifecycleSessionTracker(_hub, new SentryOptions());
+        var listenerClass = JNIEnv.FindClass("io/sentry/android/core/AppState$AppStateListener");
+        var onBackground = JNIEnv.GetMethodID(listenerClass, "onBackground", "()V");
+        JNIEnv.DeleteGlobalRef(listenerClass);
 
         // Act
-        sut.OnStateChanged(Lifecycle.Event.OnStop!);
+        JNIEnv.CallVoidMethod(sut.Listener.Handle, onBackground);
 
         // Assert
         _hub.Received(1).PauseSession();
@@ -65,14 +72,28 @@ public class AppLifecycleSessionTrackerTests
     }
 
     [Fact]
-    public void OnStateChanged_OnStartWithActiveSession_ResumesSession()
+    public void Listener_OnBackgroundWithoutSession_DoesNotPauseSession()
+    {
+        // Arrange
+        _hub.IsSessionActive.Returns(false);
+        using var sut = new AppLifecycleSessionTracker(_hub, new SentryOptions());
+
+        // Act
+        sut.Listener.OnBackground();
+
+        // Assert
+        _hub.DidNotReceive().PauseSession();
+    }
+
+    [Fact]
+    public void Listener_OnForegroundWithActiveSession_ResumesSession()
     {
         // Arrange
         _hub.IsSessionActive.Returns(true);
         using var sut = new AppLifecycleSessionTracker(_hub, new SentryOptions());
 
         // Act
-        sut.OnStateChanged(Lifecycle.Event.OnStart!);
+        sut.Listener.OnForeground();
 
         // Assert
         _hub.Received(1).ResumeSession();
@@ -81,14 +102,14 @@ public class AppLifecycleSessionTrackerTests
     }
 
     [Fact]
-    public void OnStateChanged_OnStartWithoutSession_StartsSession()
+    public void Listener_OnForegroundWithoutSession_StartsSession()
     {
         // Arrange
         _hub.IsSessionActive.Returns(false);
         using var sut = new AppLifecycleSessionTracker(_hub, new SentryOptions());
 
         // Act
-        sut.OnStateChanged(Lifecycle.Event.OnStart!);
+        sut.Listener.OnForeground();
 
         // Assert
         _hub.Received(1).StartSession();
@@ -96,35 +117,142 @@ public class AppLifecycleSessionTrackerTests
     }
 
     [Fact]
-    public void OnStateChanged_OtherEvents_DoNothing()
+    public void Listener_Disposed_DoesNothing()
     {
         // Arrange
-        using var sut = new AppLifecycleSessionTracker(_hub, new SentryOptions());
-
-        // Act
-        sut.OnStateChanged(Lifecycle.Event.OnResume!);
-        sut.OnStateChanged(Lifecycle.Event.OnPause!);
-
-        // Assert
-        _hub.DidNotReceive().PauseSession();
-        _hub.DidNotReceive().ResumeSession();
-    }
-
-    [Fact]
-    public void OnStateChanged_Disposed_DoesNothing()
-    {
-        // Arrange
+        _hub.IsSessionActive.Returns(true);
         var sut = new AppLifecycleSessionTracker(_hub, new SentryOptions());
         sut.Dispose();
 
         // Act
-        sut.OnStateChanged(Lifecycle.Event.OnStop!);
-        sut.OnStateChanged(Lifecycle.Event.OnStart!);
+        sut.Listener.OnBackground();
+        sut.Listener.OnForeground();
 
         // Assert
         _hub.DidNotReceive().PauseSession();
         _hub.DidNotReceive().ResumeSession();
         _hub.DidNotReceive().StartSession();
+    }
+
+    [Fact]
+    public void AddListener_InForegroundWithoutSession_StartsSession()
+    {
+        // Arrange
+        var checkedForeground = false;
+        using var sut = new AppLifecycleSessionTracker(_hub, new SentryOptions(), () => checkedForeground = true);
+
+        try
+        {
+            // Act
+            sut.AddListener();
+
+            // Assert
+            checkedForeground.Should().BeTrue();
+            _hub.Received().StartSession();
+        }
+        finally
+        {
+            sut.RemoveListener();
+        }
+    }
+
+    [Fact]
+    public void AddListener_Disposed_DoesNothing()
+    {
+        // Arrange
+        var checkedForeground = false;
+        var sut = new AppLifecycleSessionTracker(_hub, new SentryOptions(), () => checkedForeground = true);
+        sut.Dispose();
+
+        // Act
+        sut.AddListener();
+
+        // Assert
+        checkedForeground.Should().BeFalse();
+        AppStateListeners().Should().NotContain(sut.Listener);
+        _hub.DidNotReceive().StartSession();
+    }
+
+    [Fact]
+    public async Task Start_AppState_HasListener()
+    {
+        // Act
+        using var sut = AppLifecycleSessionTracker.Start(_hub, new SentryOptions());
+        await MainThreadIdle();
+
+        // Assert
+        AppStateListeners().Should().Contain(sut.Listener);
+    }
+
+    [Fact]
+    public async Task Dispose_AppState_NoLongerHasListener()
+    {
+        // Arrange
+        var sut = new AppLifecycleSessionTracker(_hub, new SentryOptions(), () => false);
+        sut.AddListener();
+        AppStateListeners().Should().Contain(sut.Listener);
+
+        // Act
+        sut.Dispose();
+        await MainThreadIdle();
+
+        // Assert
+        AppStateListeners().Should().NotContain(sut.Listener);
+    }
+
+    [Fact]
+    public async Task SentrySdkInit_CalledTwiceOnMainThread_NewHubListensToAppState()
+    {
+        // Arrange
+        static void Configure(SentryOptions options)
+        {
+            options.Dsn = ValidDsn;
+            options.AutoSessionTracking = true;
+        }
+
+        try
+        {
+            // Act
+            await OnMainThread(() =>
+            {
+                SentrySdk.Init(Configure);
+                SentrySdk.Init(Configure);
+            });
+
+            // Assert
+            AppStateListeners().Count(IsTrackerListener).Should().Be(1);
+        }
+        finally
+        {
+            SentrySdk.Close();
+            JavaSdk.Sentry.Close();
+        }
+    }
+
+    private static IList<AppState.IAppStateListener> AppStateListeners() =>
+        AppState.Instance.GetLifecycleObserver()?.Listeners ?? [];
+
+    private static bool IsTrackerListener(AppState.IAppStateListener listener) =>
+        listener.GetType().DeclaringType == typeof(AppLifecycleSessionTracker);
+
+    private static Task MainThreadIdle() => OnMainThread(() => { });
+
+    private static Task OnMainThread(Action action)
+    {
+        var done = new TaskCompletionSource();
+        new Handler(Looper.MainLooper!).Post(() =>
+        {
+            try
+            {
+                action();
+                done.SetResult();
+            }
+            catch (Exception e)
+            {
+                done.SetException(e);
+            }
+        });
+        return done.Task;
     }
 }
 #endif
