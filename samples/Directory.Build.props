@@ -1,5 +1,9 @@
 <Project>
 
+  <PropertyGroup>
+    <SkipUnoptimizedAssemblyDetector>true</SkipUnoptimizedAssemblyDetector>
+  </PropertyGroup>
+
   <Import Project="..\Directory.Build.props" />
 
   <PropertyGroup>
