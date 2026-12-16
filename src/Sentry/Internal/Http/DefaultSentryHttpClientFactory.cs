@@ -17,7 +17,7 @@ internal class DefaultSentryHttpClientFactory : ISentryHttpClientFactory
 #endif
 
     /// <summary>
-    /// Creates an <see cref="T:System.Net.Http.HttpClient" /> configure to call Sentry for the specified <see cref="T:Sentry.Dsn" />
+    /// Creates an <see cref="HttpClient" /> configured to call Sentry for the specified <see cref="Dsn" />
     /// </summary>
     /// <param name="options">The HTTP options.</param>
     public HttpClient Create(SentryOptions options)
