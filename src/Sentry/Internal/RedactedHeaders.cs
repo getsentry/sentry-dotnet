@@ -1,5 +1,3 @@
-using Sentry.Internal.Extensions;
-
 namespace Sentry.Internal;
 
 internal class RedactedHeaders : IDictionary<string, string>

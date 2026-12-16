@@ -6,7 +6,6 @@
  * or Mac Catalyst.
  */
 
-using System.Reflection;
 using static System.Console;
 
 var cts = new CancellationTokenSource();

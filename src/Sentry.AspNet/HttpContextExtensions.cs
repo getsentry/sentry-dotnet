@@ -1,9 +1,7 @@
 using Sentry.AspNet.Internal;
 using Sentry.Extensibility;
-using Sentry.Internal;
 using Sentry.Internal.DataCollection;
 using Sentry.Internal.OpenTelemetry;
-using Sentry.Protocol;
 
 namespace Sentry.AspNet;
 

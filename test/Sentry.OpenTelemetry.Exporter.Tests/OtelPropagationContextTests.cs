@@ -1,5 +1,3 @@
-using Sentry.OpenTelemetry.Tests;
-
 namespace Sentry.OpenTelemetry.Exporter.Tests;
 
 public class OtelPropagationContextTests : ActivitySourceTests

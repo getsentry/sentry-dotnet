@@ -1,5 +1,4 @@
 using Sentry.Extensibility;
-using Sentry.Integrations;
 using Sentry.Internal.Extensions;
 using Sentry.Protocol;
 

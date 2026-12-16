@@ -1,5 +1,3 @@
-using Sentry.Tests.Internals;
-
 namespace Sentry.Tests;
 
 [Collection(nameof(SentrySdkCollection))]

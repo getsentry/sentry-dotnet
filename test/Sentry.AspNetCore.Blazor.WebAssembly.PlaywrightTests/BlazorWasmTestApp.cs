@@ -1,8 +1,3 @@
-using System.Collections.Concurrent;
-using System.Diagnostics;
-using System.Net;
-using System.Net.Sockets;
-
 namespace Sentry.AspNetCore.Blazor.WebAssembly.PlaywrightTests;
 
 internal sealed class BlazorWasmTestApp : IAsyncDisposable
