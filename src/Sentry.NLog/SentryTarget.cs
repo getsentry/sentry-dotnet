@@ -120,7 +120,7 @@ public sealed partial class SentryTarget : TargetWithContext
     }
 
     /// <summary>
-    /// Minimum log level for events to trigger a send to Sentry. Defaults to <see cref="M:LogLevel.Error" />.
+    /// Minimum log level for events to trigger a send to Sentry. Defaults to <see cref="global::NLog.LogLevel.Error" />.
     /// </summary>
     public string MinimumEventLevel
     {
@@ -129,7 +129,7 @@ public sealed partial class SentryTarget : TargetWithContext
     }
 
     /// <summary>
-    /// Minimum log level to be included in the breadcrumb. Defaults to <see cref="M:LogLevel.Info" />.
+    /// Minimum log level to be included in the breadcrumb. Defaults to <see cref="global::NLog.LogLevel.Info" />.
     /// </summary>
     public string MinimumBreadcrumbLevel
     {
@@ -138,7 +138,7 @@ public sealed partial class SentryTarget : TargetWithContext
     }
 
     /// <summary>
-    /// Minimum log level to be sent to Sentry as a structured log. Defaults to <see cref="M:LogLevel.Info" />.
+    /// Minimum log level to be sent to Sentry as a structured log. Defaults to <see cref="global::NLog.LogLevel.Info" />.
     /// </summary>
     public string MinimumLogLevel
     {
