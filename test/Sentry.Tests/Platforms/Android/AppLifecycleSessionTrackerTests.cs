@@ -249,14 +249,59 @@ public class AppLifecycleSessionTrackerTests
         AppStateListeners().Should().NotContain(sut.Listener);
     }
 
+    [Fact]
+    public async Task SentrySdkInit_CalledTwiceOnMainThread_NewHubListensToAppState()
+    {
+        // Arrange
+        static void Configure(SentryOptions options)
+        {
+            options.Dsn = ValidDsn;
+            options.AutoSessionTracking = true;
+        }
+
+        try
+        {
+            // Act
+            await OnMainThread(() =>
+            {
+                SentrySdk.Init(Configure);
+                SentrySdk.Init(Configure);
+            });
+
+            // Assert
+            AppStateListeners().Count(IsTrackerListener).Should().Be(1);
+        }
+        finally
+        {
+            SentrySdk.Close();
+            JavaSdk.Sentry.Close();
+        }
+    }
+
     private static IList<AppState.IAppStateListener> AppStateListeners() =>
         AppState.Instance.GetLifecycleObserver()!.Listeners!;
 
-    private static Task MainThreadIdle()
+    private static bool IsTrackerListener(AppState.IAppStateListener listener) =>
+        listener.GetType().DeclaringType == typeof(AppLifecycleSessionTracker);
+
+    private static Task MainThreadIdle() => OnMainThread(() => { });
+
+    private static Task OnMainThread(Action action)
     {
-        var idle = new TaskCompletionSource();
-        new Handler(Looper.MainLooper!).Post(() => idle.SetResult());
-        return idle.Task;
+        var done = new TaskCompletionSource();
+        new Handler(Looper.MainLooper!).Post(() =>
+        {
+            try
+            {
+                action();
+                done.SetResult();
+            }
+            catch (Exception e)
+            {
+                done.SetException(e);
+            }
+        });
+        return done.Task;
     }
 }
 #endif
