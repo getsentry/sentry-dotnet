@@ -43,7 +43,7 @@ Entity Framework Core 7 and later is affected by default on SQL Server, because 
 
 #### SqlClient spans on .NET Framework need Microsoft.Data.SqlClient 7.0 or later
 
-On .NET Framework, SqlClient emits the diagnostic events this package listens to from Microsoft.Data.SqlClient 7.0 onwards. Earlier versions of Microsoft.Data.SqlClient, and `System.Data.SqlClient`, don't emit them there, so this package can't create `db.connection` or `db.query` spans for them.
+On .NET Framework, SqlClient emits the diagnostic events this package listens to from Microsoft.Data.SqlClient 7.0 onwards. Earlier versions of Microsoft.Data.SqlClient, and `System.Data.SqlClient`, don't emit them there, so this package can't create SqlClient's `db.connection` or `db.query` spans for them. Entity Framework Core's own `db.connection` and `db.query` spans aren't affected.
 
 ### Screenshots
 

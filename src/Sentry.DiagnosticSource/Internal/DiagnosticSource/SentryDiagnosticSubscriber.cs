@@ -12,11 +12,13 @@ internal class SentryDiagnosticSubscriber : IObserver<DiagnosticListener>
     // We need to subscribe each time it does. However, we only need one instance of each of our listeners.
     // Thus, we will create the instances lazily.
 
+    private readonly SentryOptions _options;
     private readonly Lazy<SentryEFCoreListener> _efListener;
     private readonly Lazy<SentrySqlListener> _sqlListener;
 
     public SentryDiagnosticSubscriber(IHub hub, SentryOptions options)
     {
+        _options = options;
         _efListener = new Lazy<SentryEFCoreListener>(() =>
         {
             options.Log(SentryLevel.Debug, "Registering EF Core integration");
@@ -47,6 +49,7 @@ internal class SentryDiagnosticSubscriber : IObserver<DiagnosticListener>
             case "SqlClientDiagnosticListener":
                 {
                     listener.Subscribe(_sqlListener.Value);
+                    _options.SqlClientListenerSubscribed = true;
                     break;
                 }
         }

@@ -1399,6 +1399,11 @@ public class SentryOptions
     internal bool DisableSentryTracing { get; set; } = false;
 
     /// <summary>
+    /// Set once the DiagnosticSource integration subscribes to SqlClient's diagnostic events and creates spans for its commands.
+    /// </summary>
+    internal bool SqlClientListenerSubscribed { get; set; }
+
+    /// <summary>
     /// An optional external propagation context - used when using Sentry with OLTP
     /// </summary>
     internal IExternalPropagationContext? ExternalPropagationContext { get; set; }

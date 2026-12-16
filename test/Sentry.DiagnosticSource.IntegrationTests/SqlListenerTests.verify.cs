@@ -57,6 +57,9 @@ public class SqlListenerTests : IClassFixture<LocalDbFixture>
         var result = await Verify(transport.Payloads)
             .IgnoreMember<IEventLike>(_ => _.Environment)
             .ScrubLinesWithReplace(line => line.Replace(LocalDbFixture.InstanceName, "SqlListenerTests"))
+#if SQLCLIENT6
+            .UseTextForParameters("SqlClient6")
+#endif
             .IgnoreStandardSentryMembers();
         Assert.DoesNotContain("SHOULD NOT APPEAR IN PAYLOAD", result.Text);
     }
@@ -223,7 +226,11 @@ public class SqlListenerTests : IClassFixture<LocalDbFixture>
             .IgnoreMember<IEventLike>(_ => _.Environment)
             .ScrubLinesWithReplace(line => line.Replace(LocalDbFixture.InstanceName, "SqlListenerTests"))
             .IgnoreStandardSentryMembers()
+#if SQLCLIENT6
+            .UseTextForParameters("SqlClient6");
+#else
             .UniqueForRuntimeAndVersion();
+#endif
         Assert.DoesNotContain("SHOULD NOT APPEAR IN PAYLOAD", result.Text);
     }
 }

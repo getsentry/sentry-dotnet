@@ -1,0 +1,69 @@
+﻿[
+  {
+    Source: {
+      Exception: {
+        $type: Exception,
+        Type: Exception,
+        Message: my exception
+      },
+      Platform: csharp,
+      SentryExceptions: [
+        {
+          Type: System.Exception,
+          Value: my exception,
+          Mechanism: {
+            Type: generic,
+            Handled: true,
+            Synthetic: false,
+            IsExceptionGroup: false,
+            Data: {
+              HResult: 0x80131500
+            }
+          }
+        }
+      ],
+      Level: error,
+      TransactionName: my transaction,
+      Request: {},
+      Contexts: {
+        trace: {
+          Operation: 
+        }
+      },
+      User: {
+        Id: Guid_1
+      }
+    }
+  },
+  {
+    Source: {
+      Name: my transaction,
+      Platform: csharp,
+      Operation: my operation,
+      Description: ,
+      Status: Ok,
+      IsSampled: true,
+      SampleRate: 1.0,
+      Request: {},
+      Contexts: {
+        trace: {
+          Operation: my operation,
+          Description: ,
+          Status: Ok,
+          IsSampled: true
+        }
+      },
+      User: {
+        Id: Guid_1
+      },
+      Breadcrumbs: [
+        {
+          Message: my exception,
+          Category: Exception,
+          Level: fatal
+        }
+      ],
+      IsFinished: true
+    }
+  }
+]
