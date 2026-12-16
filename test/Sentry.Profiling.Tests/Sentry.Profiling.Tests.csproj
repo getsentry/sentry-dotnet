@@ -8,7 +8,8 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Sentry.Profiling\Sentry.Profiling.csproj" />
     <ProjectReference Include="..\Sentry.Testing\Sentry.Testing.csproj" />
-    <ProjectReference Include="..\..\modules\perfview\src\TraceEvent\TraceEvent.csproj" />
+    <ProjectReference Include="..\..\modules\perfview\src\FastSerialization\FastSerialization.csproj" ExcludeAssets="all" />
+    <ProjectReference Include="..\..\modules\perfview\src\TraceEvent\TraceEvent.csproj" ExcludeAssets="all" />
   </ItemGroup>
 
 </Project>
