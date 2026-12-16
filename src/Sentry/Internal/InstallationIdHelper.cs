@@ -3,41 +3,18 @@ using Sentry.Internal.Extensions;
 
 namespace Sentry.Internal;
 
-internal class InstallationIdHelper(SentryOptions options)
+internal static class InstallationIdHelper
 {
     private static readonly string ProcessInstallationId = Guid.NewGuid().ToString();
 
-    private readonly Lock _installationIdLock = new();
-    private string? _installationId;
-
-    public string? TryGetInstallationId()
+    public static string GetInstallationId(SentryOptions options)
     {
-        // Installation ID could have already been resolved by this point
-        if (!string.IsNullOrWhiteSpace(_installationId))
-        {
-            return _installationId;
-        }
-
-        // Resolve installation ID in a locked manner to guarantee consistency because ID can be non-deterministic.
-        // Note: in the future, this probably has to be synchronized across multiple processes too.
-        lock (_installationIdLock)
-        {
-            // We may have acquired the lock after another thread has already resolved
-            // installation ID, so check the cache one more time before proceeding with I/O.
-            if (!string.IsNullOrWhiteSpace(_installationId))
-            {
-                return _installationId;
-            }
-
-            var id = TryGetPersistentInstallationId() ?? ProcessInstallationId;
-
-            options.LogDebug("Resolved installation ID '{0}'.", id);
-
-            return _installationId = id;
-        }
+        var id = TryGetPersistentInstallationId(options) ?? ProcessInstallationId;
+        options.LogDebug("Resolved installation ID '{0}'.", id);
+        return id;
     }
 
-    private string? TryGetPersistentInstallationId()
+    private static string? TryGetPersistentInstallationId(SentryOptions options)
     {
         if (options.DisableFileWrite)
         {
