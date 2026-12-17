@@ -140,6 +140,38 @@ public class MemoryMonitorTests
         logger.Received(2).Log(SentryLevel.Error, Arg.Any<string>(), failure, Arg.Any<object[]>());
     }
 
+    private sealed class FailingGC : IGCImplementation
+    {
+        public long TotalAvailableMemoryBytes => 1024 * 1024 * 1024;
+        public readonly InvalidOperationException Failure = new();
+        public readonly SemaphoreSlim AllowFailure = new(0);
+
+        public void RegisterForFullGCNotification(int maxGenerationThreshold, int largeObjectHeapThreshold)
+        {
+            AllowFailure.Wait(TimeSpan.FromSeconds(10));
+            throw Failure;
+        }
+
+        public GCNotificationStatus WaitForFullGCApproach(TimeSpan timeout) => GCNotificationStatus.Timeout;
+        public GCNotificationStatus WaitForFullGCComplete(TimeSpan timeout) => GCNotificationStatus.Timeout;
+        public void CancelFullGCNotification() { }
+    }
+
+    [Fact]
+    public async Task MonitorFailure_LogsToSubscribers()
+    {
+        var gc = new FailingGC();
+        _fixture.GCImplementation = gc;
+        _fixture.Options.EnableHeapDumps(AlwaysTrigger);
+        using var sut = _fixture.GetSut();
+        var logged = new SemaphoreSlim(0);
+        _fixture.Options.DiagnosticLogger!
+            .When(x => x.Log(SentryLevel.Error, Arg.Any<string>(), gc.Failure, Arg.Any<object[]>()))
+            .Do(_ => logged.Release());
+        gc.AllowFailure.Release();
+        (await logged.WaitAsync(TimeSpan.FromSeconds(5))).Should().BeTrue();
+    }
+
     private readonly Fixture _fixture = new();
 
     [Fact]
