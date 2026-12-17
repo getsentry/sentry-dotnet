@@ -1,5 +1,3 @@
-using System;
-using System.Collections.Generic;
 using ELFSharp.ELF.Sections;
 using ELFSharp.ELF.Segments;
 

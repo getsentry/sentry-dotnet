@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.RequestDecompression;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Sentry.AspNetCore.TestUtils;
 
 namespace Sentry.AspNetCore.Tests.RequestDecompressionMiddleware;
@@ -12,21 +13,22 @@ public class RequestDecompressionMiddlewareTests : IDisposable
 {
     private class Fixture : IDisposable
     {
-        private TestServer _server;
+        private IHost _host;
+        private IHost _sentry;
         private HttpClient _client;
         private IRequestDecompressionProvider _provider;
         public Exception LastException { get; private set; }
         public Action<SentryAspNetCoreOptions> ConfigureOptions { get; set; } = _ => { };
 
-        private IWebHostBuilder GetBuilder()
+        private void ConfigureWebHost(IWebHostBuilder builder)
         {
             var exceptionProcessor = Substitute.For<ISentryEventExceptionProcessor>();
             exceptionProcessor.Process(Arg.Do<Exception>(e => LastException = e),
                 Arg.Any<SentryEvent>());
 
-            var sentry = FakeSentryServer.CreateServer();
-            var sentryHttpClient = sentry.CreateClient();
-            return new WebHostBuilder()
+            _sentry = FakeSentryServer.CreateServer();
+            var sentryHttpClient = _sentry.GetTestClient();
+            builder
                 .ConfigureServices(services =>
                 {
                     services.AddRouting();
@@ -78,15 +80,17 @@ public class RequestDecompressionMiddlewareTests : IDisposable
 
         public HttpClient GetSut()
         {
-            _server = new TestServer(GetBuilder());
-            _client = _server.CreateClient();
+            _host = TestServerHost.Start(ConfigureWebHost);
+            _client = _host.GetTestClient();
             return _client;
         }
 
         public void Dispose()
         {
             _client.Dispose();
-            _server.Dispose();
+            _host.Dispose();
+            SentrySdk.Close();
+            _sentry.Dispose();
         }
     }
 

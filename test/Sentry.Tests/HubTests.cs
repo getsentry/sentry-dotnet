@@ -1,6 +1,4 @@
-using System.IO.Abstractions.TestingHelpers;
 using Sentry.Internal.Http;
-using Sentry.Protocol;
 using Sentry.Tests.Internals;
 
 namespace Sentry.Tests;

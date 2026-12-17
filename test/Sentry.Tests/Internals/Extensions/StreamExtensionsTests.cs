@@ -1,5 +1,3 @@
-using Sentry.Internal.Extensions;
-
 namespace Sentry.Tests.Internals.Extensions;
 
 public class StreamExtensionsTests

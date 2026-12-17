@@ -11,17 +11,17 @@ namespace Sentry.NLog;
 public class SentryNLogOptions
 {
     /// <summary>
-    /// Minimum log level for events to trigger a send to Sentry. Defaults to <see cref="M:LogLevel.Error" />.
+    /// Minimum log level for events to trigger a send to Sentry. Defaults to <see cref="global::NLog.LogLevel.Error" />.
     /// </summary>
     public LogLevel? MinimumEventLevel { get; set; } = LogLevel.Error;
 
     /// <summary>
-    /// Minimum log level to be included in the breadcrumb. Defaults to <see cref="M:LogLevel.Info" />.
+    /// Minimum log level to be included in the breadcrumb. Defaults to <see cref="global::NLog.LogLevel.Info" />.
     /// </summary>
     public LogLevel? MinimumBreadcrumbLevel { get; set; } = LogLevel.Info;
 
     /// <summary>
-    /// Minimum log level to be sent to Sentry as a structured log. Defaults to <see cref="M:LogLevel.Info" />.
+    /// Minimum log level to be sent to Sentry as a structured log. Defaults to <see cref="global::NLog.LogLevel.Info" />.
     /// </summary>
     public LogLevel? MinimumLogLevel { get; set; } = LogLevel.Info;
 

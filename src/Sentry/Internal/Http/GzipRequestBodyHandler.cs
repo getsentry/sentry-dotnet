@@ -11,12 +11,12 @@ internal class GzipRequestBodyHandler : DelegatingHandler
     private readonly CompressionLevel _compressionLevel;
 
     /// <summary>
-    /// Creates a new instance of <see cref="T:Sentry.Internal.Http.GzipRequestBodyHandler" />.
+    /// Creates a new instance of <see cref="GzipRequestBodyHandler" />.
     /// </summary>
     /// <param name="innerHandler">The actual handler which handles the request.</param>
     /// <param name="compressionLevel">The compression level to use.</param>
-    /// <exception cref="T:System.InvalidOperationException">Constructing this type with <see cref="T:System.IO.Compression.CompressionLevel" />
-    /// of value <see cref="F:System.IO.Compression.CompressionLevel.NoCompression" /> is an invalid operation.</exception>
+    /// <exception cref="InvalidOperationException">Constructing this type with <see cref="CompressionLevel" />
+    /// of value <see cref="CompressionLevel.NoCompression" /> is an invalid operation.</exception>
     /// <inheritdoc />
     public GzipRequestBodyHandler(HttpMessageHandler innerHandler, CompressionLevel compressionLevel)
         : base(innerHandler)

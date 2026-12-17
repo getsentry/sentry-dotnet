@@ -12,7 +12,7 @@ public class DsnAttribute : Attribute
     public string Dsn { get; }
 
     /// <summary>
-    /// Creates a new instance of <see cref="T:Sentry.DsnAttribute" />.
+    /// Creates a new instance of <see cref="DsnAttribute" />.
     /// </summary>
     public DsnAttribute(string dsn) => Dsn = dsn;
 }

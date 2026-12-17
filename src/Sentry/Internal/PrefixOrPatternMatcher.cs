@@ -1,5 +1,3 @@
-using System;
-
 namespace Sentry.Internal;
 
 internal class PrefixOrPatternMatcher(StringComparison comparison = StringComparison.OrdinalIgnoreCase)

@@ -50,7 +50,6 @@ public static partial class SentrySdk
             // Hardcode to false because .NET SDK manages sessions itself
             o.EnableAutoSessionTracking = false;
             o.Environment = defaults.Environment;
-            o.FlushTimeoutMillis = (long)options.InitCacheFlushTimeout.TotalMilliseconds;
             o.MaxAttachmentSize = options.MaxAttachmentSize;
             o.MaxBreadcrumbs = options.MaxBreadcrumbs;
             o.MaxCacheItems = options.MaxCacheItems;
@@ -152,6 +151,10 @@ public static partial class SentrySdk
             o.EnableScopePersistence = options.Native.EnableScopePersistence;
             o.EnableShutdownHook = options.Native.EnableShutdownHook;
             o.EnableUncaughtExceptionHandler = options.Native.EnableUncaughtExceptionHandler;
+            if (options.Native.FlushTimeout is { } flushTimeout)
+            {
+                o.FlushTimeoutMillis = (long)flushTimeout.TotalMilliseconds;
+            }
             o.ProfilesSampleRate = (JavaDouble?)options.Native.ProfilesSampleRate;
             o.PrintUncaughtStackTrace = options.Native.PrintUncaughtStackTrace;
             o.ReadTimeoutMillis = (int)options.Native.ReadTimeout.TotalMilliseconds;

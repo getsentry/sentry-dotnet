@@ -1,4 +1,3 @@
-using System.IO;
 using ELFSharp.Utilities;
 
 namespace ELFSharp.MachO
