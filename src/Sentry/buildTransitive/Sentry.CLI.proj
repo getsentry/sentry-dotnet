@@ -4,17 +4,17 @@
 
   <!-- Both the version and the hashes are updated by scripts/update-cli-v4.ps1 -->
   <PropertyGroup>
-    <SentryCLIVersion>4.6.0</SentryCLIVersion>
+    <SentryCLIVersion>4.8.0</SentryCLIVersion>
   </PropertyGroup>
   <ItemGroup>
-    <SentryCLIDownload Include="sentry-darwin-arm64.gz" FileHash="5eb9288c0b275acc676b7f456a86e66d5d8be43bc5209aa358bd87265ddc6fe7" />
-    <SentryCLIDownload Include="sentry-darwin-x64.gz" FileHash="af941f0bf539daa1d95b7ab2693fc6c1478960ff5680ea79a449defe7bbb1203" />
-    <SentryCLIDownload Include="sentry-linux-arm64-musl.gz" FileHash="b78e0c7766993261cefdb7d8358c001fb5c380babca27f35a61de90c053cd37c" />
-    <SentryCLIDownload Include="sentry-linux-arm64.gz" FileHash="10a5a26d6009e33d4f4f4bab99e643c23083b083030466096b9b45637529d41a" />
-    <SentryCLIDownload Include="sentry-linux-x64-musl.gz" FileHash="d2c7a72b4b8b3b7198703875f1e35ef168abe6c60da0a731e8067dacb909782d" />
-    <SentryCLIDownload Include="sentry-linux-x64.gz" FileHash="2532cb671f99a247b5e19ca226749454f49b4d7159cb4bd36c66e64ff170a11c" />
-    <SentryCLIDownload Include="sentry-windows-arm64.exe.gz" FileHash="36a4ba68acb9554ae70613002245d7049b5e6e7e96d34f16897429c365a6ceef" />
-    <SentryCLIDownload Include="sentry-windows-x64.exe.gz" FileHash="a75a744a0b33d6a984a3044934e0efeef49a34062142785e4420ba905098f6c9" />
+    <SentryCLIDownload Include="sentry-darwin-arm64.gz" FileHash="d034ca24eacdab919f676def2a94da72655a971de9e299ea8760f5902441ee64" />
+    <SentryCLIDownload Include="sentry-darwin-x64.gz" FileHash="50282ff636e11fedbe65c77649337b811f45acba5801d1086bc1b7c1ce1a7f1f" />
+    <SentryCLIDownload Include="sentry-linux-arm64-musl.gz" FileHash="bba55aded0e58da1fa18d5dd5edbed67c24e92f96d28984f0f6320399ff5a44f" />
+    <SentryCLIDownload Include="sentry-linux-arm64.gz" FileHash="98ff5f27c61c94660482547113e665311fab878327069ea14283abf87e6e1ae2" />
+    <SentryCLIDownload Include="sentry-linux-x64-musl.gz" FileHash="a66d10abb22a4efbbe1426eca094b43721a4c00ab0714411a3b3badb510185e1" />
+    <SentryCLIDownload Include="sentry-linux-x64.gz" FileHash="71314067cc08a5083526055ec966b4e52d560d04d0d02c28cbbef1cbd9e7ddcf" />
+    <SentryCLIDownload Include="sentry-windows-arm64.exe.gz" FileHash="e358d015a5e00384059835149028e4dbf774ed4884a068260ee8f5aa15f0b24d" />
+    <SentryCLIDownload Include="sentry-windows-x64.exe.gz" FileHash="82d3504b0bd3f6489d9a92959453ac561d54b77223cf1289d49afca6317dd95e" />
   </ItemGroup>
 
   <PropertyGroup>
