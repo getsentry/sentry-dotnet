@@ -586,6 +586,7 @@ public class GlobalSessionManagerTests
         sut.StartSession();
         sut.MarkSessionAsUnhandled();
         var persistCount = PersistCount();
+        persistCount.Should().BePositive();
 
         // Act
         sut.MarkSessionAsUnhandled();
