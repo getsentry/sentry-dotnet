@@ -134,6 +134,7 @@ public class SentryGraphQlHttpFailedRequestHandlerTests
     [InlineData(HttpStatusCode.OK, """[{"data":{"a":1}},{"data":{"b":2}}]""")]
     [InlineData(HttpStatusCode.OK, """{"data":{"a":1},"errors":null}""")]
     [InlineData(HttpStatusCode.OK, """{"data":{"a":1},"errors":[]}""")]
+    [InlineData(HttpStatusCode.OK, """{"data":{"a":1},"errors":{"message":"Bad query"}}""")]
     [InlineData(HttpStatusCode.NotFound, "<html><body>Not Found</body></html>")]
     public void HandleResponse_NoGraphQLErrors_DontCapture(HttpStatusCode statusCode, string body)
     {
@@ -163,11 +164,16 @@ public class SentryGraphQlHttpFailedRequestHandlerTests
     [InlineData(HttpStatusCode.OK, """{"errors":[{"extensions":{"code":"BAD_OP"}}]}""", "GraphQL Error")]
     [InlineData(HttpStatusCode.OK, """{"errors":[{"message":42}]}""", "GraphQL Error")]
     [InlineData(HttpStatusCode.OK, """{"errors":["Bad query"]}""", "GraphQL Error")]
-    public void HandleResponse_GraphQLErrors_CapturesFirstErrorMessage(HttpStatusCode statusCode, string body, string expectedMessage)
+    public void HandleResponse_GraphQLErrors_CapturesFirstErrorMessageOnce(HttpStatusCode statusCode, string body, string expectedMessage)
     {
-        var @event = CaptureEvent(new SentryOptions { CaptureFailedRequests = true }, ResponseWithBody(statusCode, body));
+        var hub = Substitute.For<IHub>();
+        var events = new List<SentryEvent>();
+        hub.CaptureEvent(Arg.Do<SentryEvent>(events.Add), hint: Arg.Any<SentryHint>());
+        var sut = new SentryGraphQLHttpFailedRequestHandler(hub, new SentryOptions { CaptureFailedRequests = true });
 
-        @event.Exception.Should().BeOfType<GraphQLHttpRequestException>()
+        sut.HandleResponse(ResponseWithBody(statusCode, body));
+
+        events.Should().ContainSingle().Which.Exception.Should().BeOfType<GraphQLHttpRequestException>()
             .Which.Message.Should().Be(expectedMessage);
     }
 

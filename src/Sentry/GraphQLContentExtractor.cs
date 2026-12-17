@@ -20,7 +20,8 @@ internal static class GraphQLContentExtractor
 
         try
         {
-            return JsonDocument.Parse(json).RootElement.Clone();
+            using var document = JsonDocument.Parse(json);
+            return document.RootElement.Clone();
         }
         catch (JsonException exception)
         {

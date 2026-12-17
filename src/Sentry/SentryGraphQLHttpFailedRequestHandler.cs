@@ -94,19 +94,14 @@ internal class SentryGraphQLHttpFailedRequestHandler : SentryFailedRequestHandle
 
     private static string? FirstErrorMessage(JsonElement? json)
     {
-        if (json is not { ValueKind: JsonValueKind.Object } body
-            || !body.TryGetProperty("errors", out var errors)
-            || errors.ValueKind != JsonValueKind.Array
+        if (json?.GetPropertyOrNull("errors") is not { ValueKind: JsonValueKind.Array } errors
             || errors.GetArrayLength() == 0)
         {
             return null;
         }
 
-        var firstError = errors[0];
-        return firstError.ValueKind == JsonValueKind.Object
-            && firstError.TryGetProperty("message", out var message)
-            && message.ValueKind == JsonValueKind.String
-                ? message.GetString()
-                : "GraphQL Error";
+        return errors[0].GetPropertyOrNull("message") is { ValueKind: JsonValueKind.String } message
+            ? message.GetString()
+            : "GraphQL Error";
     }
 }
