@@ -1,4 +1,3 @@
-using System;
 using ELFSharp.Utilities;
 
 namespace ELFSharp.ELF.Sections

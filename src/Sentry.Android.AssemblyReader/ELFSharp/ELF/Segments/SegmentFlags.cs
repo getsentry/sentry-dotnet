@@ -1,5 +1,3 @@
-using System;
-
 namespace ELFSharp.ELF.Segments
 {
     [Flags]

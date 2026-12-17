@@ -1,6 +1,3 @@
-using System;
-using System.Diagnostics;
-
 namespace ELFSharp.MachO
 {
     [DebuggerDisplay("Section({segment.Name,nq},{Name,nq})")]
