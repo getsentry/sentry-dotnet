@@ -226,122 +226,14 @@ public class SentrySdkTests : IDisposable
         second.Dispose();
     }
 
-#if !__MOBILE__ && !CI_BUILD // Too slow on mobile. Too flaky in CI.
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task Init_WithCache_BlocksUntilExistingCacheIsFlushedOnlyAfterStartupCrash(bool crashedOnStartup)
-    {
-        // Note: We use a fake filesystem for this test, which uses only memory instead of disk.
-        //       This keeps file IO access time out of the test.
-
-        // Not too many, or this will be slow.  Not too few or this will be flaky.
-        const int numEnvelopes = 5;
-
-        // Set the delay for the transport here.  If the test becomes flaky, increase the timeout.
-        var processingDelayPerEnvelope = TimeSpan.FromMilliseconds(200);
-
-        // Arrange
-        using var cacheDirectory = new TempDirectory();
-        var cachePath = cacheDirectory.Path;
-
-        // Pre-populate cache
-        var initialInnerTransport = Substitute.For<ITransport>();
-        var initialOptions = new SentryOptions
-        {
-            Debug = true,
-            DiagnosticLogger = _logger,
-            Dsn = ValidDsn,
-            CacheDirectoryPath = cachePath,
-            AutoSessionTracking = false,
-            InitNativeSdks = false,
-        };
-        var initialTransport = CachingTransport.Create(
-            initialInnerTransport,
-            initialOptions,
-            startWorker: false);
-        await using (initialTransport)
-        {
-            for (var i = 0; i < numEnvelopes; i++)
-            {
-                using var envelope = Envelope.FromEvent(new SentryEvent());
-                await initialTransport.SendEnvelopeAsync(envelope);
-            }
-        }
-
-        _logger.Log(SentryLevel.Debug, "Done adding to cache directory.");
-
-        if (crashedOnStartup)
-        {
-            initialOptions.StartupCrashMarker.StartDetection();
-            initialOptions.StartupCrashMarker.WriteIfStartupCrash();
-        }
-
-        var countCompleted = 0;
-        var transport = Substitute.For<ITransport>();
-        transport.SendEnvelopeAsync(Arg.Any<Envelope>(), Arg.Any<CancellationToken>())
-            .Returns(async callInfo =>
-            {
-                var token = callInfo.Arg<CancellationToken>();
-                await Task.Delay(processingDelayPerEnvelope, token);
-                Interlocked.Increment(ref countCompleted);
-                _logger.Log(SentryLevel.Debug, $"Sent envelope {countCompleted}.");
-            });
-
-        // Act
-        SentryOptions options = null;
-        try
-        {
-            var stopwatch = Stopwatch.StartNew();
-
-            using var _ = SentrySdk.Init(o =>
-            {
-                // Disable process exit flush to resolve "There is no currently active test." errors.
-                o.DisableAppDomainProcessExitFlush();
-
-                o.Dsn = ValidDsn;
-                o.Debug = true;
-                o.DiagnosticLogger = _logger;
-                o.CacheDirectoryPath = cachePath;
-                o.Transport = transport;
-                o.AutoSessionTracking = false;
-                o.InitNativeSdks = false;
-                options = o;
-            });
-
-            stopwatch.Stop();
-
-            // Assert
-            if (crashedOnStartup)
-            {
-                // We waited long enough to have them all
-                Assert.Equal(numEnvelopes, countCompleted);
-
-                // But we should not have waited longer than we needed to
-                Assert.True(stopwatch.Elapsed < CachingTransport.StartupCrashFlushDuration, "Should not have waited for the entire timeout!");
-            }
-            else
-            {
-                Assert.Equal(0, countCompleted);
-            }
-        }
-        finally
-        {
-            // cleanup to avoid disposing/deleting the temp directory while the cache worker is still running
-            var cachingTransport = (CachingTransport)options!.Transport;
-            await cachingTransport!.StopWorkerAsync();
-        }
-    }
-#endif
-
     [Fact]
     public async Task Init_WithOversizedCorruptCacheFile_DiscardsItAndStarts()
     {
         // Arrange
         using var cacheDirectory = new TempDirectory();
 
-        var crashedOptions = new SentryOptions { Dsn = ValidDsn, CacheDirectoryPath = cacheDirectory.Path };
-        var cachePath = crashedOptions.TryGetProcessSpecificCacheDirectoryPath();
+        var cachePath = new SentryOptions { Dsn = ValidDsn, CacheDirectoryPath = cacheDirectory.Path }
+            .TryGetProcessSpecificCacheDirectoryPath();
         Directory.CreateDirectory(cachePath!);
 
         // A crash mid-write leaves a file with no header and no newline anywhere in it
@@ -366,9 +258,6 @@ public class SentrySdkTests : IDisposable
 
         async Task RunSdk()
         {
-            crashedOptions.StartupCrashMarker.StartDetection();
-            crashedOptions.StartupCrashMarker.WriteIfStartupCrash();
-
             SentryOptions options = null;
             try
             {

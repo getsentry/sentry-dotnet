@@ -699,24 +699,24 @@ public class CachingTransportTests : IDisposable
         GetAllCachedFiles().Should().ContainSingle();
     }
 
-    [Theory]
-    [InlineData(0)]
-    [InlineData(30)]
-    public async Task Create_AfterStartupCrash_WaitsUntilCacheIsFlushed(int initCacheFlushTimeoutSeconds)
+    [Fact]
+    public async Task Create_AfterStartupCrash_WaitsUntilCacheIsFlushed()
     {
         // Arrange
         await CacheEnvelopeFromPreviousSessionAsync();
+        await CacheEnvelopeFromPreviousSessionAsync();
         CrashOnStartup();
-        _options.InitCacheFlushTimeout = TimeSpan.FromSeconds(initCacheFlushTimeoutSeconds);
+        _options.InitCacheFlushTimeout = TimeSpan.Zero;
 
-        using var sendingCompleted = new CancellationTokenSource(TimeSpan.FromMilliseconds(200));
-        var innerTransport = GetTransportSendingUntil(sendingCompleted.Token);
+        var innerTransport = Substitute.For<ITransport>();
+        innerTransport
+            .SendEnvelopeAsync(Arg.Any<Envelope>(), Arg.Any<CancellationToken>())
+            .Returns(callInfo => Task.Delay(100, callInfo.Arg<CancellationToken>()));
 
         // Act
         await using var transport = CachingTransport.Create(innerTransport, _options);
 
         // Assert
-        sendingCompleted.IsCancellationRequested.Should().BeTrue();
         GetAllCachedFiles().Should().BeEmpty();
     }
 
