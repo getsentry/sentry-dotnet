@@ -5,6 +5,8 @@ namespace Sentry.Internal;
 
 internal class InstallationIdHelper(SentryOptions options)
 {
+    private static readonly string ProcessInstallationId = Guid.NewGuid().ToString();
+
     private readonly Lock _installationIdLock = new();
     private string? _installationId;
 
@@ -27,19 +29,9 @@ internal class InstallationIdHelper(SentryOptions options)
                 return _installationId;
             }
 
-            var id =
-                TryGetPersistentInstallationId() ??
-                TryGetHardwareInstallationId() ??
-                GetMachineNameInstallationId();
+            var id = TryGetPersistentInstallationId() ?? ProcessInstallationId;
 
-            if (!string.IsNullOrWhiteSpace(id))
-            {
-                options.LogDebug("Resolved installation ID '{0}'.", id);
-            }
-            else
-            {
-                options.LogDebug("Failed to resolve installation ID.");
-            }
+            options.LogDebug("Resolved installation ID '{0}'.", id);
 
             return _installationId = id;
         }
@@ -78,9 +70,13 @@ internal class InstallationIdHelper(SentryOptions options)
             // Read installation ID stored in a file
             if (fileSystem.FileExists(filePath))
             {
-                return fileSystem.ReadAllTextFromFile(filePath);
+                var storedId = fileSystem.ReadAllTextFromFile(filePath);
+                if (!string.IsNullOrWhiteSpace(storedId))
+                {
+                    return storedId;
+                }
             }
-            options.LogDebug("File containing installation ID does not exist ({0}).", filePath);
+            options.LogDebug("File containing installation ID does not exist or is empty ({0}).", filePath);
 
             // Generate new installation ID and store it in a file
             var id = Guid.NewGuid().ToString();
@@ -101,37 +97,4 @@ internal class InstallationIdHelper(SentryOptions options)
             return null;
         }
     }
-
-    private string? TryGetHardwareInstallationId()
-    {
-        try
-        {
-            // Get MAC address of the first network adapter
-            var installationId = NetworkInterface
-                .GetAllNetworkInterfaces()
-                .Where(nic =>
-                    nic.OperationalStatus == OperationalStatus.Up &&
-                    nic.NetworkInterfaceType != NetworkInterfaceType.Loopback)
-                .Select(nic => nic.GetPhysicalAddress().ToString())
-                .FirstOrDefault();
-
-            if (string.IsNullOrWhiteSpace(installationId))
-            {
-                options.LogError("Failed to find an appropriate network interface for installation ID.");
-                return null;
-            }
-
-            return installationId;
-        }
-        catch (Exception ex)
-        {
-            options.LogError(ex, "Failed to resolve hardware installation ID.");
-            return null;
-        }
-    }
-
-    // Internal for testing
-    internal static string GetMachineNameInstallationId() =>
-        // Never fails
-        Environment.MachineName.GetHashString();
 }
