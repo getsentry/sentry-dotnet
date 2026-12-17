@@ -1,5 +1,3 @@
-using VerifyTests;
-
 namespace Sentry.Tests.Protocol;
 
 public partial class MeasurementTests

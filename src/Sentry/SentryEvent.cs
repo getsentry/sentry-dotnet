@@ -1,5 +1,4 @@
 using Sentry.Extensibility;
-using Sentry.Integrations;
 using Sentry.Internal.Extensions;
 using Sentry.Protocol;
 
@@ -276,7 +275,7 @@ public sealed partial class SentryEvent : IEventLike, ISentryJsonSerializable
     internal DynamicSamplingContext? DynamicSamplingContext { get; set; }
 
     /// <summary>
-    /// Creates a new instance of <see cref="T:Sentry.SentryEvent" />.
+    /// Creates a new instance of <see cref="SentryEvent" />.
     /// </summary>
     public SentryEvent() : this(null)
     {

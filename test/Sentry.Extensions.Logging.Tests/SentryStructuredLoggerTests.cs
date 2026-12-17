@@ -1,7 +1,6 @@
 #nullable enable
 
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 
 namespace Sentry.Extensions.Logging.Tests;
 

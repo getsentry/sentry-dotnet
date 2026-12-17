@@ -34,6 +34,7 @@ internal partial class BindableSentryOptions
         public bool? EnableScopePersistence { get; set; }
         public bool? EnableShutdownHook { get; set; }
         public bool? EnableUncaughtExceptionHandler { get; set; }
+        public TimeSpan? FlushTimeout { get; set; }
         public bool? PrintUncaughtStackTrace { get; set; }
         public double? ProfilesSampleRate { get; set; }
         public TimeSpan? ReadTimeout { get; set; }
@@ -80,6 +81,7 @@ internal partial class BindableSentryOptions
             options.EnableScopePersistence = EnableScopePersistence ?? options.EnableScopePersistence;
             options.EnableShutdownHook = EnableShutdownHook ?? options.EnableShutdownHook;
             options.EnableUncaughtExceptionHandler = EnableUncaughtExceptionHandler ?? options.EnableUncaughtExceptionHandler;
+            options.FlushTimeout = FlushTimeout ?? options.FlushTimeout;
             options.PrintUncaughtStackTrace = PrintUncaughtStackTrace ?? options.PrintUncaughtStackTrace;
             options.ProfilesSampleRate = ProfilesSampleRate ?? options.ProfilesSampleRate;
             options.ReadTimeout = ReadTimeout ?? options.ReadTimeout;

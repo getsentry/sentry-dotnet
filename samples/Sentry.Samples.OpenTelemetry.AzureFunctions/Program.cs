@@ -1,8 +1,4 @@
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
 using OpenTelemetry.Trace;
-using Sentry.OpenTelemetry;
-using Sentry.OpenTelemetry.Exporter;
 
 #if SENTRY_DSN_DEFINED_IN_ENV
 var dsn = Environment.GetEnvironmentVariable("SENTRY_DSN")

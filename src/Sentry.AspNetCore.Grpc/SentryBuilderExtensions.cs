@@ -1,5 +1,4 @@
 using Microsoft.Extensions.DependencyInjection;
-using Sentry.Extensibility;
 using Sentry.Reflection;
 
 namespace Sentry.AspNetCore.Grpc;

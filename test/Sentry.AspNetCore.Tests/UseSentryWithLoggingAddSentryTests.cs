@@ -212,9 +212,12 @@ public class UseSentryWithLoggingAddSentryTests : IDisposable
     [Fact]
     public void WebHostBuilderUseSentry_ClearProvidersInStartupThenLoggingAddSentry_CapturesEventOnce()
     {
+        // The legacy WebHostBuilder copies the services before Startup.ConfigureServices runs; the generic host doesn't
+#pragma warning disable ASPDEPR004, ASPDEPR008
         using var server = new TestServer(new WebHostBuilder()
             .UseSentry((SentryAspNetCoreOptions options) => Configure(options))
             .UseStartup<ClearProvidersThenLoggingAddSentryStartup>());
+#pragma warning restore ASPDEPR004, ASPDEPR008
 
         server.Services.GetRequiredService<ILoggerFactory>().CreateLogger("test_category").LogError("event");
 

@@ -387,9 +387,10 @@ jobs:
   # - macos: the MAUI cases build three Release apps, which takes 8-10 minutes. On release branches the macOS leg
   #   runs them too, against the packages it publishes.
   # - linux-x64, win-x64 and win-arm64: every integration test runs here, in parallel with the leg.
+  # - cliv4: the CLI tests again, with the SentryUseCLIv4 opt-in.
   integration-test:
     needs: build-sentry-native
-    name: Integration test (${{ matrix.rid }})
+    name: Integration test (${{ matrix.rid }}${{ matrix.cliv4 && ', Sentry CLI 4' || '' }})
     runs-on: ${{ matrix.os }}
 
     strategy:
@@ -412,6 +413,26 @@ jobs:
             rid: win-arm64
             slnf: Sentry-CI-IntegrationTest.slnf
             tests: integration-test
+          - os: xcode-27
+            rid: macos
+            slnf: Sentry-CI-IntegrationTest-macOS.slnf
+            tests: integration-test/cli*.Tests.ps1
+            cliv4: true
+          - os: ubuntu-24.04
+            rid: linux-x64
+            slnf: Sentry-CI-IntegrationTest.slnf
+            tests: integration-test/cli*.Tests.ps1
+            cliv4: true
+          - os: windows-2025-vs2026
+            rid: win-x64
+            slnf: Sentry-CI-IntegrationTest.slnf
+            tests: integration-test/cli*.Tests.ps1
+            cliv4: true
+          - os: windows-11-vs2026-arm
+            rid: win-arm64
+            slnf: Sentry-CI-IntegrationTest.slnf
+            tests: integration-test/cli*.Tests.ps1
+            cliv4: true
 
     steps:
       - name: Checkout
@@ -455,6 +476,7 @@ jobs:
         uses: getsentry/github-workflows/sentry-cli/integration-test@81aaeda66dce00e85113047badc5581f5a8f5540 # 3.6.0
         env:
           ContainerBaseImage: ${{ env.CONTAINER_BASE_IMAGE_GLIBC }}
+          SentryUseCLIv4: ${{ matrix.cliv4 }}
         with:
           path: ${{ matrix.tests }}
 

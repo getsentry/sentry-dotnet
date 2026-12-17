@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Microsoft.Playwright;
 
 namespace Sentry.AspNetCore.Blazor.WebAssembly.PlaywrightTests;

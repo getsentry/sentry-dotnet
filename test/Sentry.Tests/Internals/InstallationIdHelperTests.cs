@@ -1,5 +1,3 @@
-using System.IO.Abstractions.TestingHelpers;
-
 namespace Sentry.Tests.Internals;
 
 public class InstallationIdHelperTests
