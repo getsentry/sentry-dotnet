@@ -194,7 +194,7 @@ public static partial class SentrySdk
             var buildInfoProvider = new BuildInfoProvider(networkLogger);
             var mainHandler = new AndroidHandler(AndroidLooper.MainLooper!);
             o.ConnectionStatusProvider =
-                new AndroidConnectionStatusProvider(AppContext, o, buildInfoProvider, o.MonotonicTicker!, mainHandler).JavaCast<IConnectionStatusProvider>();
+                new AndroidConnectionStatusProvider(AppContext, o, buildInfoProvider, o.MonotonicTicker!, mainHandler, executorService: null).JavaCast<IConnectionStatusProvider>();
             o.AddIntegration(new SystemEventsBreadcrumbsIntegration(AppContext, mainHandler).JavaCast<JavaSdk.IIntegration>());
         });
 
