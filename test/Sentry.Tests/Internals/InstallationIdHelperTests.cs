@@ -1,5 +1,3 @@
-using System.IO.Abstractions.TestingHelpers;
-
 namespace Sentry.Tests.Internals;
 
 public class InstallationIdHelperTests
@@ -8,14 +6,10 @@ public class InstallationIdHelperTests
     {
         private readonly TempDirectory _cacheDirectory;
 
-        public IDiagnosticLogger Logger { get; }
-
         public SentryOptions Options { get; }
 
         public Fixture(Action<SentryOptions> configureOptions = null)
         {
-            Logger = Substitute.For<IDiagnosticLogger>();
-
             _cacheDirectory = new TempDirectory();
 
             Options = new SentryOptions
@@ -24,7 +18,7 @@ public class InstallationIdHelperTests
                 CacheDirectoryPath = _cacheDirectory.Path,
                 Release = "test",
                 Debug = true,
-                DiagnosticLogger = Logger,
+                DiagnosticLogger = Substitute.For<IDiagnosticLogger>(),
                 // This keeps all writing-to-file operations in memory instead of actually writing to disk
                 FileSystem = new FakeFileSystem()
             };
@@ -32,7 +26,23 @@ public class InstallationIdHelperTests
             configureOptions?.Invoke(Options);
         }
 
-        public InstallationIdHelper GetSut() => new(Options);
+        public string GetInstallationId() => InstallationIdHelper.GetInstallationId(Options);
+
+        public string WriteInstallationIdFile(string contents)
+        {
+            var directoryPath = Path.Combine(
+#if ANDROID || (__IOS__ && !__MACCATALYST__)
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+#else
+                Options.CacheDirectoryPath!,
+#endif
+                "Sentry",
+                Options.Dsn!.GetHashString());
+            var filePath = Path.Combine(directoryPath, ".installation");
+            Options.FileSystem.CreateDirectory(directoryPath);
+            Options.FileSystem.WriteAllTextToFile(filePath, contents);
+            return filePath;
+        }
 
         public void Dispose() => _cacheDirectory.Dispose();
     }
@@ -40,51 +50,48 @@ public class InstallationIdHelperTests
     private readonly Fixture _fixture = new();
 
     [Fact]
-    public void GetMachineNameInstallationId_Hashed()
-    {
-        // Act
-        var installationId = InstallationIdHelper.GetMachineNameInstallationId();
-
-        // Assert
-        installationId.Should().NotBeNullOrWhiteSpace();
-        installationId.Should().NotBeEquivalentTo(Environment.MachineName);
-    }
-
-    [Fact]
-    public void GetMachineNameInstallationId_Idempotent()
-    {
-        // Act
-        var installationIds = Enumerable
-            .Range(0, 10)
-            .Select(_ => InstallationIdHelper.GetMachineNameInstallationId())
-            .ToArray();
-
-        // Assert
-        installationIds.Distinct().Should().ContainSingle();
-    }
-
-    [Fact]
-    public void TryGetInstallationId_CachesInstallationId()
+    public void GetInstallationId_CannotStoreId_UsesRandomIdForTheLifeOfTheProcess()
     {
         // Arrange
-        _fixture.Logger.IsEnabled(Arg.Any<SentryLevel>()).Returns(true);
-        var installationIdHelper = _fixture.GetSut();
+        var failingFileSystem = Substitute.For<IFileSystem>();
+        failingFileSystem.CreateDirectory(Arg.Any<string>()).Returns(true);
+        failingFileSystem.WriteAllTextToFile(Arg.Any<string>(), Arg.Any<string>()).Returns(false);
+        using var fileWriteDisabled = new Fixture(o => o.DisableFileWrite = true);
+        using var fileWriteFails = new Fixture(o => o.FileSystem = failingFileSystem);
 
         // Act
-        var installationId1 = installationIdHelper.TryGetInstallationId();
+        var installationId1 = fileWriteDisabled.GetInstallationId();
+        var installationId2 = fileWriteFails.GetInstallationId();
 
         // Assert
-        installationId1.Should().NotBeNullOrWhiteSpace();
-        _fixture.Logger.Received(1).Log(SentryLevel.Debug, "Resolved installation ID '{0}'.", null, Arg.Any<string>());
-
-        // Arrange
-        _fixture.Logger.ClearReceivedCalls();
-
-        // Act
-        var installationId2 = installationIdHelper.TryGetInstallationId();
-
-        // Assert
+        Guid.TryParse(installationId1, out _).Should().BeTrue();
         installationId2.Should().Be(installationId1);
-        _fixture.Logger.Received(0).Log(SentryLevel.Debug, "Resolved installation ID '{0}'.", null, Arg.Any<string>());
+    }
+
+    [Fact]
+    public void GetInstallationId_IdFileExists_ReturnsStoredId()
+    {
+        // Arrange
+        _fixture.WriteInstallationIdFile("stored-id");
+
+        // Act
+        var installationId = _fixture.GetInstallationId();
+
+        // Assert
+        installationId.Should().Be("stored-id");
+    }
+
+    [Fact]
+    public void GetInstallationId_IdFileEmpty_StoresNewId()
+    {
+        // Arrange
+        var filePath = _fixture.WriteInstallationIdFile("");
+
+        // Act
+        var installationId = _fixture.GetInstallationId();
+
+        // Assert
+        Guid.TryParse(installationId, out _).Should().BeTrue();
+        _fixture.Options.FileSystem.ReadAllTextFromFile(filePath).Should().Be(installationId);
     }
 }

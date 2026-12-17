@@ -1,0 +1,7 @@
+coverage:
+  status:
+    project:
+      informational: true
+    patch:
+      enabled: false
+comment: true

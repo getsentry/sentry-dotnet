@@ -219,8 +219,23 @@ public partial class SentryOptions
         /// <summary>
         /// Gets or sets a value that indicates if the handler that attaches to Java's
         /// <c>Thread.UncaughtExceptionHandler</c> is enabled. The default value is <c>true</c> (enabled).
-        /// </summary>s
+        /// </summary>
         public bool EnableUncaughtExceptionHandler { get; set; } = true;
+
+        /// <summary>
+        /// Gets or sets how long the Java SDK waits for its events to be saved or sent. Most importantly, it's how
+        /// long a crashing Java thread waits for the crash event to be saved before the app closes. The wait ends
+        /// as soon as the event is saved. The default value is <c>null</c>, which keeps the Java SDK's default of
+        /// 4 seconds on Android.
+        /// </summary>
+        /// <remarks>
+        /// The Java SDK saves the crash event only after sending the events queued before it, so a longer wait keeps
+        /// more crash events when the network is slow. A crash on the main thread freezes the app while it waits,
+        /// though, and Android can report an ANR if that takes more than 5 seconds.
+        /// The Java SDK also uses it for ANRs, tombstones and the shutdown hook. It doesn't affect the .NET SDK's
+        /// <see cref="SentryOptions.FlushTimeout"/> or <see cref="SentryOptions.InitCacheFlushTimeout"/>.
+        /// </remarks>
+        public TimeSpan? FlushTimeout { get; set; }
 
         /// <summary>
         /// Gets or sets a value that indicates if uncaught Java errors will have their stack traces
@@ -286,8 +301,9 @@ public partial class SentryOptions
         public bool EnableTracing { get; set; } = false;
 
         /// <summary>
-        /// Gets or sets a value that indicates if the <c>BeforeSend</c> callback set in <see cref="o:SetBeforeSend"/>
-        /// will be invoked for events that originate from the embedded Android SDK. The default value is <c>false</c> (disabled).
+        /// Gets or sets a value that indicates if the <c>BeforeSend</c> callback set in
+        /// <see cref="SentryOptions.SetBeforeSend(Func{SentryEvent, SentryHint, SentryEvent})"/> will be invoked for events
+        /// that originate from the embedded Android SDK. The default value is <c>false</c> (disabled).
         /// </summary>
         /// <remarks>
         /// This is an experimental feature and is imperfect, as the .NET SDK and the embedded Android SDK don't

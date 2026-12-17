@@ -1,5 +1,4 @@
 using Microsoft.Azure.Functions.Worker;
-using Microsoft.Extensions.Logging;
 
 namespace Sentry.Samples.OpenTelemetry.AzureFunctions;
 

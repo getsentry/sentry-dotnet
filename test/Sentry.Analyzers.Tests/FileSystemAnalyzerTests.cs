@@ -1,4 +1,3 @@
-using Microsoft.CodeAnalysis;
 using Verifier =
     Microsoft.CodeAnalysis.CSharp.Testing.CSharpAnalyzerVerifier<Sentry.Analyzers.FileSystemAnalyzer, Microsoft.CodeAnalysis.Testing.DefaultVerifier>;
 

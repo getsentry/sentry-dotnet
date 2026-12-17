@@ -1,8 +1,4 @@
-using System;
-using System.Linq;
-using FluentAssertions;
 using Sentry.Android.Extensions;
-using Xunit;
 
 namespace Sentry.Tests.Platforms.Android;
 

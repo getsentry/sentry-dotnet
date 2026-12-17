@@ -1,5 +1,3 @@
-using Sentry.Integrations;
-
 namespace Sentry.Tests.Integrations;
 
 public class AutoSessionTrackingIntegrationTests

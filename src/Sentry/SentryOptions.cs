@@ -46,8 +46,8 @@ public class SentryOptions
     /// </remarks>
     internal IScopeStackContainer? ScopeStackContainer { get; set; }
 
-    private readonly Lazy<string?> _lazyInstallationId;
-    internal string? InstallationId => _lazyInstallationId.Value;
+    private readonly Lazy<string> _lazyInstallationId;
+    internal string InstallationId => _lazyInstallationId.Value;
 
 #if __MOBILE__
     private bool _isGlobalModeEnabled = true;
@@ -1561,7 +1561,7 @@ public class SentryOptions
     {
         SettingLocator = new SettingLocator(this);
         DataCollectionResolver = new DataCollectionResolver(this);
-        _lazyInstallationId = new(() => new InstallationIdHelper(this).TryGetInstallationId());
+        _lazyInstallationId = new(() => InstallationIdHelper.GetInstallationId(this));
 
         TransactionProcessorsProviders = [() => TransactionProcessors ?? []];
 

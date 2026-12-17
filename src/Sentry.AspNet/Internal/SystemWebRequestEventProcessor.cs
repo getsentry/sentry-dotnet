@@ -41,7 +41,7 @@ internal class SystemWebRequestEventProcessor : ISentryEventProcessor, ISdkProce
         var dataCollection = _options.DataCollectionResolver;
 
         @event.Request.Method = context.Request.HttpMethod;
-        @event.Request.Url = context.Request.Url.GetLeftPart(UriPartial.Path);
+        @event.Request.Url = context.Request.Url.GetComponents(UriComponents.SchemeAndServer | UriComponents.Path, UriFormat.UriEscaped);
 
         try
         {
