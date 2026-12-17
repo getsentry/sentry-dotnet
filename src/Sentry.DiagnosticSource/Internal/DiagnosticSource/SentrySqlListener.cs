@@ -105,7 +105,7 @@ internal class SentrySqlListener : IObserver<KeyValuePair<string, object?>>
             return;
         }
 
-        // Before 7.0, SqlClient raises the end event after the caller has moved on, maybe to another CommandText
+        // Before 7.0, SqlClient can raise the end event after the caller has moved on, maybe to another CommandText
         var commandText = value?.GetStringProperty("Command.CommandText", _options.DiagnosticLogger);
         commandSpan.Description = _options.DataCollectionResolver.SanitizeDbStatements
             ? SqlSanitizer.Sanitize(commandText, "mssql")
