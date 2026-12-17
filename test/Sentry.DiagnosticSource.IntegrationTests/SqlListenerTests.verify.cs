@@ -1,3 +1,5 @@
+using Sentry.Internal.DiagnosticSource;
+
 namespace Sentry.DiagnosticSource.IntegrationTests;
 
 public class SqlListenerTests : IClassFixture<LocalDbFixture>
