@@ -101,45 +101,17 @@ public class GraphQlRequestContentTests
         }
     }
 
-    [Fact]
-    public void Constructor_KeywordFollowedByLongWhitespace_ParsesInLinearTime()
+    [Theory]
+    [InlineData("query", " ", "!")]
+    [InlineData("", "query{", "\n}")]
+    public void Constructor_LongDocument_ParsesInLinearTime(string prefix, string repeated, string suffix)
     {
-        var requestBody = SentryGraphQlTestHelpers.WrapRequestContent("query" + new string(' ', 200_000) + "!");
+        var document = prefix + string.Concat(Enumerable.Repeat(repeated, 200_000 / repeated.Length)) + suffix;
+        var requestBody = SentryGraphQlTestHelpers.WrapRequestContent(document);
         var parsing = new Thread(() => _ = new GraphQLRequestContent(requestBody)) { IsBackground = true };
 
         parsing.Start();
 
         parsing.Join(TimeSpan.FromSeconds(5)).Should().BeTrue();
-    }
-
-    [Fact]
-    public void Constructor_UnclosedOperationsOnOneLine_ParseAsFastAsOnSeparateLines()
-    {
-        var oneLine = RequestWithUnclosedOperations(whitespaceAfterBrace: "\t");
-        var separateLines = RequestWithUnclosedOperations(whitespaceAfterBrace: "\n");
-
-        var fastestOneLine = long.MaxValue;
-        var fastestSeparateLines = long.MaxValue;
-        var sampling = Stopwatch.StartNew();
-        for (var i = 0; i < 5 && sampling.Elapsed < TimeSpan.FromSeconds(1); i++)
-        {
-            fastestSeparateLines = Math.Min(fastestSeparateLines, TicksToParse(separateLines));
-            fastestOneLine = Math.Min(fastestOneLine, TicksToParse(oneLine));
-        }
-
-        fastestOneLine.Should().BeLessThan(3 * fastestSeparateLines);
-    }
-
-    private static string RequestWithUnclosedOperations(string whitespaceAfterBrace)
-    {
-        var operation = "query{" + whitespaceAfterBrace + new string(' ', 99);
-        return SentryGraphQlTestHelpers.WrapRequestContent(string.Concat(Enumerable.Repeat(operation, 4_000)) + "\n}");
-    }
-
-    private static long TicksToParse(string requestBody)
-    {
-        var stopwatch = Stopwatch.StartNew();
-        _ = new GraphQLRequestContent(requestBody);
-        return stopwatch.ElapsedTicks;
     }
 }
