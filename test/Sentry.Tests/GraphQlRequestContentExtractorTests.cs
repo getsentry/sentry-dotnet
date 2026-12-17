@@ -19,6 +19,8 @@ public class GraphQlRequestContentExtractorTests
     [InlineData("{ userSubscription { id } subscriptionPlans { id } }", "query", "")]
     [InlineData("query getNotes { notes { id", "query", "")]
     [InlineData("query getNotes { query getNote {\n}", "query", "")]
+    [InlineData("mutation{ saveNote { id } }", "mutation", "")]
+    [InlineData("mutation A{ saveNote { id } }", "mutation", "A")]
     public async Task ExtractContent_ValidQuery_UnpacksRequest(string query, string operationType, string operationName)
     {
         // Arrange
