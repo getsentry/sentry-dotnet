@@ -1,3 +1,5 @@
+using Sentry.Internal.DiagnosticSource;
+
 namespace Sentry.DiagnosticSource.IntegrationTests;
 
 public class SqlListenerTests : IClassFixture<LocalDbFixture>
@@ -11,7 +13,8 @@ public class SqlListenerTests : IClassFixture<LocalDbFixture>
         _logger = new TestOutputDiagnosticLogger(output);
     }
 
-#if !NETFRAMEWORK
+    // SqlClient 6 raises no events on .NET Framework, so there this would only test SqlClient
+#if !SQLCLIENT6
     [SkippableFact]
     public async Task RecordsSqlAsync()
     {
@@ -27,6 +30,10 @@ public class SqlListenerTests : IClassFixture<LocalDbFixture>
             Debug = true
         };
 
+#if NETFRAMEWORK
+        options.AddDiagnosticSourceIntegration();
+#endif
+
 #if NET6_0_OR_GREATER
         await using var database = await _fixture.SqlInstance.Build();
 #else
@@ -38,7 +45,11 @@ public class SqlListenerTests : IClassFixture<LocalDbFixture>
             hub.ConfigureScope(scope => scope.Transaction = transaction);
             hub.CaptureException(new("my exception"));
 
+#if NETCOREAPP
             await using (var connection = await database.OpenNewConnection())
+#else
+            using (var connection = await database.OpenNewConnection())
+#endif
             {
                 await TestDbBuilder.AddDataAsync(connection);
                 await TestDbBuilder.GetDataAsync(connection);
@@ -52,6 +63,58 @@ public class SqlListenerTests : IClassFixture<LocalDbFixture>
             .ScrubLinesWithReplace(line => line.Replace(LocalDbFixture.InstanceName, "SqlListenerTests"))
             .IgnoreStandardSentryMembers();
         Assert.DoesNotContain("SHOULD NOT APPEAR IN PAYLOAD", result.Text);
+    }
+
+    [SkippableFact]
+    public async Task RecordsAsyncSqlWhenContinuationsCantSeeScopeAsync()
+    {
+        Skip.If(!RuntimeInformation.IsOSPlatform(OSPlatform.Windows));
+        var transport = new RecordingTransport();
+        var options = new SentryOptions
+        {
+            TracesSampleRate = 1,
+            Transport = transport,
+            Dsn = ValidDsn,
+            ScopeStackContainer = new ThreadScopeStackContainer()
+        };
+
+#if NETFRAMEWORK
+        options.AddDiagnosticSourceIntegration();
+#endif
+
+#if NET6_0_OR_GREATER
+        await using var database = await _fixture.SqlInstance.Build();
+#else
+        using var database = await _fixture.SqlInstance.Build();
+#endif
+
+        // Blocking on SqlClient's async calls keeps the scope on this thread while SqlClient ends them on others
+        await Task.Factory.StartNew(() =>
+        {
+            using var hub = new Hub(options);
+            var transaction = hub.StartTransaction("my transaction", "my operation");
+            hub.ConfigureScope(scope => scope.Transaction = transaction);
+            using (var connection = new SqlConnection(database.ConnectionString))
+            {
+                connection.OpenAsync().GetAwaiter().GetResult();
+                using var command = connection.CreateCommand();
+                command.CommandText = "SELECT 1";
+                using var reader = command.ExecuteReaderAsync().GetAwaiter().GetResult();
+                while (reader.Read())
+                {
+                }
+            }
+
+            transaction.Finish();
+        }, TaskCreationOptions.LongRunning);
+
+        var databaseName = new SqlConnectionStringBuilder(database.ConnectionString).InitialCatalog;
+        var spans = transport.Payloads.OfType<JsonSerializable>().Select(payload => payload.Source)
+            .OfType<SentryTransaction>().Single().Spans;
+        spans.Should().HaveCount(2).And.OnlyContain(span => span.IsFinished);
+        spans.Should().ContainSingle(span => span.Operation == "db.connection" && span.Description == databaseName);
+        spans.Should().ContainSingle(span => span.Operation == "db.query" && span.Description == "SELECT 1" &&
+            span.Data.TryGetValue<string, string>(OTelKeys.DbName) == databaseName);
     }
 #endif
 
@@ -217,7 +280,11 @@ public class SqlListenerTests : IClassFixture<LocalDbFixture>
             .IgnoreMember<IEventLike>(_ => _.Environment)
             .ScrubLinesWithReplace(line => line.Replace(LocalDbFixture.InstanceName, "SqlListenerTests"))
             .IgnoreStandardSentryMembers()
+#if SQLCLIENT6
+            .UseTextForParameters("SqlClient6");
+#else
             .UniqueForRuntimeAndVersion();
+#endif
         Assert.DoesNotContain("SHOULD NOT APPEAR IN PAYLOAD", result.Text);
     }
 }

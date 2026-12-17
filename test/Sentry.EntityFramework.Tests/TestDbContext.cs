@@ -17,3 +17,6 @@ public class TestDbContext : DbContext
         public string RequiredColumn { get; set; }
     }
 }
+
+// EF6 finds this in the context's assembly; it lets TestDbContext run on Microsoft.Data.SqlClient connections
+public class TestDbConfiguration : System.Data.Entity.SqlServer.MicrosoftSqlDbConfiguration;
