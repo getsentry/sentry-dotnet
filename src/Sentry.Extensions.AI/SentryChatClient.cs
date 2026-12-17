@@ -1,5 +1,4 @@
 using Microsoft.Extensions.AI;
-using Sentry.Internal;
 
 namespace Sentry.Extensions.AI;
 

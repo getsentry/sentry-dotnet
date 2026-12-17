@@ -1,4 +1,3 @@
-using Android.App;
 using Sentry.Extensibility;
 using Sentry.JavaSdk.Android.Core;
 
