@@ -38,10 +38,10 @@ for %%i in (armeabi-v7a,arm64-v8a,x86,x86_64) do (
         -DANDROID_PLATFORM=21 ^
         "-DANDROID_NDK=%ANDROID_NDK%" ^
         "-DCMAKE_TOOLCHAIN_FILE=%ANDROID_NDK%\build\cmake\android.toolchain.cmake" ^
-        -G Ninja
+        -G Ninja || exit /b 1
 
     rem build with Ninja
-    ninja -v
+    ninja -v || exit /b 1
 )
 
 popd
