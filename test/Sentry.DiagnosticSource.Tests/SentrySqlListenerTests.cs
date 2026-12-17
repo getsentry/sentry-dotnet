@@ -835,10 +835,53 @@ public class SentrySqlListenerTests
             .IsFinished.Should().BeFalse();
     }
 
+    [Fact]
+    public void OnNext_CommandTextChangesBeforeEndEvent_SpanKeepsTextItRan()
+    {
+        // Arrange
+        var fixture = new Fixture();
+        var listener = new SentrySqlListener(fixture.Hub, new SentryOptions());
+        var command = new FakeCommand { CommandText = "UPDATE Orders SET Shipped = 1" };
+        var operationId = Guid.NewGuid();
+        var connectionId = Guid.NewGuid();
+
+        // Act
+        listener.ExecuteQueryStart(command, operationId, connectionId);
+        var descriptionWhileRunning = fixture.Spans.Single().Description;
+        command.CommandText = "DELETE FROM Carts";
+        listener.ExecuteQueryFinish(command, operationId, connectionId);
+
+        // Assert
+        descriptionWhileRunning.Should().Be("UPDATE Orders SET Shipped = 1");
+        fixture.Spans.Single().Description.Should().Be("UPDATE Orders SET Shipped = 1");
+    }
+
+    [Theory]
+    [InlineData(SqlMicrosoftBeforeExecuteCommand)]
+    [InlineData(SqlDataBeforeExecuteCommand)]
+    public void OnNext_CommandStartsWithoutSampledTransaction_LogsNoError(string key)
+    {
+        // Arrange
+        var fixture = new Fixture(isSampled: false);
+        var listener = new SentrySqlListener(fixture.Hub, fixture.Options);
+
+        // Act
+        listener.OnNext(new(key,
+            new { OperationId = Guid.NewGuid(), ConnectionId = Guid.NewGuid(), Command = new { CommandText = "SELECT 1" } }));
+
+        // Assert
+        fixture.Logger.Entries.Should().NotContain(entry => entry.Level == SentryLevel.Error);
+    }
+
     private static void OnAnotherThread(Action action)
     {
         var thread = new Thread(() => action());
         thread.Start();
         thread.Join();
+    }
+
+    private class FakeCommand
+    {
+        public string CommandText { get; set; }
     }
 }

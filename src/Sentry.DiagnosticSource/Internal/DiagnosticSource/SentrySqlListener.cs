@@ -75,12 +75,12 @@ internal class SentrySqlListener : IObserver<KeyValuePair<string, object?>>
 
     private static Guid? TryGetConnectionId(ISpan span) => span.Extra.TryGetValue<string, Guid?>(SqlKeys.DbConnectionId);
 
-    private void AddSpan(string operation, object? value, ConditionalWeakTable<object, StrongBox<ISpan?>> spans, string owner)
+    private ISpan? AddSpan(string operation, object? value, ConditionalWeakTable<object, StrongBox<ISpan?>> spans, string owner)
     {
         var transaction = _hub.GetTransactionIfSampled();
         if (transaction == null)
         {
-            return;
+            return null;
         }
 
         var parent = transaction.GetDbParentSpan();
@@ -94,6 +94,22 @@ internal class SentrySqlListener : IObserver<KeyValuePair<string, object?>>
         {
             spans.GetValue(key, _ => new StrongBox<ISpan?>()).Value = span;
         }
+
+        return span;
+    }
+
+    private void StartCommandSpan(object? value)
+    {
+        if (AddSpan("db.query", value, _commandSpans, "Command") is not { } commandSpan)
+        {
+            return;
+        }
+
+        // Before 7.0, SqlClient can raise the end event after the caller has moved on, maybe to another CommandText
+        var commandText = value?.GetStringProperty("Command.CommandText", _options.DiagnosticLogger);
+        commandSpan.Description = _options.DataCollectionResolver.SanitizeDbStatements
+            ? SqlSanitizer.Sanitize(commandText, "mssql")
+            : commandText;
     }
 
     private static ISpan? TryGetConnectionSpan(ITransactionTracer transaction, Guid? connectionId) =>
@@ -183,10 +199,6 @@ internal class SentrySqlListener : IObserver<KeyValuePair<string, object?>>
             }
         }
 
-        var commandText = value.GetStringProperty("Command.CommandText", _options.DiagnosticLogger);
-        commandSpan.Description = _options.DataCollectionResolver.SanitizeDbStatements
-            ? SqlSanitizer.Sanitize(commandText, "mssql")
-            : commandText;
         commandSpan.Finish(spanStatus);
     }
 
@@ -213,7 +225,7 @@ internal class SentrySqlListener : IObserver<KeyValuePair<string, object?>>
             {
                 // Query
                 case SqlMicrosoftBeforeExecuteCommand or SqlDataBeforeExecuteCommand:
-                    AddSpan("db.query", kvp.Value, _commandSpans, "Command");
+                    StartCommandSpan(kvp.Value);
                     return;
                 case SqlMicrosoftAfterExecuteCommand or SqlDataAfterExecuteCommand:
                     FinishCommandSpan(kvp.Value, SpanStatus.Ok);
