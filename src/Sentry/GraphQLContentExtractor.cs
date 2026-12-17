@@ -13,7 +13,20 @@ internal static class GraphQLContentExtractor
     internal static async Task<JsonElement?> ExtractResponseContentAsync(HttpResponseMessage response, SentryOptions? options)
     {
         var json = await ExtractContentAsync(response?.Content, options).ConfigureAwait(false);
-        return (json is not null) ? JsonDocument.Parse(json).RootElement.Clone() : null;
+        if (json is null)
+        {
+            return null;
+        }
+
+        try
+        {
+            return JsonDocument.Parse(json).RootElement.Clone();
+        }
+        catch (JsonException exception)
+        {
+            options?.LogDebug($"Unable to parse GraphQL response content: {exception.Message}");
+            return null;
+        }
     }
 
     private static void TrySeek(Stream? stream, long position)
