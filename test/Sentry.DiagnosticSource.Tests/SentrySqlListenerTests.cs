@@ -1,5 +1,4 @@
 using Sentry.Internal.DiagnosticSource;
-using Sentry.Internal.ScopeStack;
 using static Sentry.Internal.DiagnosticSource.SentrySqlListener;
 
 namespace Sentry.DiagnosticSource.Tests;
@@ -744,7 +743,7 @@ public class SentrySqlListenerTests
         var connectionOperationId = Guid.NewGuid();
         var queryOperationId = Guid.NewGuid();
         var connectionId = Guid.NewGuid();
-        var connection = new object();
+        var connection = new { Database = "rentals", DataSource = "127.0.0.1" };
         var command = new { CommandText = "SELECT 1" };
 
         // Act
@@ -756,7 +755,58 @@ public class SentrySqlListenerTests
 
         // Assert
         transaction.Spans.Should().HaveCount(2).And.OnlyContain(span => span.IsFinished);
-        transaction.Spans.Should().ContainSingle(span => span.Operation == "db.query" && span.Description == "SELECT 1");
+        transaction.Spans.Should().ContainSingle(span => span.Operation == "db.connection" && span.Description == "rentals");
+        transaction.Spans.Should().ContainSingle(span => span.Operation == "db.query" && span.Description == "SELECT 1" &&
+            span.Extra.TryGetValue<string, string>(OTelKeys.DbName) == "rentals");
+    }
+
+    [Fact]
+    public void OnNext_ReusedCommandStartsBeforePreviousRunEnds_FinishesEachRunsSpan()
+    {
+        // Arrange
+        var fixture = new Fixture();
+        var listener = new SentrySqlListener(fixture.Hub, new SentryOptions());
+        var connectionId = Guid.NewGuid();
+        var command = new { CommandText = "SELECT 1" };
+        var firstRun = Guid.NewGuid();
+        var secondRun = Guid.NewGuid();
+
+        // Act
+        listener.ExecuteQueryStart(command, firstRun, connectionId);
+        listener.ExecuteQueryStart(command, secondRun, connectionId);
+        listener.ExecuteQueryFinish(command, firstRun, connectionId);
+        listener.ExecuteQueryFinishWithError(command, secondRun, connectionId);
+
+        // Assert
+        fixture.Spans.Single(span => span.Extra.TryGetValue<string, Guid>(SqlKeys.DbOperationId) == firstRun)
+            .Status.Should().Be(SpanStatus.Ok);
+        fixture.Spans.Single(span => span.Extra.TryGetValue<string, Guid>(SqlKeys.DbOperationId) == secondRun)
+            .Status.Should().Be(SpanStatus.InternalError);
+    }
+
+    [Fact]
+    public void OnNext_OpenFailsThenSucceedsOnSameConnection_FinishesBothSpans()
+    {
+        // Arrange
+        var fixture = new Fixture();
+        var listener = new SentrySqlListener(fixture.Hub, new SentryOptions());
+        var connection = new object();
+        var connectionId = Guid.NewGuid();
+        var failedOpen = Guid.NewGuid();
+        var retriedOpen = Guid.NewGuid();
+
+        // Act
+        listener.OpenConnectionStart(connection, failedOpen);
+        listener.OpenConnectionFailed(connection, failedOpen);
+        listener.OpenConnectionStart(connection, retriedOpen);
+        listener.OpenConnectionStarted(connection, retriedOpen, connectionId);
+        listener.OpenConnectionClose(connection, Guid.NewGuid(), connectionId);
+
+        // Assert
+        fixture.Spans.Single(span => span.Extra.TryGetValue<string, Guid>(SqlKeys.DbOperationId) == failedOpen)
+            .Status.Should().Be(SpanStatus.InternalError);
+        fixture.Spans.Single(span => span.Extra.TryGetValue<string, Guid>(SqlKeys.DbOperationId) == retriedOpen)
+            .Status.Should().Be(SpanStatus.Ok);
     }
 
     [Fact]
@@ -790,17 +840,5 @@ public class SentrySqlListenerTests
         var thread = new Thread(() => action());
         thread.Start();
         thread.Join();
-    }
-
-    // Like Sentry.AspNet's scope, which lives in HttpContext, other threads can't see it
-    private class ThreadScopeStackContainer : IScopeStackContainer
-    {
-        private readonly ThreadLocal<KeyValuePair<Scope, ISentryClient>[]> _stack = new();
-
-        public KeyValuePair<Scope, ISentryClient>[] Stack
-        {
-            get => _stack.Value;
-            set => _stack.Value = value;
-        }
     }
 }

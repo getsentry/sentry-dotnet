@@ -106,22 +106,13 @@ public class SqlListenerTests : IClassFixture<LocalDbFixture>
             transaction.Finish();
         }, TaskCreationOptions.LongRunning);
 
+        var databaseName = new SqlConnectionStringBuilder(database.ConnectionString).InitialCatalog;
         var spans = transport.Payloads.OfType<JsonSerializable>().Select(payload => payload.Source)
             .OfType<SentryTransaction>().Single().Spans;
         spans.Should().HaveCount(2).And.OnlyContain(span => span.IsFinished);
-        spans.Should().ContainSingle(span => span.Operation == "db.query" && span.Description == "SELECT 1");
-    }
-
-    // Like Sentry.AspNet's scope, which lives in HttpContext, other threads can't see it
-    private class ThreadScopeStackContainer : Sentry.Internal.ScopeStack.IScopeStackContainer
-    {
-        private readonly ThreadLocal<KeyValuePair<Scope, ISentryClient>[]> _stack = new();
-
-        public KeyValuePair<Scope, ISentryClient>[] Stack
-        {
-            get => _stack.Value;
-            set => _stack.Value = value;
-        }
+        spans.Should().ContainSingle(span => span.Operation == "db.connection" && span.Description == databaseName);
+        spans.Should().ContainSingle(span => span.Operation == "db.query" && span.Description == "SELECT 1" &&
+            span.Data.TryGetValue<string, string>(OTelKeys.DbName) == databaseName);
     }
 #endif
 

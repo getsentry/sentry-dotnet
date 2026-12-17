@@ -14,6 +14,11 @@ internal static class SentrySqlListenerExtensions
             SentrySqlListener.SqlMicrosoftWriteConnectionOpenAfterCommand,
             new { OperationId = operationId, ConnectionId = connectionId, Connection = connection }));
 
+    public static void OpenConnectionFailed(this SentrySqlListener listener, object connection, Guid operationId)
+        => listener.OnNext(new KeyValuePair<string, object>(
+            SentrySqlListener.SqlMicrosoftWriteConnectionOpenErrorCommand,
+            new { OperationId = operationId, Connection = connection }));
+
     public static void OpenConnectionClose(this SentrySqlListener listener, object connection, Guid operationId, Guid connectionId)
         => listener.OnNext(new KeyValuePair<string, object>(
             SentrySqlListener.SqlMicrosoftWriteConnectionCloseAfterCommand,
