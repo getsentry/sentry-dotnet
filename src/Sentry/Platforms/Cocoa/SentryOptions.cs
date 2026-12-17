@@ -106,7 +106,7 @@ public partial class SentryOptions
         /// </summary>
         /// <remarks>
         /// Disabling this turns off native crash reporting on iOS and Mac Catalyst, while managed errors are
-        /// still captured by the .NET SDK. It also disables watchdog termination tracking and
+        /// still captured by the .NET SDK. It also stops native crashes from triggering
         /// <see cref="SentryOptions.OnCrashedLastRun"/>, and sessions that end in a native crash are no longer
         /// marked as crashed.
         /// See https://docs.sentry.io/platforms/apple/configuration/options/#enableCrashHandler
