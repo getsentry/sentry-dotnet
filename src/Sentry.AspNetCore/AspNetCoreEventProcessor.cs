@@ -1,13 +1,17 @@
+using Microsoft.Extensions.Options;
 using Sentry.Extensibility;
 using Sentry.Internal;
 
 namespace Sentry.AspNetCore;
 
-internal class AspNetCoreEventProcessor : ISentryEventProcessor, ISdkProcessor
+internal class AspNetCoreEventProcessor(IOptions<SentryAspNetCoreOptions> options) : ISentryEventProcessor, ISdkProcessor
 {
     public SentryEvent Process(SentryEvent @event)
     {
-        @event.ServerName ??= Environment.MachineName;
+        if (@event.ServerName is null && options.Value.DataCollectionResolver.HostName)
+        {
+            @event.ServerName = Environment.MachineName;
+        }
 
         return @event;
     }

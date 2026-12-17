@@ -52,6 +52,17 @@ public class WebAssemblyHostBuilderExtensionsTests : IDisposable
     }
 
     [Fact]
+    public void AddSentryBlazor_DataCollectionConfigured_HostNameFalse()
+    {
+        var options = GetOptions(_ => { }, ("Sentry:DataCollection:UserInfo", "false"));
+
+        bool? hostName = null;
+        options.ConfigureDataCollection(dataCollection => hostName = dataCollection.HostName);
+
+        Assert.False(hostName);
+    }
+
+    [Fact]
     public void AddSentryBlazor_Configuration_DoesNotOverridePlatformDefaults()
     {
         var options = GetOptions(_ => { },

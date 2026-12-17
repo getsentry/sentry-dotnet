@@ -69,14 +69,14 @@ public class SystemWebRequestEventProcessorTests :
     }
 
     [Fact]
-    public void Process_AttachServerNameFalse_ServerNameSetToMachineName()
+    public void Process_HostNameFalse_ServerNameNotSet()
     {
-        _fixture.SentryOptions.AttachServerName = false;
+        _fixture.SentryOptions.ConfigureDataCollection(dataCollection => dataCollection.HostName = false);
         var evt = new SentryEvent();
 
         _fixture.GetSut().Process(evt);
 
-        Assert.Equal(Environment.MachineName, evt.ServerName);
+        Assert.Null(evt.ServerName);
     }
 
     [Fact]

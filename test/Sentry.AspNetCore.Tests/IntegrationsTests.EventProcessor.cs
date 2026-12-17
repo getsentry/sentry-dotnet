@@ -27,13 +27,13 @@ public partial class IntegrationsTests
     [Theory]
     [InlineData(null)]
     [InlineData("my-server")]
-    public async Task CaptureException_AttachServerNameFalse_SendsServerName(string serverName)
+    public async Task CaptureException_HostNameFalse_SendsOnlyServerNameSet(string serverName)
     {
         SentryEvent sentEvent = null;
         Configure = o =>
         {
             o.ServerName = serverName;
-            o.AttachServerName = false;
+            o.ConfigureDataCollection(dataCollection => dataCollection.HostName = false);
             o.SetBeforeSend(e =>
             {
                 sentEvent = e;
@@ -45,7 +45,8 @@ public partial class IntegrationsTests
         _ = await HttpClient.GetAsync("/throw");
 
         Assert.NotNull(sentEvent);
-        Assert.Equal(serverName ?? Environment.MachineName, sentEvent.ServerName);
+        Assert.Equal(serverName, sentEvent.ServerName);
+        Assert.False(sentEvent.Request.Env.ContainsKey("SERVER_NAME"));
     }
 
     [Fact]

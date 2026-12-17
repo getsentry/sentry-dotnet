@@ -13,6 +13,7 @@ internal partial class BindableSentryOptions
         public KeyValueBehavior UrlQueryParams { get; } = new();
         public GraphQLOptions GraphQL { get; } = new();
         public GenAIOptions GenAI { get; } = new();
+        public bool? HostName { get; set; }
 
         public void ApplyTo(Sentry.DataCollectionOptions options)
         {
@@ -20,6 +21,7 @@ internal partial class BindableSentryOptions
             options.Cookies = Cookies.ToBehavior() ?? options.Cookies;
             options.HttpBodies = ParseHttpBodies() ?? options.HttpBodies;
             options.UrlQueryParams = UrlQueryParams.ToBehavior() ?? options.UrlQueryParams;
+            options.HostName = HostName ?? options.HostName;
             HttpHeaders.ApplyTo(options.HttpHeaders);
             GraphQL.ApplyTo(options.GraphQL);
             GenAI.ApplyTo(options.GenAI);

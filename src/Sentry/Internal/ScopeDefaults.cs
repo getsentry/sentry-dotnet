@@ -108,7 +108,7 @@ internal sealed class ScopeDefaults
             return options.ServerName;
         }
 
-        return options.DataCollectionResolver.AttachServerNameWithLegacyPiiGate ? System.Environment.MachineName : null;
+        return options.DataCollectionResolver.HostNameWithLegacyPiiGate ? System.Environment.MachineName : null;
     }
 
     private static string? GetPlatformDefaultDistribution()

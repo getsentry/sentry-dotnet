@@ -14,14 +14,25 @@ public partial class SentryOptionsTests
     }
 
     [Fact]
-    public void AttachServerName_Default_FalseOnlyOnMobile()
+    public void HostName_Default_FalseOnlyOnDevices()
     {
         var sut = new SentryOptions();
-#if ANDROID || IOS
-        Assert.False(sut.AttachServerName);
+        sut.ConfigureDataCollection();
+#if ANDROID || IOS || MACCATALYST
+        Assert.False(sut.DataCollection!.HostName);
 #else
-        Assert.True(sut.AttachServerName);
+        Assert.True(sut.DataCollection!.HostName);
 #endif
+    }
+
+    [Fact]
+    public void ConfigureDataCollection_HostNameDefaultFalse_HostNameFalse()
+    {
+        var sut = new SentryOptions { HostNameDefault = false };
+
+        sut.ConfigureDataCollection();
+
+        Assert.False(sut.DataCollection!.HostName);
     }
 
     [Fact]

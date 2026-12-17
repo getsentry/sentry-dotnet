@@ -119,6 +119,31 @@ public class DataCollectionConfigurationTests
         request.Terms.Should().Equal("forwarded");
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Bind_HostName_OverridesDefault(bool configured)
+    {
+        var options = Bind(("DataCollection:HostName", configured.ToString()));
+
+        options.DataCollection!.HostName.Should().Be(configured);
+    }
+
+    [Fact]
+    public void Bind_SectionWithoutHostName_KeepsHostNameDefault()
+    {
+        var config = new ConfigurationBuilder()
+            .AddInMemoryCollection([new KeyValuePair<string, string>("DataCollection:UserInfo", "false")])
+            .Build();
+        var bindable = new BindableSentryOptions();
+        config.Bind(bindable);
+        var options = new SentryOptions { HostNameDefault = false };
+
+        bindable.ApplyTo(options);
+
+        options.DataCollection!.HostName.Should().BeFalse();
+    }
+
     [Fact]
     public void Bind_NestedCategories_AreApplied()
     {

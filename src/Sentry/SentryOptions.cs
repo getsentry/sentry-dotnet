@@ -337,7 +337,8 @@ public class SentryOptions
     /// Superseded by <see cref="ConfigureDataCollection(Action{DataCollectionOptions})"/>. Once that has been called,
     /// integrations ignore this option, apart from the exceptions below. To keep what <c>SendDefaultPii = true</c>
     /// collects, call <see cref="ConfigureDataCollection()"/>, whose defaults collect every category with sensitive
-    /// keys filtered out. Unlike <c>SendDefaultPii = true</c>, it sanitizes database statements.
+    /// keys filtered out, apart from <see cref="DataCollectionOptions.HostName"/> on a user's device. Unlike
+    /// <c>SendDefaultPii = true</c>, it sanitizes database statements.
     /// </para>
     /// <para>
     /// The closest equivalent of <c>SendDefaultPii = false</c> is:
@@ -349,11 +350,12 @@ public class SentryOptions
     ///     dataCollection.HttpBodies = HttpBodyTypes.IncomingRequest;
     ///     dataCollection.GraphQL.Document = false;
     ///     dataCollection.GraphQL.Variables = false;
+    ///     dataCollection.HostName = false;
     /// });
-    /// options.AttachServerName = false;
     /// </code>
-    /// ASP.NET and ASP.NET Core apps ignore the last line, so their logs and metrics include the machine name, which
-    /// <c>SendDefaultPii = false</c> left out.
+    /// <c>SendDefaultPii = false</c> still sent the machine name on ASP.NET Core events and ASP.NET request events.
+    /// <c>HostName = false</c> leaves it out of those too. Without that line, logs, metrics and all other events
+    /// include it as well.
     /// This still differs from <c>SendDefaultPii = false</c> in four ways. Failed HTTP request events include
     /// headers: <see cref="DataCollectionOptions.HttpHeaders"/> sets one behavior for those and for the headers of
     /// incoming requests, and <c>SendDefaultPii = false</c> collected only the latter. They also include the URL
@@ -405,8 +407,7 @@ public class SentryOptions
     {
         ArgumentNullException.ThrowIfNull(configure);
 
-        DataCollection ??= new DataCollectionOptions();
-        configure(DataCollection);
+        configure(GetOrCreateDataCollection());
     }
 
     /// <summary>
@@ -417,9 +418,18 @@ public class SentryOptions
     /// Categories set by an earlier call keep their values.
     /// </remarks>
     /// <seealso href="https://develop.sentry.dev/sdk/foundations/client/data-collection/"/>
-    public void ConfigureDataCollection() => DataCollection ??= new DataCollectionOptions();
+    public void ConfigureDataCollection() => GetOrCreateDataCollection();
+
+    internal DataCollectionOptions GetOrCreateDataCollection() =>
+        DataCollection ??= new DataCollectionOptions { HostName = HostNameDefault };
 
     internal DataCollectionOptions? DataCollection { get; set; }
+
+#if ANDROID || IOS || MACCATALYST
+    internal bool HostNameDefault { get; set; }
+#else
+    internal bool HostNameDefault { get; set; } = true;
+#endif
 
     internal DataCollectionResolver DataCollectionResolver { get; }
 
@@ -436,26 +446,10 @@ public class SentryOptions
     /// Gets or sets the name of the server running the application.
     /// </summary>
     /// <remarks>
-    /// Takes precedence over the machine name sent by <see cref="AttachServerName"/>.
+    /// Always sent when set, and takes precedence over the machine name sent by
+    /// <see cref="DataCollectionOptions.HostName"/>.
     /// </remarks>
     public string? ServerName { get; set; }
-
-    /// <summary>
-    /// Whether to send <see cref="System.Environment.MachineName"/> as the <see cref="ServerName"/> when that isn't set.
-    /// </summary>
-    /// <remarks>
-    /// The default is <c>false</c> on Android and iOS, where the machine name is the name of the user's device, and
-    /// <c>true</c> elsewhere. ASP.NET and ASP.NET Core apps ignore it and behave as if it were <c>true</c>. Until
-    /// <see cref="ConfigureDataCollection()"/> is called, events, logs and metrics only include it when
-    /// <see cref="SendDefaultPii"/> is also <c>true</c>, except for ASP.NET Core events and ASP.NET request events.
-    /// </remarks>
-#if ANDROID || IOS
-    public bool AttachServerName { get; set; }
-#else
-    public bool AttachServerName { get; set; } = true;
-#endif
-
-    internal bool AlwaysAttachServerName { get; set; }
 
     /// <summary>
     /// Whether to send the stack trace of a event captured without an exception.
