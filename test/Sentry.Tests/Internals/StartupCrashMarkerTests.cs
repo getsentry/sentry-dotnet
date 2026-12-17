@@ -125,6 +125,19 @@ public class StartupCrashMarkerTests
     }
 
     [Fact]
+    public void TryClear_NoCacheDirectory_ReturnsFalse()
+    {
+        // Arrange
+        _options.CacheDirectoryPath = null;
+
+        // Act
+        var cleared = GetSut().TryClear();
+
+        // Assert
+        cleared.Should().BeFalse();
+    }
+
+    [Fact]
     public void TryClear_MarkerCannotBeDeleted_StillReturnsTrue()
     {
         // Arrange
