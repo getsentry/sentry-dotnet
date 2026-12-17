@@ -71,17 +71,12 @@ internal class GraphQLRequestContent
 
     private static Match MatchOperation(string document)
     {
-        var lineEndWithoutClosingBrace = -1;
+        var closingBraceOrLineEnd = 0;
         for (var match = OperationExpression.Match(document); match.Success; match = match.NextMatch())
         {
             var afterOpeningBrace = match.Index + match.Length;
-            if (afterOpeningBrace <= lineEndWithoutClosingBrace)
-            {
-                continue;
-            }
-
-            var closingBraceOrLineEnd = document.IndexOfAny(ClosingBraceOrNewLine, afterOpeningBrace);
-            if (closingBraceOrLineEnd < 0)
+            closingBraceOrLineEnd = document.IndexOfAny(ClosingBraceOrNewLine, Math.Max(afterOpeningBrace, closingBraceOrLineEnd));
+            if (closingBraceOrLineEnd == -1)
             {
                 break;
             }
@@ -90,8 +85,6 @@ internal class GraphQLRequestContent
             {
                 return match;
             }
-
-            lineEndWithoutClosingBrace = closingBraceOrLineEnd;
         }
 
         return Match.Empty;
