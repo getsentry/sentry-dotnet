@@ -207,6 +207,41 @@ public class IntegrationMockedBackgroundWorker : SentrySdkTestFixture
     }
 
     [Fact]
+    public async Task UnhandledException_AutoSessionTracking_SessionMarkedUnhandledNotEnded()
+    {
+        Configure = o => o.AutoSessionTracking = true;
+
+        Build();
+        _ = await HttpClient.GetAsync("/throw");
+
+        AssertSessionMarkedUnhandledNotEnded();
+    }
+
+    [Fact]
+    public async Task UseExceptionHandler_AutoSessionTracking_SessionMarkedUnhandledNotEnded()
+    {
+        Configure = o => o.AutoSessionTracking = true;
+        ConfigureApp = app => app.UseExceptionHandler("/");
+
+        Build();
+        _ = await HttpClient.GetAsync("/throw");
+
+        AssertSessionMarkedUnhandledNotEnded();
+    }
+
+    [Fact]
+    public async Task UseDeveloperExceptionPage_AutoSessionTracking_SessionMarkedUnhandledNotEnded()
+    {
+        Configure = o => o.AutoSessionTracking = true;
+        ConfigureApp = app => app.UseDeveloperExceptionPage();
+
+        Build();
+        _ = await HttpClient.GetAsync("/throw");
+
+        AssertSessionMarkedUnhandledNotEnded();
+    }
+
+    [Fact]
     public async Task SendDefaultPii_FalseWithoutUserInRequest_NoUserNameSent()
     {
         Configure = o => o.SendDefaultPii = false;
@@ -475,6 +510,25 @@ public class IntegrationMockedBackgroundWorker : SentrySdkTestFixture
         };
         return logs;
     }
+
+    private void AssertSessionMarkedUnhandledNotEnded()
+    {
+        var hub = ServiceProvider.GetRequiredService<IHub>();
+        hub.IsSessionActive.Should().BeTrue();
+
+        hub.EndSession();
+
+        _ = Worker.Received(1).EnqueueEnvelope(Arg.Is<Envelope>(e => EndStatus(e) != null));
+        _ = Worker.Received(1).EnqueueEnvelope(Arg.Is<Envelope>(e => EndStatus(e) == SessionEndStatus.Unhandled));
+    }
+
+    private static SessionEndStatus? EndStatus(Envelope envelope) =>
+        envelope.Items
+            .Select(i => i.Payload)
+            .OfType<JsonSerializable>()
+            .Select(i => i.Source)
+            .OfType<SessionUpdate>()
+            .SingleOrDefault()?.EndStatus;
 
     private static bool HasTransaction(Envelope envelope, string name) =>
         envelope.Items

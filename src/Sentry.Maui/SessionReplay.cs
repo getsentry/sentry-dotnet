@@ -1,5 +1,3 @@
-
-using Sentry.Infrastructure;
 #if __ANDROID__
 using View = Android.Views.View;
 using Android.Views;

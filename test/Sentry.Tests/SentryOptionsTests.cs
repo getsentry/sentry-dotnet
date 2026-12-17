@@ -25,6 +25,21 @@ public partial class SentryOptionsTests
     }
 
     [Fact]
+    public void CacheDirectoryPath_Default_AppCacheDirectoryOnlyOnMobile()
+    {
+        var sut = new SentryOptions();
+#if ANDROID
+        Assert.Equal(global::Android.App.Application.Context.CacheDir!.AbsolutePath, sut.CacheDirectoryPath);
+#elif __IOS__
+        var expected = Foundation.NSSearchPath.GetDirectories(
+            Foundation.NSSearchPathDirectory.CachesDirectory, Foundation.NSSearchPathDomain.User)[0];
+        Assert.Equal(expected, sut.CacheDirectoryPath);
+#else
+        Assert.Null(sut.CacheDirectoryPath);
+#endif
+    }
+
+    [Fact]
     public void EnableBackpressureHandling_Default_True()
     {
         var sut = new SentryOptions();

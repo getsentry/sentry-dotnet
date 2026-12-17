@@ -51,10 +51,11 @@ public class SentryMauiOptions : SentryHostOptions
 
     /// <summary>
     /// Gets or sets whether elements that implement <see cref="IText"/>
-    /// (such as <see cref="Button"/>, <see cref="Label"/>, <see cref="Entry"/>, and others)
+    /// (such as <see cref="Button"/>, <see cref="Label"/>, and others)
     /// will have their text included on breadcrumbs.
+    /// Input controls that implement <see cref="ITextInput"/>, such as <see cref="Entry"/>,
+    /// <see cref="Editor"/>, and <see cref="SearchBar"/>, don't have their text included.
     /// Use caution when enabling, as such values may contain personally identifiable information (PII).
-    /// The text of an <see cref="Entry"/> with <see cref="Entry.IsPassword"/> set is never included.
     /// The default is <c>false</c> (exclude).
     /// </summary>
     public bool IncludeTextInBreadcrumbs { get; set; }
@@ -79,6 +80,7 @@ public class SentryMauiOptions : SentryHostOptions
     /// <summary>
     /// Gets or sets whether the SDK automatically binds to common <see cref=" Microsoft.Maui.Controls.Element"/> events
     /// like 'ChildAdded', 'ChildRemoved', 'ParentChanged' and 'BindingContextChanged'.
+    /// A 'BindingContextChanged' breadcrumb includes only the type name of the new binding context, not its values.
     /// Use caution when enabling, as depending on your application this might incur a performance overhead.
     /// </summary>
     public bool CreateElementEventsBreadcrumbs { get; set; } = false;

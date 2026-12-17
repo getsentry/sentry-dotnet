@@ -1,6 +1,5 @@
 using Sentry.Extensibility;
 using Sentry.Internal;
-using Sentry.Protocol;
 using Device = Sentry.Protocol.Device;
 using OperatingSystem = Sentry.Protocol.OperatingSystem;
 

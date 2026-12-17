@@ -1,4 +1,3 @@
-using System.Runtime.CompilerServices;
 using Hangfire.Common;
 using Hangfire.Server;
 using Hangfire.States;

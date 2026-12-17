@@ -17,6 +17,7 @@ internal partial class BindableSentryOptions
         public bool? EnableAutoBreadcrumbTracking { get; set; }
         public bool? EnableAutoPerformanceTracing { get; set; }
         public bool? EnableCoreDataTracing { get; set; }
+        public bool? EnableCrashHandler { get; set; }
         public bool? EnableFileIOTracing { get; set; }
         public bool? EnableMemoryIntrospection { get; set; }
         public bool? EnableNetworkBreadcrumbs { get; set; }
@@ -38,6 +39,7 @@ internal partial class BindableSentryOptions
             options.EnableAutoBreadcrumbTracking = EnableAutoBreadcrumbTracking ?? options.EnableAutoBreadcrumbTracking;
             options.EnableAutoPerformanceTracing = EnableAutoPerformanceTracing ?? options.EnableAutoPerformanceTracing;
             options.EnableCoreDataTracing = EnableCoreDataTracing ?? options.EnableCoreDataTracing;
+            options.EnableCrashHandler = EnableCrashHandler ?? options.EnableCrashHandler;
             options.EnableFileIOTracing = EnableFileIOTracing ?? options.EnableFileIOTracing;
             options.EnableMemoryIntrospection = EnableMemoryIntrospection ?? options.EnableMemoryIntrospection;
             options.EnableNetworkBreadcrumbs = EnableNetworkBreadcrumbs ?? options.EnableNetworkBreadcrumbs;

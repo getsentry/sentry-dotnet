@@ -40,7 +40,7 @@ public class SentryHttpMessageHandlerBuilderFilterTests
             Dsn = ValidDsn
         });
 
-        var server = new TestServer(new WebHostBuilder()
+        using var host = TestServerHost.Start(web => web
             .UseDefaultServiceProvider(di => di.EnableValidation())
             .UseSentry()
             .ConfigureServices(services =>
@@ -70,7 +70,7 @@ public class SentryHttpMessageHandlerBuilderFilterTests
                 });
             }));
 
-        var client = server.CreateClient();
+        var client = host.GetTestClient();
 
         // Act
         await client.GetStringAsync("/trigger");

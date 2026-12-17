@@ -1,4 +1,3 @@
-using System.IO.Abstractions.TestingHelpers;
 using Sentry.Internal.Http;
 
 namespace Sentry.Tests.Internals.Http;
@@ -648,6 +647,66 @@ public class CachingTransportTests : IDisposable
         var envelopes = innerTransport.GetSentEnvelopes();
         envelopes.Should().NotBeEmpty();
     }
+
+    [Theory]
+    [MemberData(nameof(NetworkTestData))]
+    public async Task Create_SendingCachedEnvelopeFailsOnNetwork_DoesNotWaitForInitCacheFlushTimeout(Exception exception)
+    {
+        // Arrange
+        await CacheEnvelopeFromPreviousSessionAsync();
+        _options.InitCacheFlushTimeout = TimeSpan.FromSeconds(10);
+
+        var innerTransport = Substitute.For<ITransport>();
+        innerTransport
+            .SendEnvelopeAsync(Arg.Any<Envelope>(), Arg.Any<CancellationToken>())
+            .Returns(_ => Task.FromException(exception));
+
+        // Act
+        var stopwatch = Stopwatch.StartNew();
+        await using var transport = CachingTransport.Create(innerTransport, _options);
+        stopwatch.Stop();
+
+        // Assert
+        stopwatch.Elapsed.Should().BeLessThan(_options.InitCacheFlushTimeout);
+        await innerTransport.Received(1).SendEnvelopeAsync(Arg.Any<Envelope>(), Arg.Any<CancellationToken>());
+        GetAllCachedFiles().Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task Create_NetworkIsOffline_DoesNotWaitForInitCacheFlushTimeout()
+    {
+        // Arrange
+        await CacheEnvelopeFromPreviousSessionAsync();
+        _options.InitCacheFlushTimeout = TimeSpan.FromSeconds(10);
+
+        var listener = Substitute.For<INetworkStatusListener>();
+        listener.Online.Returns(false);
+        listener.WaitForNetworkOnlineAsync(Arg.Any<CancellationToken>())
+            .Returns(callInfo => Task.Delay(Timeout.Infinite, callInfo.Arg<CancellationToken>()));
+        _options.NetworkStatusListener = listener;
+
+        using var innerTransport = new FakeTransport();
+
+        // Act
+        var stopwatch = Stopwatch.StartNew();
+        await using var transport = CachingTransport.Create(innerTransport, _options);
+        stopwatch.Stop();
+
+        // Assert
+        stopwatch.Elapsed.Should().BeLessThan(_options.InitCacheFlushTimeout);
+        innerTransport.GetSentEnvelopes().Should().BeEmpty();
+        GetAllCachedFiles().Should().ContainSingle();
+    }
+
+    private async Task CacheEnvelopeFromPreviousSessionAsync()
+    {
+        await using var transport = CachingTransport.Create(Substitute.For<ITransport>(), _options, startWorker: false);
+        using var envelope = Envelope.FromEvent(new SentryEvent());
+        await transport.SendEnvelopeAsync(envelope);
+    }
+
+    private string[] GetAllCachedFiles() =>
+        _options.FileSystem.EnumerateFiles(_options.CacheDirectoryPath!, "*", SearchOption.AllDirectories).ToArray();
 
     [Fact]
     public async Task FlushAsync_RejectedByServer_DiscardsEnvelope()

@@ -11,10 +11,10 @@ public partial class MauiEventsBinderTests
     public void Element_ChildEvents_AddsBreadcrumb(string eventName)
     {
         // Arrange
-        var parent = new MockElement("parent");
+        var parent = new ElementWithToString("parent");
         _fixture.Binder.HandleElementEvents(parent);
 
-        var child = new MockElement("child");
+        var child = new ElementWithToString("child");
         child.AutomationId = "child-automation-id";
 
         // Act
@@ -22,12 +22,12 @@ public partial class MauiEventsBinderTests
 
         // Assert
         var crumb = Assert.Single(_fixture.Scope.Breadcrumbs);
-        Assert.Equal($"{nameof(MockElement)}.{eventName}", crumb.Message);
+        Assert.Equal($"{nameof(ElementWithToString)}.{eventName}", crumb.Message);
         Assert.Equal(BreadcrumbLevel.Info, crumb.Level);
         Assert.Equal(MauiEventsBinder.SystemType, crumb.Type);
         Assert.Equal(MauiEventsBinder.RenderingCategory, crumb.Category);
-        crumb.Data.Should().Contain($"{nameof(MockElement)}.Name", "parent");
-        crumb.Data.Should().Contain("Element", nameof(MockElement));
+        crumb.Data.Should().Contain($"{nameof(ElementWithToString)}.Name", "parent");
+        crumb.Data.Should().Contain("Element", nameof(ElementWithToString));
         crumb.Data.Should().Contain("Element.Name", "child");
         crumb.Data.Should().Contain("Element.AutomationId", "child-automation-id");
     }
@@ -109,7 +109,7 @@ public partial class MauiEventsBinderTests
         var element = new MockElement("element");
         _fixture.Binder.HandleElementEvents(element);
 
-        var bindingContext = Substitute.For<object>();
+        var bindingContext = new Group<Customer>("A", new Customer("Ann", "ann@example.com"));
 
         // Act
         element.BindingContext = bindingContext;
@@ -121,7 +121,7 @@ public partial class MauiEventsBinderTests
         Assert.Equal(MauiEventsBinder.SystemType, crumb.Type);
         Assert.Equal(MauiEventsBinder.RenderingCategory, crumb.Category);
         crumb.Data.Should().Contain($"{nameof(MockElement)}.Name", "element");
-        crumb.Data.Should().Contain("BindingContext", bindingContext.ToString());
+        crumb.Data.Should().Contain("BindingContext", "Group<Customer>");
     }
 
     [Fact]
@@ -144,5 +144,14 @@ public partial class MauiEventsBinderTests
 
         // Assert
         Assert.Single(_fixture.Scope.Breadcrumbs);
+    }
+
+    private record Customer(string Name, string Email);
+
+    private record Group<T>(string Key, T Item);
+
+    private class ElementWithToString(string name) : MockElement(name)
+    {
+        public override string ToString() => "Ann, ann@example.com";
     }
 }

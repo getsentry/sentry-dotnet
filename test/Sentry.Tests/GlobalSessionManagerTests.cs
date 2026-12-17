@@ -76,7 +76,11 @@ public class GlobalSessionManagerTests
         var sut = _fixture.GetSut();
 
         var filePath = Path.Combine(
+#if ANDROID || (__IOS__ && !__MACCATALYST__)
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+#else
             _fixture.Options.CacheDirectoryPath!,
+#endif
             "Sentry",
             _fixture.Options.Dsn!.GetHashString(),
             ".installation");
@@ -572,6 +576,26 @@ public class GlobalSessionManagerTests
 
         // Session should still be active (not ended)
         sut.CurrentSession.Should().BeSameAs(session);
+    }
+
+    [Fact]
+    public void MarkSessionAsUnhandled_AlreadyMarked_DoesNotPersistAgain()
+    {
+        // Arrange
+        var sut = _fixture.GetSut();
+        sut.StartSession();
+        sut.MarkSessionAsUnhandled();
+        var persistCount = PersistCount();
+        persistCount.Should().BePositive();
+
+        // Act
+        sut.MarkSessionAsUnhandled();
+
+        // Assert
+        PersistCount().Should().Be(persistCount);
+
+        int PersistCount() =>
+            _fixture.Logger.Entries.Count(e => e.Message == "Persisting session (SID: '{0}') to a file.");
     }
 
     [Fact]

@@ -1,5 +1,5 @@
-using Microsoft.AspNetCore;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.Extensions.Hosting;
 using Sentry.AspNetCore.TestUtils;
 
 namespace Sentry.AspNetCore.Tests;
@@ -7,14 +7,10 @@ namespace Sentry.AspNetCore.Tests;
 [Collection(nameof(SentrySdkCollection))]
 public class SentryWebHostBuilderExtensionsIntegrationTests : AspNetSentrySdkTestFixture
 {
-    private readonly IWebHostBuilder _webHostBuilder = WebHost.CreateDefaultBuilder()
-        .UseStartup<Startup>();
-
     [Fact]
     public void UseSentry_ValidDsnString_EnablesSdk()
     {
-        _ = _webHostBuilder.UseSentry(ValidDsn)
-            .Build();
+        _ = BuildHost(web => web.UseSentry(ValidDsn));
 
         try
         {
@@ -32,7 +28,7 @@ public class SentryWebHostBuilderExtensionsIntegrationTests : AspNetSentrySdkTes
 #if SENTRY_DSN_DEFINED_IN_ENV
         Skip.If(true, "This test only works when the DSN is not configured as an environment variable.");
 #endif
-        Assert.Throws<ArgumentNullException>(() => _webHostBuilder.UseSentry().Build());
+        Assert.Throws<ArgumentNullException>(() => BuildHost(web => web.UseSentry()));
     }
 
     [SkippableFact]
@@ -41,9 +37,13 @@ public class SentryWebHostBuilderExtensionsIntegrationTests : AspNetSentrySdkTes
 #if SENTRY_DSN_DEFINED_IN_ENV
         Skip.If(true, "This test only works when the DSN is not configured as an environment variable.");
 #endif
-        _ = _webHostBuilder.UseSentry(Sentry.SentryConstants.DisableSdkDsnValue)
-            .Build();
+        _ = BuildHost(web => web.UseSentry(Sentry.SentryConstants.DisableSdkDsnValue));
 
         Assert.False(SentrySdk.IsEnabled);
     }
+
+    private static IHost BuildHost(Action<IWebHostBuilder> configure) =>
+        Host.CreateDefaultBuilder()
+            .ConfigureWebHostDefaults(web => configure(web.UseStartup<Startup>()))
+            .Build();
 }

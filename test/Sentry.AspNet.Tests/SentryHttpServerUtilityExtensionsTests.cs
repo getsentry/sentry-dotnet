@@ -39,6 +39,41 @@ public class SentryHttpServerUtilityExtensionsTests
     }
 
     [Fact]
+    public void CaptureLastError_AutoSessionTracking_SessionMarkedUnhandledNotEnded()
+    {
+        // Arrange
+        var worker = new FakeBackgroundWorker();
+        using var hub = new Hub(new SentryOptions
+        {
+            Dsn = ValidDsn,
+            Release = "release",
+            AutoSessionTracking = true,
+            BackgroundWorker = worker
+        });
+
+        var context = HttpContextBuilder.Build();
+        context.AddError(new Exception());
+
+        // Act
+        context.Server.CaptureLastError(hub);
+
+        // Assert
+        hub.IsSessionActive.Should().BeTrue();
+
+        hub.EndSession();
+
+        worker.Envelopes
+            .SelectMany(e => e.Items)
+            .Select(i => i.Payload)
+            .OfType<JsonSerializable>()
+            .Select(p => p.Source)
+            .OfType<SessionUpdate>()
+            .Where(s => s.EndStatus != null)
+            .Should().ContainSingle()
+            .Which.EndStatus.Should().Be(SessionEndStatus.Unhandled);
+    }
+
+    [Fact]
     public void CaptureLastError_WithoutError_DoNothing()
     {
         // Arrange

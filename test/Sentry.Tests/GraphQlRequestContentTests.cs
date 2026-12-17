@@ -87,4 +87,31 @@ public class GraphQlRequestContentTests
 
         result.Should().BeNull();
     }
+
+    [Fact]
+    public void Constructor_PersistedQueryWithoutDocument_UsesOperationNameFromBody()
+    {
+        var sut = new GraphQLRequestContent(
+            """{"operationName":"getNote","extensions":{"persistedQuery":{"version":1,"sha256Hash":"abc"}}}""");
+
+        using (new AssertionScope())
+        {
+            sut.OperationName.Should().Be("getNote");
+            sut.OperationType.Should().Be("query");
+        }
+    }
+
+    [Theory]
+    [InlineData("query", " ", "!")]
+    [InlineData("", "query{", "\n}")]
+    public void Constructor_LongDocument_ParsesInLinearTime(string prefix, string repeated, string suffix)
+    {
+        var document = prefix + string.Concat(Enumerable.Repeat(repeated, 200_000 / repeated.Length)) + suffix;
+        var requestBody = SentryGraphQlTestHelpers.WrapRequestContent(document);
+        var parsing = new Thread(() => _ = new GraphQLRequestContent(requestBody)) { IsBackground = true };
+
+        parsing.Start();
+
+        parsing.Join(TimeSpan.FromSeconds(5)).Should().BeTrue();
+    }
 }

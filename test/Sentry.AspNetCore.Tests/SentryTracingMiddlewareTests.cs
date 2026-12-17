@@ -23,7 +23,7 @@ public class SentryTracingMiddlewareTests
 
         var hub = new Hub(new SentryOptions { Dsn = ValidDsn, TracesSampleRate = 1 }, sentryClient);
 
-        var server = new TestServer(new WebHostBuilder()
+        using var host = TestServerHost.Start(web => web
             .UseDefaultServiceProvider(di => di.EnableValidation())
             .UseSentry()
             .ConfigureServices(services =>
@@ -47,7 +47,7 @@ public class SentryTracingMiddlewareTests
                 });
             }));
 
-        var client = server.CreateClient();
+        var client = host.GetTestClient();
 
         // Act
         await client.GetStringAsync("/person/13");
@@ -73,7 +73,7 @@ public class SentryTracingMiddlewareTests
 
         var hub = new Hub(new SentryOptions { Dsn = ValidDsn, TracesSampleRate = 1.0 }, sentryClient);
 
-        var server = new TestServer(new WebHostBuilder()
+        using var host = TestServerHost.Start(web => web
             .UseDefaultServiceProvider(di => di.EnableValidation())
             .UseSentry()
             .ConfigureServices(services =>
@@ -97,7 +97,7 @@ public class SentryTracingMiddlewareTests
                 });
             }));
 
-        var client = server.CreateClient();
+        var client = host.GetTestClient();
 
         // Act
         await client.GetStringAsync("/person/13");
@@ -118,7 +118,7 @@ public class SentryTracingMiddlewareTests
 
         var hub = new Hub(new SentryOptions { Dsn = ValidDsn, TracesSampleRate = 1 }, sentryClient);
 
-        var server = new TestServer(new WebHostBuilder()
+        using var host = TestServerHost.Start(web => web
             .UseDefaultServiceProvider(di => di.EnableValidation())
             .UseSentry()
             .ConfigureServices(services =>
@@ -135,7 +135,7 @@ public class SentryTracingMiddlewareTests
                 app.UseEndpoints(routes => routes.Map("/person/{id}", _ => Task.CompletedTask));
             }));
 
-        var client = server.CreateClient();
+        var client = host.GetTestClient();
 
         // Act
         var sentryTraceHeader = isSampled
@@ -183,7 +183,7 @@ public class SentryTracingMiddlewareTests
 
         var hub = new Hub(new SentryOptions { Dsn = ValidDsn, TracesSampleRate = 1 }, sentryClient);
 
-        var server = new TestServer(new WebHostBuilder()
+        using var host = TestServerHost.Start(web => web
             .UseDefaultServiceProvider(di => di.EnableValidation())
             .UseSentry()
             .ConfigureServices(services =>
@@ -200,7 +200,7 @@ public class SentryTracingMiddlewareTests
                 app.UseEndpoints(routes => routes.Map("foo", _ => Task.CompletedTask));
             }));
 
-        var client = server.CreateClient();
+        var client = host.GetTestClient();
         SentryTransaction transaction = null;
         sentryClient.CaptureTransaction(
             Arg.Do<SentryTransaction>(t => transaction = t),
@@ -241,7 +241,7 @@ public class SentryTracingMiddlewareTests
 
         HttpRequestHeaders outboundRequestHeaders = null;
 
-        var server = new TestServer(new WebHostBuilder()
+        using var host = TestServerHost.Start(web => web
             .UseDefaultServiceProvider(di => di.EnableValidation())
             .UseSentry()
             .ConfigureServices(services =>
@@ -267,7 +267,7 @@ public class SentryTracingMiddlewareTests
                 }));
             }));
 
-        var client = server.CreateClient();
+        var client = host.GetTestClient();
 
         // Act
         using var request = new HttpRequestMessage(HttpMethod.Get, "/person/13")
@@ -348,7 +348,7 @@ public class SentryTracingMiddlewareTests
 
         HttpRequestHeaders outboundRequestHeaders = null;
 
-        var server = new TestServer(new WebHostBuilder()
+        using var host = TestServerHost.Start(web => web
             .UseDefaultServiceProvider(di => di.EnableValidation())
             .UseSentry()
             .ConfigureServices(services =>
@@ -375,7 +375,7 @@ public class SentryTracingMiddlewareTests
                 }));
             }));
 
-        var client = server.CreateClient();
+        var client = host.GetTestClient();
 
         // Act
         using var request = new HttpRequestMessage(HttpMethod.Get, "/person/13")
@@ -417,7 +417,7 @@ public class SentryTracingMiddlewareTests
 
         var hub = new Hub(new SentryOptions { Dsn = ValidDsn, TracesSampleRate = 1 }, sentryClient);
 
-        var server = new TestServer(new WebHostBuilder()
+        using var host = TestServerHost.Start(web => web
             .UseDefaultServiceProvider(di => di.EnableValidation())
             .UseSentry()
             .ConfigureServices(services =>
@@ -441,7 +441,7 @@ public class SentryTracingMiddlewareTests
                 });
             }));
 
-        var client = server.CreateClient();
+        var client = host.GetTestClient();
 
         // Act
         using var request = new HttpRequestMessage(HttpMethod.Get, "/person/13")
@@ -513,7 +513,7 @@ public class SentryTracingMiddlewareTests
 
         var hub = new Hub(new SentryOptions { Dsn = ValidDsn, TracesSampleRate = 1 });
 
-        var server = new TestServer(new WebHostBuilder()
+        using var host = TestServerHost.Start(web => web
             .UseDefaultServiceProvider(di => di.EnableValidation())
             .UseSentry(configureOptions)
             .ConfigureServices(services =>
@@ -537,7 +537,7 @@ public class SentryTracingMiddlewareTests
                 });
             }));
 
-        var client = server.CreateClient();
+        var client = host.GetTestClient();
 
         using var request = new HttpRequestMessage(HttpMethod.Get, "/person/13");
         request.Headers.Add("Cookie", "user_session=abc; theme=dark-mode;opaque-token");
@@ -554,7 +554,7 @@ public class SentryTracingMiddlewareTests
 
         var hub = new Hub(new SentryOptions { Dsn = ValidDsn, TracesSampleRate = 1 });
 
-        var server = new TestServer(new WebHostBuilder()
+        using var host = TestServerHost.Start(web => web
             .UseDefaultServiceProvider(di => di.EnableValidation())
             .UseSentry()
             .ConfigureServices(services =>
@@ -578,7 +578,7 @@ public class SentryTracingMiddlewareTests
                 });
             }));
 
-        var client = server.CreateClient();
+        var client = host.GetTestClient();
 
         // Act
         using var request = new HttpRequestMessage(HttpMethod.Get, "/person/13") { Headers = { { "foo", "bar" } } };
@@ -616,7 +616,7 @@ public class SentryTracingMiddlewareTests
             }
         }, sentryClient);
 
-        var server = new TestServer(new WebHostBuilder()
+        using var host = TestServerHost.Start(web => web
             .UseDefaultServiceProvider(di => di.EnableValidation())
             .UseSentry()
             .ConfigureServices(services =>
@@ -637,7 +637,7 @@ public class SentryTracingMiddlewareTests
                 }));
             }));
 
-        var client = server.CreateClient();
+        var client = host.GetTestClient();
 
         // Act
         await client.GetAsync("/person/13");
@@ -663,7 +663,7 @@ public class SentryTracingMiddlewareTests
         }, sentryClient);
         var exception = new Exception();
 
-        var server = new TestServer(new WebHostBuilder()
+        using var host = TestServerHost.Start(web => web
             .UseDefaultServiceProvider(di => di.EnableValidation())
             .UseSentry()
             .ConfigureServices(services =>
@@ -693,7 +693,7 @@ public class SentryTracingMiddlewareTests
                 app.UseEndpoints(routes => routes.Map("/person/{id}", _ => throw exception));
             }));
 
-        var client = server.CreateClient();
+        var client = host.GetTestClient();
 
         // Act
         await client.GetAsync("/person/13");
@@ -715,7 +715,7 @@ public class SentryTracingMiddlewareTests
 
         var hub = new Hub(options, sentryClient);
 
-        var server = new TestServer(new WebHostBuilder()
+        using var host = TestServerHost.Start(web => web
             .UseSentry()
             .ConfigureServices(services =>
             {
@@ -737,7 +737,7 @@ public class SentryTracingMiddlewareTests
                 });
             }));
 
-        var client = server.CreateClient();
+        var client = host.GetTestClient();
 
         // Act
         try
@@ -775,7 +775,7 @@ public class SentryTracingMiddlewareTests
 
         var hub = new Hub(options, sentryClient);
 
-        var server = new TestServer(new WebHostBuilder()
+        using var host = TestServerHost.Start(web => web
             .UseSentry(aspNewOptions => aspNewOptions.TransactionNameProvider = _ => expectedName)
             .ConfigureServices(services =>
             {
@@ -783,7 +783,7 @@ public class SentryTracingMiddlewareTests
                 services.AddSingleton<Func<IHub>>(() => hub);
             }).Configure(app => app.UseSentryTracing()));
 
-        var client = server.CreateClient();
+        var client = host.GetTestClient();
 
         // Act
         try
@@ -817,7 +817,7 @@ public class SentryTracingMiddlewareTests
 
         var hub = new Hub(options, sentryClient);
 
-        var server = new TestServer(new WebHostBuilder()
+        using var host = TestServerHost.Start(web => web
             .UseSentry()
             .ConfigureServices(services =>
             {
@@ -825,7 +825,7 @@ public class SentryTracingMiddlewareTests
                 services.AddSingleton<Func<IHub>>(() => hub);
             }).Configure(app => app.UseSentryTracing()));
 
-        var client = server.CreateClient();
+        var client = host.GetTestClient();
 
         // Act
         try
@@ -856,7 +856,7 @@ public class SentryTracingMiddlewareTests
 
         var hub = new Hub(new SentryOptions { Dsn = ValidDsn, TracesSampleRate = 1 }, sentryClient);
 
-        var server = new TestServer(new WebHostBuilder()
+        using var host = TestServerHost.Start(web => web
             .UseDefaultServiceProvider(di => di.EnableValidation())
             .UseSentry(aspNetOptions =>
             {
@@ -877,7 +877,7 @@ public class SentryTracingMiddlewareTests
                 app.UseEndpoints(routes => routes.Map("/person/{id}", _ => Task.CompletedTask));
             }));
 
-        var client = server.CreateClient();
+        var client = host.GetTestClient();
 
         // Act
         await client.GetStringAsync("/person/13");
@@ -900,7 +900,7 @@ public class SentryTracingMiddlewareTests
 
         var hub = new Hub(new SentryOptions { Dsn = ValidDsn, TracesSampleRate = 1 }, sentryClient);
 
-        var server = new TestServer(new WebHostBuilder()
+        using var host = TestServerHost.Start(web => web
             .UseDefaultServiceProvider(di => di.EnableValidation())
             .UseSentry(aspNetOptions => aspNetOptions.TransactionNameProvider = _ => "My custom name")
             .ConfigureServices(services =>
@@ -917,7 +917,7 @@ public class SentryTracingMiddlewareTests
                 app.UseEndpoints(routes => routes.Map("/person/{id}", _ => Task.CompletedTask));
             }));
 
-        var client = server.CreateClient();
+        var client = host.GetTestClient();
 
         // Act
         await client.GetStringAsync("/person/13");
@@ -940,7 +940,7 @@ public class SentryTracingMiddlewareTests
 
         var hub = new Hub(new SentryOptions { Dsn = ValidDsn, TracesSampleRate = 1 }, sentryClient);
 
-        var server = new TestServer(new WebHostBuilder()
+        using var host = TestServerHost.Start(web => web
             .UseDefaultServiceProvider(di => di.EnableValidation())
             .UseSentry(aspNetOptions =>
             {
@@ -961,7 +961,7 @@ public class SentryTracingMiddlewareTests
                 app.UseEndpoints(routes => routes.Map("/person/{id}", _ => Task.CompletedTask));
             }));
 
-        var client = server.CreateClient();
+        var client = host.GetTestClient();
 
         // Act
         await client.GetStringAsync("/person/13");
@@ -984,7 +984,7 @@ public class SentryTracingMiddlewareTests
 
         var hub = new Hub(new SentryOptions { Dsn = ValidDsn, TracesSampleRate = 1 }, sentryClient);
 
-        var server = new TestServer(new WebHostBuilder()
+        using var host = TestServerHost.Start(web => web
             .UseSentry(aspNetOptions => aspNetOptions.TransactionNameProvider = _ => throw new InvalidOperationException())
             .ConfigureServices(services =>
             {
@@ -997,7 +997,7 @@ public class SentryTracingMiddlewareTests
                 app.Run(_ => Task.CompletedTask);
             }));
 
-        var client = server.CreateClient();
+        var client = host.GetTestClient();
 
         // Act
         var response = await client.GetAsync("/person/13");
@@ -1021,7 +1021,7 @@ public class SentryTracingMiddlewareTests
 
         var hub = new Hub(new SentryOptions { Dsn = ValidDsn, TracesSampleRate = 1 }, sentryClient);
 
-        var server = new TestServer(new WebHostBuilder()
+        using var host = TestServerHost.Start(web => web
             .UseDefaultServiceProvider(di => di.EnableValidation())
             .UseSentry(aspNetOptions =>
             {
@@ -1042,7 +1042,7 @@ public class SentryTracingMiddlewareTests
                 app.UseEndpoints(routes => routes.Map("/person/{id}", _ => Task.CompletedTask));
             }));
 
-        var client = server.CreateClient();
+        var client = host.GetTestClient();
 
         // Act
         await client.GetStringAsync("/person/13");

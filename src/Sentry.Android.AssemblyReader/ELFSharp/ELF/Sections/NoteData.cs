@@ -1,7 +1,3 @@
-using System;
-using System.Collections.ObjectModel;
-using System.IO;
-using System.Text;
 using ELFSharp.ELF.Segments;
 using ELFSharp.Utilities;
 

@@ -12,6 +12,15 @@ public class GraphQlRequestContentExtractorTests
     [InlineData(ValidShorthandQuery, "query", "")]
     [InlineData(ValidQueryWithName, "query", "getAllNotes")]
     [InlineData(ValidMutation, "mutation", "saveSomething")]
+    [InlineData("subscription onNote { noteAdded { id } }", "subscription", "onNote")]
+    [InlineData("MUTATION SaveNote { id }", "MUTATION", "SaveNote")]
+    [InlineData("fragment noteFields on Note { id } query getNotes { notes { ...noteFields } }", "query", "getNotes")]
+    [InlineData("# query oldNotes {\nmutation saveNote { id }", "mutation", "saveNote")]
+    [InlineData("{ userSubscription { id } subscriptionPlans { id } }", "query", "")]
+    [InlineData("query getNotes { notes { id", "query", "")]
+    [InlineData("query getNotes { query getNote {\n}", "query", "")]
+    [InlineData("mutation{ saveNote { id } }", "mutation", "")]
+    [InlineData("mutation A{ saveNote { id } }", "mutation", "A")]
     public async Task ExtractContent_ValidQuery_UnpacksRequest(string query, string operationType, string operationName)
     {
         // Arrange

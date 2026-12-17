@@ -1,7 +1,6 @@
 #nullable enable
 
 using log4net.Util;
-using Sentry.Testing;
 
 namespace Sentry.Log4Net.Tests;
 

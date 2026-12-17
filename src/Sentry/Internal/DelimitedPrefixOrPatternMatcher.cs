@@ -1,5 +1,3 @@
-using System;
-
 namespace Sentry.Internal;
 
 internal class DelimitedPrefixOrPatternMatcher(char delimiter = '.', StringComparison comparison = StringComparison.OrdinalIgnoreCase)

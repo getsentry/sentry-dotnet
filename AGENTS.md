@@ -80,6 +80,9 @@ pwsh scripts/device-test.ps1 ios
 
 # Format code
 dotnet format Sentry.slnx --no-restore --exclude ./modules --exclude ./**/*OptionsSetup.cs --exclude ./test/Sentry.Tests/AttributeReaderTests.cs
+
+# Format PowerShell and shell scripts (Allman braces; needs shfmt)
+pwsh scripts/format-scripts.ps1
 ```
 
 ### Before you're done
@@ -100,6 +103,36 @@ touches public API, and commit it deliberately.
 
 For a full Release-mode build and test — what CI runs — use `./build.sh` (`./build.cmd` on
 Windows).
+
+### Review your change before marking the PR ready
+
+A green build and test run doesn't show that the tests would catch a regression, or that what you
+wrote about the change is true. Before marking a PR ready for review, review the diff against this
+list. Do it in a fresh session or subagent that has the repo and the PR description, but not the
+conversation that produced the change, so the review isn't anchored on that reasoning.
+
+1. **Prove each test can fail.** Break each behaviour the change adds (revert the fix, drop a guard,
+   swap an order) and check that a test fails. Drop tests that can't fail. Where the test host
+   differs from production (`TestServer` vs Kestrel, substitutes vs a real `Hub`, `WebHostBuilder`
+   vs the generic host), test on the real one. The Mutation Testing check only makes simple edits
+   to changed C# lines. It runs on Linux without the mobile targets, so it never mutates Android,
+   iOS or Mac Catalyst code, and it doesn't touch MSBuild targets or scripts.
+2. **Check every claim.** Run the sample a README describes, and read the code behind each doc
+   comment, changelog line and claim in the PR description. Write `cref`s without an ID prefix
+   such as `M:`, so the compiler checks them.
+3. **Treat request data as hostile.** Everything in an incoming request, including the DSN in an
+   envelope header, is attacker-controlled. Never let it pick an outbound scheme, host, port or
+   path, a file path, or a size.
+4. **Cover every platform the code compiles for.** Mac Catalyst also defines `__IOS__`, and macOS
+   doesn't define `__MOBILE__`. Android can start Direct Boot aware components before the first
+   unlock, when most of the app's folders can't be written, and the OS can clear cache folders at
+   any time.
+5. **Check the upgrade path.** If an app that upgrades without changing its configuration would
+   behave differently (a new default, data stored somewhere else, something sent or no longer
+   sent), describe it in a `### Changelog Entry` (see [Changelog](CONTRIBUTING.md#changelog)).
+6. **Check failure paths and shared state.** Ask what happens when an I/O call fails, hangs or runs
+   offline. Look for read-modify-write races between concurrent callers, and for allocations on
+   paths that run for every event, request or job.
 
 ## Boundaries
 
