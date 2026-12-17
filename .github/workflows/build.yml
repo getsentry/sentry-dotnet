@@ -295,7 +295,6 @@ jobs:
           name: coverage-${{ matrix.rid }}
           path: coverage/coverage.cobertura.xml
           if-no-files-found: error
-          retention-days: 1
 
       - name: Upload build and test outputs
         if: failure()
