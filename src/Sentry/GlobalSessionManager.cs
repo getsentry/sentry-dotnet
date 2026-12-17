@@ -423,6 +423,11 @@ internal class GlobalSessionManager : ISessionManager
                 return;
             }
 
+            if (session.IsMarkedAsPendingUnhandled)
+            {
+                return;
+            }
+
             session.MarkUnhandledException();
 
             var sessionUpdate = session.CreateUpdate(false, _clock.GetUtcNow());

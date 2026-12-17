@@ -166,6 +166,42 @@ public class RequestDecompressionMiddlewareTests : IDisposable
     }
 
     [Fact]
+    public async Task DecompressionError_AutoSessionTracking_SessionMarkedUnhandledNotEnded()
+    {
+        // Arrange
+        var worker = new FakeBackgroundWorker();
+        _fixture.UseFakeDecompressionProvider();
+        _fixture.ConfigureOptions = o =>
+        {
+            o.AutoSessionTracking = true;
+            o.BackgroundWorker = worker;
+        };
+        var client = _fixture.GetSut();
+
+        var content = new ByteArrayContent(CompressGzip("{\"Foo\":\"Bar\"}"));
+        content.Headers.Add("Content-Encoding", "gzip");
+
+        // Act
+        var act = () => client.PostAsync("/echo", content);
+
+        // Assert
+        await act.Should().ThrowAsync<InvalidDataException>();
+        SentrySdk.IsSessionActive.Should().BeTrue();
+
+        SentrySdk.EndSession();
+
+        worker.Envelopes
+            .SelectMany(e => e.Items)
+            .Select(i => i.Payload)
+            .OfType<JsonSerializable>()
+            .Select(p => p.Source)
+            .OfType<SessionUpdate>()
+            .Where(s => s.EndStatus != null)
+            .Should().ContainSingle()
+            .Which.EndStatus.Should().Be(SessionEndStatus.Unhandled);
+    }
+
+    [Fact]
     public async Task DataCollectionExcludesIncomingRequest_DecompressionMiddlewareNotAdded()
     {
         _fixture.UseFakeDecompressionProvider();
