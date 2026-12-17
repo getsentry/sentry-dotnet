@@ -579,6 +579,25 @@ public class GlobalSessionManagerTests
     }
 
     [Fact]
+    public void MarkSessionAsUnhandled_AlreadyMarked_DoesNotPersistAgain()
+    {
+        // Arrange
+        var sut = _fixture.GetSut();
+        sut.StartSession();
+        sut.MarkSessionAsUnhandled();
+        var persistCount = PersistCount();
+
+        // Act
+        sut.MarkSessionAsUnhandled();
+
+        // Assert
+        PersistCount().Should().Be(persistCount);
+
+        int PersistCount() =>
+            _fixture.Logger.Entries.Count(e => e.Message == "Persisting session (SID: '{0}') to a file.");
+    }
+
+    [Fact]
     public void MarkSessionAsUnhandled_NoActiveSession_LogsDebug()
     {
         // Arrange

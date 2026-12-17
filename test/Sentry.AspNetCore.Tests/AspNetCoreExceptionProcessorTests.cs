@@ -9,6 +9,7 @@ public class AspNetCoreExceptionProcessorTests
     {
         var @event = new SentryEvent();
         @event.Logger = "Microsoft.AspNetCore.Diagnostics.ExceptionHandlerMiddleware";
+        @event.SentryExceptions = [new SentryException()];
 
         _sut.Process(null!, @event);
 
@@ -17,6 +18,7 @@ public class AspNetCoreExceptionProcessorTests
             ex.Mechanism.Should().NotBeNull();
             ex.Mechanism.Type.Should().Be("ExceptionHandlerMiddleware");
             ex.Mechanism.Handled.Should().BeFalse();
+            ex.Mechanism.Terminal.Should().BeFalse();
         }
     }
 

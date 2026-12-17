@@ -81,6 +81,54 @@ public class HttpContextExtensionsTests
     }
 
     [Fact]
+    public void FinishSentryTransaction_ErrorWithRedirect_FinishesWithErrorStatus()
+    {
+        // Arrange
+        using var _ = SentrySdk.UseHub(new Hub(
+            new SentryOptions
+            {
+                Dsn = ValidDsn,
+                TracesSampleRate = 1.0
+            },
+            Substitute.For<ISentryClient>()
+        ));
+
+        var context = HttpContextBuilder.Build(302);
+        context.AddError(new Exception());
+
+        // Act
+        var transaction = context.StartSentryTransaction();
+        context.FinishSentryTransaction();
+
+        // Assert
+        transaction.Status.Should().Be(SpanStatus.InternalError);
+    }
+
+    [Fact]
+    public void FinishSentryTransaction_HttpExceptionWithRedirect_FinishesWithItsStatus()
+    {
+        // Arrange
+        using var _ = SentrySdk.UseHub(new Hub(
+            new SentryOptions
+            {
+                Dsn = ValidDsn,
+                TracesSampleRate = 1.0
+            },
+            Substitute.For<ISentryClient>()
+        ));
+
+        var context = HttpContextBuilder.Build(302);
+        context.AddError(new HttpException(404, "Not Found"));
+
+        // Act
+        var transaction = context.StartSentryTransaction();
+        context.FinishSentryTransaction();
+
+        // Assert
+        transaction.Status.Should().Be(SpanStatus.NotFound);
+    }
+
+    [Fact]
     public void StartSentryTransaction_SendDefaultPii_set_to_true_filters_cookies()
     {
         // Arrange

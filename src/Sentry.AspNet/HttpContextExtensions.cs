@@ -162,6 +162,20 @@ public static class HttpContextExtensions
 
         var statusCode = httpContext.Response.StatusCode;
         transaction.SetData(OtelSemanticConventions.AttributeHttpResponseStatusCode, statusCode);
-        transaction.Finish(SpanStatusConverter.FromHttpStatusCode(statusCode));
+        var status = SpanStatusConverter.FromHttpStatusCode(statusCode);
+        if (httpContext.Error is not { } error)
+        {
+            transaction.Finish(status);
+            return;
+        }
+
+        if (status == SpanStatus.Ok)
+        {
+            status = error is HttpException httpException
+                ? SpanStatusConverter.FromHttpStatusCode(httpException.GetHttpCode())
+                : SpanStatusConverter.FromException(error);
+        }
+
+        transaction.Finish(error, status);
     }
 }
