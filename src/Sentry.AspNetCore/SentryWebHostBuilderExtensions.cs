@@ -6,6 +6,7 @@ using Microsoft.Extensions.Logging.Configuration;
 using Microsoft.Extensions.Options;
 using Sentry;
 using Sentry.AspNetCore;
+using Sentry.AspNetCore.Tunnel;
 using Sentry.Ben.BlockingDetector;
 using Sentry.Extensions.Logging;
 
@@ -107,7 +108,8 @@ public static class SentryWebHostBuilderExtensions
         });
 
         _ = builder.ConfigureServices(c => _ =
-            c.AddTransient<IStartupFilter, SentryStartupFilter>()
+            c.AddTransient<IStartupFilter, SentryTunnelStartupFilter>()
+             .AddTransient<IStartupFilter, SentryStartupFilter>()
              .AddTransient<IStartupFilter, SentryTracingStartupFilter>()
              // Single listener/monitor per process (the listener is a global EventListener) - See #5378.
              .AddSingleton<IBlockingMonitor, BlockingMonitor>()

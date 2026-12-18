@@ -18,8 +18,8 @@ they show:
 - **Event processors**: `ExampleEventProcessor` adds data to every event, and `SpecialExceptionProcessor` runs only
   for `SpecialException`. Both are registered with dependency injection.
 - **User feedback**: a form that sends feedback, with an optional screenshot, using `SentrySdk.CaptureFeedback`.
-- **Tunneling**: `AddSentryTunneling` and `UseSentryTunneling` let a browser SDK send its events through this app,
-  past ad blockers.
+- **Tunneling**: `Tunnel.Enabled` lets a browser SDK initialized with `tunnel: true` send its events through this
+  app, past ad blockers.
 
 **See the [ASP.NET Core documentation](https://docs.sentry.io/platforms/dotnet/guides/aspnetcore/) for details on
 every option.**

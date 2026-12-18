@@ -23,7 +23,7 @@ public class IntegrationsTests : IDisposable
                 _httpMessageHandler = new MockHttpMessageHandler("{}", HttpStatusCode.OK);
                 _httpClient = new HttpClient(_httpMessageHandler);
                 var factory = Substitute.For<IHttpClientFactory>();
-                factory.CreateClient(Arg.Any<string>()).Returns(_httpClient);
+                factory.CreateClient("SentryTunnel").Returns(_httpClient);
                 s.AddSingleton(factory);
             })
             .Configure(app =>
@@ -70,9 +70,10 @@ public class IntegrationsTests : IDisposable
                 {"sid":"fda00e933162466c849962eaea0cfaff"}
                 """)
         };
-        await _host.GetTestClient().SendAsync(requestMessage);
+        var response = await _host.GetTestClient().SendAsync(requestMessage);
 
         Assert.Equal(0, _httpMessageHandler.NumberOfCalls);
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }
 
     [Fact]
@@ -85,9 +86,10 @@ public class IntegrationsTests : IDisposable
             {"type":"session"}
             {"sid":"fda00e933162466c849962eaea0cfaff"}
             """);
-        await _host.GetTestClient().SendAsync(requestMessage);
+        var response = await _host.GetTestClient().SendAsync(requestMessage);
 
         Assert.Equal(0, _httpMessageHandler.NumberOfCalls);
+        response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
 
     [Fact]
@@ -105,6 +107,47 @@ public class IntegrationsTests : IDisposable
         await _host.GetTestClient().SendAsync(requestMessage);
 
         Assert.Equal(1, _httpMessageHandler.NumberOfCalls);
+        _httpMessageHandler.LastRequest.RequestUri!.AbsoluteUri.Should()
+            .Be("https://sentry.mywebsite.com/api/1/envelope/?sentry_version=7&sentry_key=dns");
+    }
+
+    [Fact]
+    public async Task TunnelMiddleware_ListedHost_ForwardsOverHttpsWithoutPortOrPath()
+    {
+        var requestMessage = new HttpRequestMessage(new HttpMethod("POST"), "/tunnel")
+        {
+            Content = new StringContent(
+                """
+                {"dsn":"http://dns@sentry.mywebsite.com:9000/secret/admin#/1"}
+                {"type":"session"}
+                {"sid":"fda00e933162466c849962eaea0cfaff"}
+                """)
+        };
+        await _host.GetTestClient().SendAsync(requestMessage);
+
+        _httpMessageHandler.LastRequest.RequestUri!.AbsoluteUri.Should()
+            .Be("https://sentry.mywebsite.com/api/1/envelope/?sentry_version=7&sentry_key=dns");
+    }
+
+    [Theory]
+    [InlineData("http://dns@o1.ingest.sentry.io/1")]
+    [InlineData("https://dns@o1.ingest.sentry.io:8443/1")]
+    [InlineData("https://dns@o1.ingest.sentry.io/prefix/1")]
+    public async Task TunnelMiddleware_SentryHostNotListed_ForwardsOverHttpsWithoutPortOrPath(string dsn)
+    {
+        var requestMessage = new HttpRequestMessage(new HttpMethod("POST"), "/tunnel")
+        {
+            Content = new StringContent(
+                $$"""
+                  {"dsn":"{{dsn}}"}
+                  {"type":"session"}
+                  {"sid":"fda00e933162466c849962eaea0cfaff"}
+                  """)
+        };
+        await _host.GetTestClient().SendAsync(requestMessage);
+
+        _httpMessageHandler.LastRequest.RequestUri!.AbsoluteUri.Should()
+            .Be("https://o1.ingest.sentry.io/api/1/envelope/?sentry_version=7&sentry_key=dns");
     }
 
     [Fact]
