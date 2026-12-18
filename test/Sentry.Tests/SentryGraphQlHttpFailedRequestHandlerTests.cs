@@ -146,6 +146,33 @@ public class SentryGraphQlHttpFailedRequestHandlerTests
         hub.DidNotReceive().CaptureEvent(Arg.Any<SentryEvent>(), Arg.Any<Scope>(), Arg.Any<SentryHint>());
     }
 
+    [Fact]
+    public void HandleResponse_UnreadableBody_DontCapture()
+    {
+        var hub = Substitute.For<IHub>();
+        var sut = new SentryGraphQLHttpFailedRequestHandler(hub, new SentryOptions { CaptureFailedRequests = true });
+        var response = new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new UnreadableContent(),
+            RequestMessage = SentryGraphQlTestHelpers.GetRequestQuery(ValidQuery)
+        };
+
+        sut.HandleResponse(response);
+
+        hub.DidNotReceive().CaptureEvent(Arg.Any<SentryEvent>(), Arg.Any<Scope>(), Arg.Any<SentryHint>());
+    }
+
+    private class UnreadableContent : HttpContent
+    {
+        protected override Task SerializeToStreamAsync(Stream stream, TransportContext context) => throw new IOException();
+
+        protected override bool TryComputeLength(out long length)
+        {
+            length = 0;
+            return false;
+        }
+    }
+
     [Theory]
     [InlineData(HttpStatusCode.BadGateway, "<html><body>Bad Gateway</body></html>")]
     [InlineData(HttpStatusCode.InternalServerError, "")]
