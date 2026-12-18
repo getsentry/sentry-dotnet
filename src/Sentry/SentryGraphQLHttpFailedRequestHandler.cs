@@ -35,7 +35,7 @@ internal class SentryGraphQLHttpFailedRequestHandler : SentryFailedRequestHandle
         }
         catch (Exception exception)
         {
-            exception.SetSentryMechanism(MechanismType, "GraphQL Failed Request Handler", false);
+            exception.SetSentryMechanism(MechanismType, "GraphQL Failed Request Handler");
 
             var @event = new SentryEvent(exception);
             var hint = new SentryHint(HintTypes.HttpResponseMessage, response);

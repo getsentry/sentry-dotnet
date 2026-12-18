@@ -559,8 +559,8 @@ public class SentryGraphQlHttpFailedRequestHandlerTests
             @event.Should().NotBeNull();
 
             // Ensure the mechanism is set
-            @event.Exception?.Data[Mechanism.MechanismKey].Should().Be(SentryGraphQLHttpFailedRequestHandler.MechanismType);
-            @event.Exception?.Data[Mechanism.HandledKey].Should().Be(false);
+            @event.Exception!.Data[Mechanism.MechanismKey].Should().Be(SentryGraphQLHttpFailedRequestHandler.MechanismType);
+            @event.Exception!.Data[Mechanism.DescriptionKey].Should().Be("GraphQL Failed Request Handler");
 
             // Ensure the request properties are captured
             @event.Request.Method.Should().Be(HttpMethod.Post.ToString());
@@ -741,4 +741,47 @@ public class SentryGraphQlHttpFailedRequestHandlerTests
             hint.Items[HintTypes.HttpResponseMessage].Should().Be(response);
         }
     }
+
+    [Fact]
+    public void HandleResponse_GraphQLError_RecordsErrorWithoutEndingSessionOrTransaction()
+    {
+        var options = new SentryOptions
+        {
+            Dsn = ValidDsn,
+            Release = "release",
+            TracesSampleRate = 1.0,
+            AutoSessionTracking = false,
+            CacheDirectoryPath = null
+        };
+        var envelopes = new List<Envelope>();
+        var worker = Substitute.For<IBackgroundWorker>();
+        worker.EnqueueEnvelope(Arg.Do<Envelope>(envelopes.Add)).Returns(true);
+        var sessionManager = new GlobalSessionManager(options);
+        using var hub = new Hub(options, new SentryClient(options, worker, sessionManager: sessionManager), sessionManager);
+        hub.StartSession();
+        var transaction = hub.StartTransaction("test", "operation");
+        hub.ConfigureScope(scope => scope.Transaction = transaction);
+
+        var response = new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent("""{"errors":[{"message":"Bad query"}],"data":null}"""),
+            RequestMessage = SentryGraphQlTestHelpers.GetRequestQuery(ValidQuery)
+        };
+
+        new SentryGraphQLHttpFailedRequestHandler(hub, options).HandleResponse(response);
+
+        var eventEnvelope = envelopes.Should().ContainSingle(e => PayloadsOf(e).OfType<SentryEvent>().Any()).Which;
+        var @event = PayloadsOf(eventEnvelope).OfType<SentryEvent>().Single();
+        var sessionUpdate = PayloadsOf(eventEnvelope).OfType<SessionUpdate>().Should().ContainSingle().Which;
+        using (new AssertionScope())
+        {
+            @event.SentryExceptions.Should().ContainSingle().Which.Mechanism!.Handled.Should().BeTrue();
+            sessionUpdate.EndStatus.Should().BeNull();
+            sessionUpdate.ErrorCount.Should().Be(1);
+            transaction.IsFinished.Should().BeFalse();
+        }
+    }
+
+    private static IEnumerable<object> PayloadsOf(Envelope envelope) =>
+        envelope.Items.Select(i => i.Payload).OfType<JsonSerializable>().Select(p => p.Source);
 }
