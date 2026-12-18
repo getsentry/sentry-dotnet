@@ -27,6 +27,12 @@ runs:
       shell: bash
       run: ${{ runner.os == 'macOS' && 'brew install ninja' || runner.os == 'Windows' && 'choco install ninja' || 'sudo apt-get update && sudo apt-get install ninja-build' }}
 
+    # Unlike the other images, Windows ARM64 doesn't set ANDROID_NDK, so install the version they default to
+    - name: Install Android NDK
+      if: ${{ steps.cache-c.outputs.cache-hit != 'true' && runner.os == 'Windows' && runner.arch == 'ARM64' }}
+      shell: cmd
+      run: sdkmanager --install "ndk;27.3.13750724"
+
     - name: Build C Project
       if: ${{ steps.cache-c.outputs.cache-hit != 'true' && (runner.os == 'Linux' || runner.os == 'macOS') }}
       shell: bash
