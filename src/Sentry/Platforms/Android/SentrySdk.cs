@@ -278,6 +278,7 @@ public static partial class SentrySdk
         if (!e.Handled)
         {
             description += " The application likely crashed as a result of this exception.";
+            CurrentOptions?.StartupCrashMarker.WriteIfStartupCrash();
         }
 
         e.Exception.SetSentryMechanism("UnhandledExceptionRaiser", description, e.Handled);

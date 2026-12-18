@@ -2967,6 +2967,61 @@ public partial class HubTests : IDisposable
     }
 
     [Fact]
+    public void Ctor_IntegrationCrashesWhenRegistered_IsStartupCrash()
+    {
+        // Arrange
+        _fixture.Options.CacheDirectoryPath = "/cache";
+        _fixture.Options.FileSystem = new FakeFileSystem();
+        var integration = Substitute.For<ISdkIntegration>();
+        integration
+            .When(x => x.Register(Arg.Any<IHub>(), Arg.Any<SentryOptions>()))
+            .Do(callInfo => callInfo.Arg<SentryOptions>().StartupCrashMarker.WriteIfStartupCrash());
+        _fixture.Options.AddIntegration(integration);
+
+        // Act
+        using var hub = _fixture.GetSut();
+
+        // Assert
+        _fixture.Options.StartupCrashMarker.TryClear().Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task Ctor_WaitingForStartupCrashToBeSent_DetectionHasNotStarted()
+    {
+        // Arrange
+        _fixture.Options.CacheDirectoryPath = "/cache";
+        _fixture.Options.FileSystem = new FakeFileSystem();
+        _fixture.Options.DisableAppDomainProcessExitFlush();
+
+        await using (var previousTransport = CachingTransport.Create(Substitute.For<ITransport>(), _fixture.Options, startWorker: false))
+        {
+            using var envelope = Envelope.FromEvent(new SentryEvent());
+            await previousTransport.SendEnvelopeAsync(envelope);
+        }
+        var crashedOptions = new SentryOptions
+        {
+            Dsn = _fixture.Options.Dsn,
+            CacheDirectoryPath = _fixture.Options.CacheDirectoryPath,
+            FileSystem = _fixture.Options.FileSystem
+        };
+        crashedOptions.StartupCrashMarker.StartDetection();
+        crashedOptions.StartupCrashMarker.WriteIfStartupCrash();
+
+        var transport = Substitute.For<ITransport>();
+        transport
+            .When(x => x.SendEnvelopeAsync(Arg.Any<Envelope>(), Arg.Any<CancellationToken>()))
+            .Do(_ => _fixture.Options.StartupCrashMarker.WriteIfStartupCrash());
+        _fixture.Options.Transport = transport;
+
+        // Act
+        using var hub = new Hub(_fixture.Options);
+
+        // Assert
+        await transport.Received(1).SendEnvelopeAsync(Arg.Any<Envelope>(), Arg.Any<CancellationToken>());
+        _fixture.Options.StartupCrashMarker.TryClear().Should().BeFalse();
+    }
+
+    [Fact]
     public void Dispose_IntegrationsWithCleanup_CleanupCalled()
     {
         // Arrange

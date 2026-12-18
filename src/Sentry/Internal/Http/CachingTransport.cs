@@ -19,6 +19,8 @@ internal class CachingTransport : ITransport, IDisposable
     private const string EnvelopeFileExt = "envelope";
     private const string ProcessingFolder = "__processing";
 
+    internal static readonly TimeSpan StartupCrashFlushDuration = TimeSpan.FromSeconds(5);
+
     private readonly ITransport _innerTransport;
     private readonly SentryOptions _options;
     private readonly bool _failStorage;
@@ -56,10 +58,11 @@ internal class CachingTransport : ITransport, IDisposable
 
     public static CachingTransport Create(ITransport innerTransport, SentryOptions options,
         bool startWorker = true,
-        bool failStorage = false)
+        bool failStorage = false,
+        Func<TimeSpan, CancellationToken, bool>? waitForCacheFlush = null)
     {
         var transport = new CachingTransport(innerTransport, options, failStorage);
-        transport.Initialize(startWorker);
+        transport.Initialize(startWorker, waitForCacheFlush);
         return transport;
     }
 
@@ -85,7 +88,7 @@ internal class CachingTransport : ITransport, IDisposable
         _processingDirectoryPath = Path.Combine(_isolatedCacheDirectoryPath, ProcessingFolder);
     }
 
-    private void Initialize(bool startWorker)
+    private void Initialize(bool startWorker, Func<TimeSpan, CancellationToken, bool>? waitForCacheFlush)
     {
         // Restore any abandoned files from a previous session
         MoveUnprocessedFilesBackToCache();
@@ -105,10 +108,10 @@ internal class CachingTransport : ITransport, IDisposable
             _worker = Task.CompletedTask;
         }
 
-        // Wait for init timeout, if configured.  (Can't do this without a worker.)
-        if (startWorker && _options.InitCacheFlushTimeout > TimeSpan.Zero)
+        // Wait for a startup crash to be sent, or the app may crash again first.  (Can't do this without a worker.)
+        if (startWorker && _options.StartupCrashMarker.TryClear())
         {
-            _options.LogDebug("Blocking initialization to flush the cache.");
+            _options.LogDebug("The app crashed right after the last init. Blocking initialization to flush the cache.");
 
             try
             {
@@ -118,7 +121,8 @@ internal class CachingTransport : ITransport, IDisposable
 
                 // This will complete either when the first round of processing is done, fails or
                 // pauses because the network is offline, or on timeout, whichever comes first.
-                var completed = _initCacheResetEvent!.Wait(_options.InitCacheFlushTimeout, _workerCts.Token);
+                var waitForFlush = waitForCacheFlush ?? _initCacheResetEvent!.Wait;
+                var completed = waitForFlush(StartupCrashFlushDuration, _workerCts.Token);
                 if (completed)
                 {
                     _options.LogDebug("No longer waiting for the cache to flush. Resuming initialization.");
@@ -126,7 +130,7 @@ internal class CachingTransport : ITransport, IDisposable
                 else
                 {
                     _options.LogDebug(
-                        $"InitCacheFlushTimeout of {_options.InitCacheFlushTimeout} reached. " +
+                        $"The cache didn't flush within {StartupCrashFlushDuration}. " +
                         "Resuming initialization. Cache will continue flushing in the background.");
                 }
             }
@@ -272,7 +276,7 @@ internal class CachingTransport : ITransport, IDisposable
         await _processingSignal.WaitAsync(cancellation).ConfigureAwait(false);
         try
         {
-            // Signal that we can start waiting for _options.InitCacheFlushTimeout
+            // Signal that we can start waiting for StartupCrashFlushDuration
             _preInitCacheResetEvent?.Set();
 
             // Make sure no files got stuck in the processing directory
@@ -294,7 +298,7 @@ internal class CachingTransport : ITransport, IDisposable
             // Release the signal so the next pass or another thread can enter
             _processingSignal.Release();
 
-            // Signal that we can continue with initialization, if we're using _options.InitCacheFlushTimeout.
+            // Signal that we can continue with initialization, if it's waiting for a startup crash to be sent.
             // A failed pass isn't retried until another envelope is stored, so there's nothing left to wait for.
             _initCacheResetEvent?.Set();
         }
