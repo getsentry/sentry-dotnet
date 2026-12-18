@@ -58,10 +58,11 @@ internal class CachingTransport : ITransport, IDisposable
 
     public static CachingTransport Create(ITransport innerTransport, SentryOptions options,
         bool startWorker = true,
-        bool failStorage = false)
+        bool failStorage = false,
+        Func<TimeSpan, CancellationToken, bool>? waitForCacheFlush = null)
     {
         var transport = new CachingTransport(innerTransport, options, failStorage);
-        transport.Initialize(startWorker);
+        transport.Initialize(startWorker, waitForCacheFlush);
         return transport;
     }
 
@@ -87,7 +88,7 @@ internal class CachingTransport : ITransport, IDisposable
         _processingDirectoryPath = Path.Combine(_isolatedCacheDirectoryPath, ProcessingFolder);
     }
 
-    private void Initialize(bool startWorker)
+    private void Initialize(bool startWorker, Func<TimeSpan, CancellationToken, bool>? waitForCacheFlush)
     {
         // Restore any abandoned files from a previous session
         MoveUnprocessedFilesBackToCache();
@@ -120,7 +121,8 @@ internal class CachingTransport : ITransport, IDisposable
 
                 // This will complete either when the first round of processing is done, fails or
                 // pauses because the network is offline, or on timeout, whichever comes first.
-                var completed = _initCacheResetEvent!.Wait(StartupCrashFlushDuration, _workerCts.Token);
+                var waitForFlush = waitForCacheFlush ?? _initCacheResetEvent!.Wait;
+                var completed = waitForFlush(StartupCrashFlushDuration, _workerCts.Token);
                 if (completed)
                 {
                     _options.LogDebug("No longer waiting for the cache to flush. Resuming initialization.");

@@ -721,23 +721,34 @@ public class CachingTransportTests : IDisposable
     }
 
     [Fact]
-    public async Task Create_SendingStartupCrashTakesTooLong_WaitsForFiveSeconds()
+    public async Task Create_SendingStartupCrashTakesTooLong_WaitsAtMostFiveSeconds()
     {
         // Arrange
         await CacheEnvelopeFromPreviousSessionAsync();
         CrashOnStartup();
-        _options.InitCacheFlushTimeout = TimeSpan.FromMilliseconds(1);
+        _options.InitCacheFlushTimeout = TimeSpan.FromSeconds(30);
 
-        using var sendingCompleted = new CancellationTokenSource();
+        using var sendingStarted = new ManualResetEventSlim();
+        using var sendingCompleted = new CancellationTokenSource(TimeSpan.FromSeconds(10));
         var innerTransport = GetTransportSendingUntil(sendingCompleted.Token);
+        innerTransport
+            .When(x => x.SendEnvelopeAsync(Arg.Any<Envelope>(), Arg.Any<CancellationToken>()))
+            .Do(_ => sendingStarted.Set());
+
+        TimeSpan? waitedAtMost = null;
+        bool TimeOutWhileSending(TimeSpan timeout, CancellationToken _)
+        {
+            waitedAtMost = timeout;
+            sendingStarted.Wait(sendingCompleted.Token);
+            return false;
+        }
 
         // Act
-        var stopwatch = Stopwatch.StartNew();
-        await using var transport = CachingTransport.Create(innerTransport, _options);
-        stopwatch.Stop();
+        await using var transport = CachingTransport.Create(innerTransport, _options,
+            waitForCacheFlush: TimeOutWhileSending);
 
         // Assert
-        stopwatch.Elapsed.Should().BeGreaterThan(TimeSpan.FromSeconds(4.5)).And.BeLessThan(TimeSpan.FromSeconds(7));
+        waitedAtMost.Should().Be(TimeSpan.FromSeconds(5));
 
         // The cache is still flushed in the background
         sendingCompleted.Cancel();
