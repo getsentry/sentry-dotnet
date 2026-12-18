@@ -18,6 +18,7 @@
       "src\\Sentry.Hangfire\\Sentry.Hangfire.csproj",
       "src\\Sentry.Log4Net\\Sentry.Log4Net.csproj",
       "src\\Sentry.Maui.CommunityToolkit.Mvvm\\Sentry.Maui.CommunityToolkit.Mvvm.csproj",
+      "src\\Sentry.Maui.Linux\\Sentry.Maui.Linux.csproj",
       "src\\Sentry.Maui\\Sentry.Maui.csproj",
       "src\\Sentry.NLog\\Sentry.NLog.csproj",
       "src\\Sentry.OpenTelemetry.Exporter\\Sentry.OpenTelemetry.Exporter.csproj",
