@@ -19,14 +19,12 @@ internal sealed class MemoryMonitor : IDisposable
     private readonly SentryOptions _options;
     private readonly HeapDumpOptions _dumpOptions;
 
-    private readonly CancellationTokenSource _cancellationTokenSource = new();
+    private readonly GarbageCollectionMonitor _monitor;
 
     private readonly Action _onCaptureDump; // Just for testing purposes
     private readonly Action<string> _onDumpCollected;
 
-    private Task? _monitorTask;
-
-    public MemoryMonitor(SentryOptions options, Action<string> onDumpCollected, Action? onCaptureDump = null, IGCImplementation? gc = null)
+    public MemoryMonitor(SentryOptions options, Action<string> onDumpCollected, Action? onCaptureDump = null, GarbageCollectionMonitor? monitor = null)
     {
         if (options.HeapDumpOptions is null)
         {
@@ -38,16 +36,9 @@ internal sealed class MemoryMonitor : IDisposable
         _onDumpCollected = onDumpCollected;
         _onCaptureDump = onCaptureDump ?? CaptureMemoryDump;
 
-        gc ??= new SystemGCImplementation();
-        _totalMemory = gc.TotalAvailableMemoryBytes;
-
-        // Since we're not awaiting the task, the continuation will happen elsewhere but that's OK - all we care about
-        // is that any exceptions get logged as soon as possible.
-        _monitorTask = GarbageCollectionMonitor.Start(CheckMemoryUsage, _cancellationTokenSource.Token, gc)
-            .ContinueWith(
-                t => _options.LogError(t.Exception!, "Garbage collection monitor failed"),
-                TaskContinuationOptions.OnlyOnFaulted // guarantees that the exception is not null
-            );
+        _monitor = monitor ?? GarbageCollectionMonitor.Shared;
+        _totalMemory = _monitor.TotalAvailableMemoryBytes;
+        _monitor.Subscribe(this);
     }
 
     internal void CheckMemoryUsage()
@@ -180,24 +171,9 @@ internal sealed class MemoryMonitor : IDisposable
         }
     }
 
-    public void Dispose()
-    {
-        // Important no exceptions can be thrown from this method as it's called when disposing the Hub
-        try
-        {
-            _cancellationTokenSource.Cancel();
-            _monitorTask?.Wait(500); // This should complete very quickly (possibly before we even wait)
-        }
-        catch (AggregateException ex) when (ex.InnerExceptions.All(e => e is OperationCanceledException))
-        {
-            // Ignore expected cancellation during shutdown.
-        }
-        catch (Exception e)
-        {
-            _options.LogError(e, "Error waiting for GarbageCollectionMonitor task to complete");
-        }
-        _cancellationTokenSource.Dispose();
-    }
+    internal void LogError(Exception error, string message) => _options.LogError(error, message);
+
+    public void Dispose() => _monitor.Unsubscribe(this);
 }
 
 #endif
