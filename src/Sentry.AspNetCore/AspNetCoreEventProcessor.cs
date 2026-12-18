@@ -8,7 +8,7 @@ internal class AspNetCoreEventProcessor(IOptions<SentryAspNetCoreOptions> option
 {
     public SentryEvent Process(SentryEvent @event)
     {
-        if (@event.ServerName is null && options.Value.AttachServerName)
+        if (@event.ServerName is null && options.Value.DataCollectionResolver.HostName)
         {
             @event.ServerName = Environment.MachineName;
         }

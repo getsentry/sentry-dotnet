@@ -5,7 +5,8 @@ namespace Sentry;
 /// </summary>
 /// <remarks>
 /// Every category starts at the default from the data collection spec, which collects it - including user identity
-/// and HTTP bodies - with sensitive keys filtered out. Restrict an individual category by setting it.
+/// and HTTP bodies - with sensitive keys filtered out. The exception is <see cref="HostName"/> in apps that run on a
+/// user's device. Restrict an individual category by setting it.
 /// <para>
 /// This only gates data the SDK gathers by itself. Data you provide explicitly - a <see cref="SentryUser"/> set on
 /// the scope, tags, or anything added in <see cref="SentryOptions.SetBeforeSend(System.Func{SentryEvent, SentryHint, SentryEvent})"/>
@@ -69,6 +70,22 @@ public class DataCollectionOptions
     /// How generative AI prompt and completion content is collected.
     /// </summary>
     public GenAIOptions GenAI { get; } = new();
+
+    /// <summary>
+    /// Whether to send <see cref="System.Environment.MachineName"/> as the server name on events, including the
+    /// <c>SERVER_NAME</c> request variable in ASP.NET Core, and as <c>server.address</c> on logs and metrics.
+    /// A <see cref="SentryOptions.ServerName"/> you set is always sent.
+    /// </summary>
+    /// <remarks>
+    /// Defaults to <c>false</c> on Android, iOS and Mac Catalyst, and in MAUI and Blazor WebAssembly apps, which run
+    /// on a user's device. Defaults to <c>true</c> elsewhere.
+    /// <para>
+    /// Until <see cref="SentryOptions.ConfigureDataCollection()"/> is called, the machine name also needs
+    /// <c>SendDefaultPii</c>, except on ASP.NET Core events and ASP.NET request events. Where the default is
+    /// <c>false</c>, it isn't sent either way.
+    /// </para>
+    /// </remarks>
+    public bool HostName { get; set; } = true;
 
     /// <summary>
     /// How request and response headers are collected.

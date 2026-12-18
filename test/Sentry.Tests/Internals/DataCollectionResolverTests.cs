@@ -133,16 +133,48 @@ public class DataCollectionResolverTests
     [InlineData(true, false, true, true)]
     [InlineData(false, true, false, false)]
     [InlineData(false, false, true, false)]
-    public void AttachServerNameWithLegacyPiiGate_RequiresSendDefaultPiiOrDataCollection(
-        bool attachServerName, bool sendDefaultPii, bool configureDataCollection, bool expected)
+    public void HostNameWithLegacyPiiGate_RequiresSendDefaultPiiOrDataCollection(
+        bool hostNameDefault, bool sendDefaultPii, bool configureDataCollection, bool expected)
     {
-        var options = new SentryOptions { AttachServerName = attachServerName, SendDefaultPii = sendDefaultPii };
+        var options = new SentryOptions { HostNameDefault = hostNameDefault, SendDefaultPii = sendDefaultPii };
         if (configureDataCollection)
         {
             options.ConfigureDataCollection();
         }
 
-        Resolver(options).AttachServerNameWithLegacyPiiGate.Should().Be(expected);
+        Resolver(options).HostNameWithLegacyPiiGate.Should().Be(expected);
+    }
+
+    [Theory]
+    [InlineData(true, false, true)]
+    [InlineData(true, true, true)]
+    [InlineData(false, false, false)]
+    [InlineData(false, true, false)]
+    public void HostName_FollowsDefaultWithoutSendDefaultPii(
+        bool hostNameDefault, bool configureDataCollection, bool expected)
+    {
+        var options = new SentryOptions { HostNameDefault = hostNameDefault };
+        if (configureDataCollection)
+        {
+            options.ConfigureDataCollection();
+        }
+
+        Resolver(options).HostName.Should().Be(expected);
+    }
+
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public void HostName_SetByUser_OverridesDefaultAndSendDefaultPii(bool hostNameDefault, bool hostName)
+    {
+        var options = new SentryOptions { HostNameDefault = hostNameDefault, SendDefaultPii = !hostName };
+        options.ConfigureDataCollection(dataCollection => dataCollection.HostName = hostName);
+
+        using (new AssertionScope())
+        {
+            Resolver(options).HostName.Should().Be(hostName);
+            Resolver(options).HostNameWithLegacyPiiGate.Should().Be(hostName);
+        }
     }
 
     [Fact]

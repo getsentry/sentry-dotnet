@@ -22,6 +22,7 @@ public class SentryMauiOptions : SentryHostOptions
         AutoSessionTracking = true;
         DetectStartupTime = StartupTimeDetectionMode.Fast;
         IsEnvironmentUser = false;
+        HostNameDefault = false;
         SetSdk(Constants.SdkName, typeof(SentryMauiOptions).Assembly.GetNameAndVersion());
 #if !PLATFORM_NEUTRAL
         CacheDirectoryPath = Microsoft.Maui.Storage.FileSystem.CacheDirectory;

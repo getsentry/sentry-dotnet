@@ -14,7 +14,6 @@ internal partial class BindableSentryOptions
     public bool? SendDefaultPii { get; set; }
     public bool? IsEnvironmentUser { get; set; }
     public string? ServerName { get; set; }
-    public bool? AttachServerName { get; set; }
     public bool? AttachStacktrace { get; set; }
     public int? MaxBreadcrumbs { get; set; }
     public float? SampleRate { get; set; }
@@ -70,7 +69,6 @@ internal partial class BindableSentryOptions
 #pragma warning restore CS0618
         options.IsEnvironmentUser = IsEnvironmentUser ?? options.IsEnvironmentUser;
         options.ServerName = ServerName ?? options.ServerName;
-        options.AttachServerName = AttachServerName ?? options.AttachServerName;
         options.AttachStacktrace = AttachStacktrace ?? options.AttachStacktrace;
         options.MaxBreadcrumbs = MaxBreadcrumbs ?? options.MaxBreadcrumbs;
         options.SampleRate = SampleRate ?? options.SampleRate;
@@ -116,8 +114,7 @@ internal partial class BindableSentryOptions
         options.SpotlightUrl = SpotlightUrl ?? options.SpotlightUrl;
         if (DataCollection is not null)
         {
-            options.DataCollection ??= new Sentry.DataCollectionOptions();
-            DataCollection.ApplyTo(options.DataCollection);
+            DataCollection.ApplyTo(options.GetOrCreateDataCollection());
         }
 
 #if ANDROID

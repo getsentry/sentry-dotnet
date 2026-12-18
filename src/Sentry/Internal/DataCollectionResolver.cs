@@ -69,12 +69,13 @@ internal sealed class DataCollectionResolver(SentryOptions options)
     /// </summary>
     public bool RedactUrlCredentialsWithLegacyPiiGate => Configured is null && !SendDefaultPii;
 
+    public bool HostName => Configured?.HostName ?? options.HostNameDefault;
+
     /// <summary>
     /// Temporary bridge for call sites that only sent the machine name with <c>SendDefaultPii</c>; remove with it, see
     /// https://github.com/getsentry/sentry-dotnet/issues/5439
     /// </summary>
-    public bool AttachServerNameWithLegacyPiiGate =>
-        options.AttachServerName && (Configured is not null || SendDefaultPii);
+    public bool HostNameWithLegacyPiiGate => Configured?.HostName ?? (options.HostNameDefault && SendDefaultPii);
 
     public bool IncomingRequestBody => CollectsBody(HttpBodyTypes.IncomingRequest, legacyFallback: true);
 
