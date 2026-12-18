@@ -171,7 +171,7 @@ internal sealed class MemoryMonitor : IDisposable
         }
     }
 
-    internal void LogError(Exception error) => _options.LogError(error, "Garbage collection monitor failed");
+    internal void LogError(Exception error, string message) => _options.LogError(error, message);
 
     public void Dispose() => _monitor.Unsubscribe(this);
 }

@@ -41,7 +41,8 @@ public class MemoryMonitorTests
         public readonly SemaphoreSlim Registered = new(0);
         public readonly SemaphoreSlim Approach = new(0);
         public readonly SemaphoreSlim Cancelling = new(0);
-        public readonly ManualResetEventSlim AllowCancel = new(true);
+        public readonly SemaphoreSlim CancelPermits = new(0);
+        public volatile bool HoldCancels;
         public int Registrations;
 
         public void RegisterForFullGCNotification(int maxGenerationThreshold, int largeObjectHeapThreshold)
@@ -58,7 +59,10 @@ public class MemoryMonitorTests
         public void CancelFullGCNotification()
         {
             Cancelling.Release();
-            AllowCancel.Wait(TimeSpan.FromSeconds(10));
+            if (HoldCancels)
+            {
+                CancelPermits.Wait(TimeSpan.FromSeconds(10));
+            }
         }
     }
 
@@ -85,37 +89,38 @@ public class MemoryMonitorTests
     }
 
     [Fact]
-    public async Task Restart_WaitsForBlockedCancellationWithoutBlockingDispose()
+    public async Task Restart_WaitsForEveryCancellationWithoutBlockingDispose()
     {
         var gc = new TestGC();
         _fixture.GCImplementation = gc;
         _fixture.Options.EnableHeapDumps(AlwaysTrigger);
         var first = _fixture.GetSut();
         (await gc.Registered.WaitAsync(TimeSpan.FromSeconds(5))).Should().BeTrue();
-        gc.AllowCancel.Reset();
-        var disposing = Task.Run(first.Dispose);
+        gc.HoldCancels = true;
+        await Task.Run(first.Dispose).WaitAsync(TimeSpan.FromSeconds(5));
         var captured = new SemaphoreSlim(0);
         _fixture.OnCaptureDump = () => captured.Release();
-        MemoryMonitor second = null;
+        using var second = _fixture.GetSut();
         try
         {
-            (await gc.Cancelling.WaitAsync(TimeSpan.FromSeconds(5))).Should().BeTrue();
-            second = _fixture.GetSut();
-            (await gc.Registered.WaitAsync(TimeSpan.FromMilliseconds(200))).Should().BeFalse();
-            gc.Registrations.Should().Be(1);
-            await disposing.WaitAsync(TimeSpan.FromSeconds(5));
+            // The token's callback cancels first, then the old loop's finally. The next loop must wait for both.
+            for (var i = 0; i < 2; i++)
+            {
+                (await gc.Cancelling.WaitAsync(TimeSpan.FromSeconds(5))).Should().BeTrue();
+                (await gc.Registered.WaitAsync(TimeSpan.FromMilliseconds(200))).Should().BeFalse();
+                gc.CancelPermits.Release();
+            }
         }
         finally
         {
-            gc.AllowCancel.Set();
+            gc.HoldCancels = false;
+            gc.CancelPermits.Release(2);
         }
 
-        using (second)
-        {
-            (await gc.Registered.WaitAsync(TimeSpan.FromSeconds(5))).Should().BeTrue();
-            gc.Approach.Release();
-            (await captured.WaitAsync(TimeSpan.FromSeconds(5))).Should().BeTrue();
-        }
+        (await gc.Registered.WaitAsync(TimeSpan.FromSeconds(5))).Should().BeTrue();
+        gc.Registrations.Should().Be(2);
+        gc.Approach.Release();
+        (await captured.WaitAsync(TimeSpan.FromSeconds(5))).Should().BeTrue();
     }
 
     [Fact]
@@ -137,7 +142,8 @@ public class MemoryMonitorTests
         gc.Approach.Release(2);
         (await captured.WaitAsync(TimeSpan.FromSeconds(5))).Should().BeTrue();
         (await captured.WaitAsync(TimeSpan.FromSeconds(5))).Should().BeTrue();
-        logger.Received(2).Log(SentryLevel.Error, Arg.Any<string>(), failure, Arg.Any<object[]>());
+        logger.Received(2).Log(SentryLevel.Error, "Failed to check memory usage for an automatic heap dump", failure,
+            Arg.Any<object[]>());
     }
 
     private sealed class FailingGC : IGCImplementation
@@ -166,9 +172,57 @@ public class MemoryMonitorTests
         using var sut = _fixture.GetSut();
         var logged = new SemaphoreSlim(0);
         _fixture.Options.DiagnosticLogger!
-            .When(x => x.Log(SentryLevel.Error, Arg.Any<string>(), gc.Failure, Arg.Any<object[]>()))
+            .When(x => x.Log(SentryLevel.Error, "Garbage collection monitor failed", gc.Failure, Arg.Any<object[]>()))
             .Do(_ => logged.Release());
         gc.AllowFailure.Release();
+        (await logged.WaitAsync(TimeSpan.FromSeconds(5))).Should().BeTrue();
+    }
+
+    private sealed class FailingCancelGC : IGCImplementation
+    {
+        public long TotalAvailableMemoryBytes => 1024 * 1024 * 1024;
+        public readonly InvalidOperationException Failure = new();
+        public readonly SemaphoreSlim Registered = new(0);
+
+        public void RegisterForFullGCNotification(int maxGenerationThreshold, int largeObjectHeapThreshold) =>
+            Registered.Release();
+
+        private int _cancels;
+
+        public GCNotificationStatus WaitForFullGCApproach(TimeSpan timeout)
+        {
+            Thread.Sleep(10);
+            return GCNotificationStatus.Timeout;
+        }
+
+        public GCNotificationStatus WaitForFullGCComplete(TimeSpan timeout) => GCNotificationStatus.Timeout;
+
+        // The token's callback cancels first and succeeds; the loop's own cancel in its finally fails.
+        public void CancelFullGCNotification()
+        {
+            if (Interlocked.Increment(ref _cancels) > 1)
+            {
+                throw Failure;
+            }
+        }
+    }
+
+    [Fact]
+    public async Task ShutdownFailure_LogsWhenStopping()
+    {
+        var gc = new FailingCancelGC();
+        _fixture.GCImplementation = gc;
+        _fixture.Options.EnableHeapDumps(AlwaysTrigger);
+        var sut = _fixture.GetSut();
+        (await gc.Registered.WaitAsync(TimeSpan.FromSeconds(5))).Should().BeTrue();
+        var logged = new SemaphoreSlim(0);
+        _fixture.Options.DiagnosticLogger!
+            .When(x => x.Log(SentryLevel.Error, "Failed to stop the garbage collection monitor",
+                Arg.Is<Exception>(e => e is AggregateException &&
+                    ((AggregateException)e).Flatten().InnerExceptions.Contains(gc.Failure)),
+                Arg.Any<object[]>()))
+            .Do(_ => logged.Release());
+        sut.Dispose();
         (await logged.WaitAsync(TimeSpan.FromSeconds(5))).Should().BeTrue();
     }
 

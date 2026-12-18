@@ -52,7 +52,7 @@ internal sealed class GarbageCollectionMonitor
                 stop.Dispose();
                 if (t.Exception is { } error)
                 {
-                    subscriber.LogError(error);
+                    subscriber.LogError(error, "Failed to stop the garbage collection monitor");
                 }
             }, TaskScheduler.Default);
         }
@@ -85,16 +85,18 @@ internal sealed class GarbageCollectionMonitor
                     }
                     catch (Exception e)
                     {
-                        subscriber.LogError(e);
+                        subscriber.LogError(e, "Failed to check memory usage for an automatic heap dump");
                     }
                 }
             }, token, _gc);
         }
-        catch (Exception e)
+        // Once cancellation is requested there are no subscribers left to log to, so let the error through to
+        // the continuation in Unsubscribe, which logs it.
+        catch (Exception e) when (!token.IsCancellationRequested)
         {
             foreach (var subscriber in Subscribers(token))
             {
-                subscriber.LogError(e);
+                subscriber.LogError(e, "Garbage collection monitor failed");
             }
         }
     }
