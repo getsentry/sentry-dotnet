@@ -7,8 +7,6 @@ internal interface IPing
 
 internal class TcpPing(string hostToCheck, int portToCheck = 443) : IPing
 {
-    private readonly Ping _ping = new();
-
     public async Task<bool> IsAvailableAsync(CancellationToken cancellationToken)
     {
         try
