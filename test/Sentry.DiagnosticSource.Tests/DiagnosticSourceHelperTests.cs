@@ -55,4 +55,45 @@ public class DiagnosticSourceHelperTests
         // Assert
         Assert.Equal(expectedText, value);
     }
+
+#if NET5_0_OR_GREATER
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void LogTransactionSpans_DebugLevelDisabled_DoesNotAllocate(bool debug)
+    {
+        var hub = Substitute.For<IHub>();
+        var transaction = new TransactionTracer(hub, "name", "op");
+        transaction.StartChild("db.query");
+        hub.SubstituteConfigureScope(new Scope { Transaction = transaction });
+        var options = new SentryOptions
+        {
+            Debug = debug,
+            DiagnosticLogger = new ConsoleDiagnosticLogger(SentryLevel.Info)
+        };
+        var helper = new LoggingHelper(hub, options);
+        helper.LogSpans();
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        helper.LogSpans();
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        Assert.Equal(0, allocated);
+    }
+
+    private class LoggingHelper(IHub hub, SentryOptions options) : EFDiagnosticSourceHelper(hub, options)
+    {
+        protected override string Operation => "db.query";
+
+        public void LogSpans() => LogTransactionSpans();
+
+        protected override string GetDescription(object diagnosticSourceValue) => null;
+
+        protected override ISpan GetSpanReference(ITransactionTracer transaction, object diagnosticSourceValue) => null;
+
+        protected override void SetSpanReference(ISpan span, object diagnosticSourceValue)
+        {
+        }
+    }
+#endif
 }
