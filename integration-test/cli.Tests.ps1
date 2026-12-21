@@ -220,7 +220,7 @@ Describe 'Console apps (<framework>) - release creation' -ForEach @(
 
     It "doesn't run the Sentry CLI that SentryCLI points at when UseSentryCLI is false" {
         $result = BuildWithSentryCLIStub '/p:UseSentryCLI=false', '/p:SentryUploadSources=true', '/p:SentrySetCommits=true', '/p:SENTRY_RELEASE=app@1.0',
-            '/p:SentryUploadAndroidProGuardMapping=true', '/p:AndroidProguardMappingFile=mapping.txt'
+        '/p:SentryUploadAndroidProGuardMapping=true', '/p:AndroidProguardMappingFile=mapping.txt'
         $result.CliCalls | Should -BeNullOrEmpty
         $result.Output | Should -Not -AnyElementMatch 'Preparing (upload|to upload)|Creating Sentry Release|Setting Sentry commits'
     }
