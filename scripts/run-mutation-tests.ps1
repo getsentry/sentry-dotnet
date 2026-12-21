@@ -98,11 +98,13 @@ foreach ($project in $hunks | Group-Object MutatedProject)
 {
     $sourceProject = $project.Name
     $name = Split-Path $sourceProject -LeafBase
-    # A file compiled into another project keeps the tests of its own project, which must reference that one too
+    # A file compiled into another project is tested by its own project's test project, test/<Name>.Tests
     $ownProjects = @($project.Group.OwnProject | Sort-Object -Unique)
     $testProjects = @($runnableTests | Where-Object {
             $test = $_
-            (Test-DependsOn $test $sourceProject) -and ($ownProjects | Where-Object { Test-DependsOn $test $_ })
+            (Test-DependsOn $test $sourceProject) -and ($ownProjects | Where-Object {
+                    $_ -eq $sourceProject -or (Split-Path $test -LeafBase) -eq "$(Split-Path $_ -LeafBase).Tests"
+                })
         })
     if (-not $testProjects)
     {
