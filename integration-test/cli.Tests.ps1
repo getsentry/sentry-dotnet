@@ -218,6 +218,13 @@ Describe 'Console apps (<framework>) - release creation' -ForEach @(
         $calls | Should -AnyElementMatch (ReleaseCall 'set-commits' '--auto release-app@1\.2\.3\+abcdef')
     }
 
+    It "doesn't run the Sentry CLI that SentryCLI points at when UseSentryCLI is false" {
+        $result = BuildWithSentryCLIStub '/p:UseSentryCLI=false', '/p:SentryUploadSources=true', '/p:SentrySetCommits=true', '/p:SENTRY_RELEASE=app@1.0',
+            '/p:SentryUploadAndroidProGuardMapping=true', '/p:AndroidProguardMappingFile=mapping.txt'
+        $result.CliCalls | Should -BeNullOrEmpty
+        $result.Output | Should -Not -AnyElementMatch 'Preparing (upload|to upload)|Creating Sentry Release|Setting Sentry commits'
+    }
+
     It "uses the organization from .sentryclirc when <reason>" -Skip:(!$sentryCLIv4) -ForEach @(
         @{ reason = "only the project's file has one"; projectOrg = 'org = project-org'; userOrg = ''; expected = 'project-org' }
         @{ reason = "only the user's file has one"; projectOrg = ''; userOrg = 'org = user-org'; expected = 'user-org' }
