@@ -44,7 +44,9 @@ public class SentryTunnelMiddleware : IMiddleware
 
         var client = context.RequestServices.GetRequiredService<IHttpClientFactory>().CreateClient("SentryTunnel");
         var options = context.RequestServices.GetService<IOptions<SentryAspNetCoreOptions>>()?.Value;
-        return TunnelForwarder.ForwardAsync(context, client, ResolveTarget, options);
+
+        // The app configures this client. Its timeout mustn't count the upload, and its handlers may resend the body.
+        return TunnelForwarder.ForwardAsync(context, client, ResolveTarget, options, bufferBody: true);
     }
 
     private TunnelDsn? ResolveTarget(TunnelDsn dsn) =>

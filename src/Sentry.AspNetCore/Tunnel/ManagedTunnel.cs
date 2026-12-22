@@ -8,6 +8,8 @@ namespace Sentry.AspNetCore.Tunnel;
 /// </summary>
 internal sealed class ManagedTunnel : IDisposable
 {
+    private static readonly TimeSpan ForwardTimeout = TimeSpan.FromSeconds(30);
+
     private readonly SentryAspNetCoreOptions _options;
     private readonly HttpClient _client;
     private readonly Dictionary<string, TunnelDsn> _allowedDsns;
@@ -99,7 +101,7 @@ internal sealed class ManagedTunnel : IDisposable
         return path.Length == 0 ? PathString.Empty : new PathString(path.StartsWith('/') ? path : $"/{path}");
     }
 
-    private static HttpClient CreateClient(SentryOptions options)
+    internal static HttpClient CreateClient(SentryOptions options)
     {
         var suppliedHandler = options.CreateHttpMessageHandler?.Invoke();
         var handler = suppliedHandler ?? new HttpClientHandler();
@@ -108,7 +110,7 @@ internal sealed class ManagedTunnel : IDisposable
             httpClientHandler.Proxy = proxy;
         }
 
-        return new HttpClient(handler, disposeHandler: suppliedHandler is null);
+        return new HttpClient(handler, disposeHandler: suppliedHandler is null) { Timeout = ForwardTimeout };
     }
 
     public void Dispose() => _client.Dispose();

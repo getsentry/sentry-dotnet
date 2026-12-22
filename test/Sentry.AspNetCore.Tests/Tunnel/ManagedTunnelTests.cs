@@ -401,6 +401,14 @@ public class ManagedTunnelTests : IDisposable
     }
 
     [Fact]
+    public void CreateClient_Timeout_IsWithinTheSpecLimit()
+    {
+        using var client = ManagedTunnel.CreateClient(new SentryAspNetCoreOptions());
+
+        client.Timeout.Should().BeLessThanOrEqualTo(TimeSpan.FromSeconds(30));
+    }
+
+    [Fact]
     public void Dispose_SuppliedHandler_IsLeftUndisposed()
     {
         var tunnel = CreateTunnel();

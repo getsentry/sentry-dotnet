@@ -11,7 +11,6 @@ namespace Sentry.AspNetCore.Tunnel;
 internal static class TunnelForwarder
 {
     private const int MaxEnvelopeHeaderBytes = 64 * 1024;
-    private static readonly TimeSpan ForwardTimeout = TimeSpan.FromSeconds(30);
 
     // Relay reads these from the browser's own request. Without Origin or Referer it skips the allowed domains check.
     private static readonly string[] ClientHeaders =
@@ -31,17 +30,19 @@ internal static class TunnelForwarder
 
     /// <summary>
     /// Answers the request. <paramref name="resolveTarget"/> maps the DSN in the envelope header to the DSN to forward
-    /// the envelope to, or to null to reject it.
+    /// the envelope to, or to null to reject it. The body is streamed to Sentry, unless <paramref name="bufferBody"/>
+    /// is set.
     /// </summary>
     public static async Task ForwardAsync(
         HttpContext context,
         HttpClient client,
         Func<TunnelDsn, TunnelDsn?> resolveTarget,
-        SentryOptions? options)
+        SentryOptions? options,
+        bool bufferBody = false)
     {
         try
         {
-            await ForwardEnvelopeAsync(context, client, resolveTarget, options).ConfigureAwait(false);
+            await ForwardEnvelopeAsync(context, client, resolveTarget, options, bufferBody).ConfigureAwait(false);
         }
         catch (Exception e)
         {
@@ -63,7 +64,8 @@ internal static class TunnelForwarder
         HttpContext context,
         HttpClient client,
         Func<TunnelDsn, TunnelDsn?> resolveTarget,
-        SentryOptions? options)
+        SentryOptions? options,
+        bool bufferBody)
     {
         var request = context.Request;
         var response = context.Response;
@@ -86,12 +88,28 @@ internal static class TunnelForwarder
         using var forward = new HttpRequestMessage(HttpMethod.Post, target.EnvelopeEndpoint);
         forward.Content = new StreamContent(request.BodyReader.AsStream(leaveOpen: true));
         forward.Content.Headers.ContentType = new MediaTypeHeaderValue("application/x-sentry-envelope");
-        forward.Content.Headers.ContentLength = request.ContentLength;
         AddClientHeaders(context, forward);
 
+        if (bufferBody)
+        {
+            try
+            {
+                await forward.Content.LoadIntoBufferAsync().ConfigureAwait(false);
+            }
+            catch (HttpRequestException)
+            {
+                await RejectAsync(response, StatusCodes.Status400BadRequest, "Invalid envelope").ConfigureAwait(false);
+                return;
+            }
+        }
+        else
+        {
+            // Not set when buffering, since .NET 8 allocates a buffer of whatever length the sender claims.
+            forward.Content.Headers.ContentLength = request.ContentLength;
+        }
+
         // Not linked to the browser's request: once the envelope is here, it goes to Sentry even if the browser leaves.
-        using var timeout = new CancellationTokenSource(ForwardTimeout);
-        using var sentryResponse = await client.SendAsync(forward, timeout.Token).ConfigureAwait(false);
+        using var sentryResponse = await client.SendAsync(forward, CancellationToken.None).ConfigureAwait(false);
 
         response.StatusCode = (int)sentryResponse.StatusCode;
         if (sentryResponse.Content.Headers.ContentType is { } contentType)
@@ -107,7 +125,7 @@ internal static class TunnelForwarder
             }
         }
 
-        await sentryResponse.Content.CopyToAsync(response.Body, timeout.Token).ConfigureAwait(false);
+        await sentryResponse.Content.CopyToAsync(response.Body, context.RequestAborted).ConfigureAwait(false);
     }
 
     /// <summary>
