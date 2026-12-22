@@ -3,7 +3,7 @@ using Device = Sentry.Protocol.Device;
 
 namespace Sentry.Maui.Tests.Internal;
 
-public class MauiDeviceDataTests
+public partial class MauiDeviceDataTests
 {
     [Fact]
     public void ApplyMauiDeviceData_Android_ReadsDisplayInfoFromApplicationResources()

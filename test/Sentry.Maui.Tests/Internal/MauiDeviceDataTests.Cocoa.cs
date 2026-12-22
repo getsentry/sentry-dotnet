@@ -4,7 +4,7 @@ using Device = Sentry.Protocol.Device;
 
 namespace Sentry.Maui.Tests.Internal;
 
-public class MauiDeviceDataTests
+public partial class MauiDeviceDataTests
 {
     private static readonly TimeSpan MainThreadBlockLimit = TimeSpan.FromSeconds(10);
     private static readonly TimeSpan WorkLimit = TimeSpan.FromSeconds(5);
