@@ -74,6 +74,7 @@ public class DataCollectionConfigurationTests
             options.DataCollection!.UserInfo.Should().BeFalse();
             options.DataCollection.Cookies.Mode.Should().Be(KeyValueCollectionMode.DenyList);
             options.DataCollection.HttpHeaders.Request.Mode.Should().Be(KeyValueCollectionMode.DenyList);
+            options.DataCollection.HostName.Should().BeTrue();
         }
     }
 

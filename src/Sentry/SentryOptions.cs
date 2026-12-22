@@ -352,9 +352,9 @@ public class SentryOptions
     ///     dataCollection.HostName = false;
     /// });
     /// </code>
-    /// <c>SendDefaultPii = false</c> still sent the machine name on ASP.NET Core events and ASP.NET request events.
-    /// <c>HostName = false</c> leaves it out of those too. Without that line, logs, metrics and all other events
-    /// include it as well.
+    /// <c>SendDefaultPii = false</c> still sent the machine name on ASP.NET Core events and transactions, and on
+    /// ASP.NET request events. <c>HostName = false</c> leaves it out of those too. Without that line, logs, metrics
+    /// and all other events include it as well.
     /// This still differs from <c>SendDefaultPii = false</c> in four ways. Failed HTTP request events include
     /// headers: <see cref="DataCollectionOptions.HttpHeaders"/> sets one behavior for those and for the headers of
     /// incoming requests, and <c>SendDefaultPii = false</c> collected only the latter. They also include the URL
@@ -443,8 +443,8 @@ public class SentryOptions
     /// Gets or sets the name of the server running the application.
     /// </summary>
     /// <remarks>
-    /// Always sent when set, and takes precedence over the machine name sent by
-    /// <see cref="DataCollectionOptions.HostName"/>.
+    /// Takes precedence over the machine name, and is sent whatever <see cref="DataCollectionOptions.HostName"/> is
+    /// set to.
     /// </remarks>
     public string? ServerName { get; set; }
 

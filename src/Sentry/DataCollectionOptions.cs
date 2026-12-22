@@ -73,14 +73,14 @@ public class DataCollectionOptions
     /// <summary>
     /// Whether to send <see cref="System.Environment.MachineName"/> as the server name on events, including the
     /// <c>SERVER_NAME</c> request variable in ASP.NET Core, and as <c>server.address</c> on logs and metrics.
-    /// Defaults to <c>true</c>. A <see cref="SentryOptions.ServerName"/> you set is always sent.
+    /// Defaults to <c>true</c>. Doesn't affect a <see cref="SentryOptions.ServerName"/> you set.
     /// </summary>
     /// <remarks>
     /// Has no effect on Android, iOS and Mac Catalyst, or in apps that use Sentry's MAUI or Blazor WebAssembly
-    /// packages. Those run on a user's device, so the SDK never sends the machine name from them.
+    /// packages. Those run on a user's device, so the SDK never sends the machine name as the server name.
     /// <para>
     /// Until <see cref="SentryOptions.ConfigureDataCollection()"/> is called, the machine name also needs
-    /// <c>SendDefaultPii</c>, except on ASP.NET Core events and ASP.NET request events.
+    /// <c>SendDefaultPii</c>, except on ASP.NET Core events and transactions, and on ASP.NET request events.
     /// </para>
     /// </remarks>
     public bool HostName { get; set; } = true;
