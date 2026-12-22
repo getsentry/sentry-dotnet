@@ -12,7 +12,7 @@ public class PollingNetworkStatusListenerTest
             .IsAvailableAsync(Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(true));
 
-        var pollingListener = new PollingNetworkStatusListener(pingHost, initialDelay);
+        var pollingListener = new PollingNetworkStatusListener(() => pingHost, initialDelay);
         pollingListener.Online = false;
 
         // Act
@@ -36,7 +36,7 @@ public class PollingNetworkStatusListenerTest
             .IsAvailableAsync(Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(false));
 
-        var pollingListener = new PollingNetworkStatusListener(pingHost, initialDelay);
+        var pollingListener = new PollingNetworkStatusListener(() => pingHost, initialDelay);
         pollingListener.Online = false;
 
         // Act
@@ -52,6 +52,33 @@ public class PollingNetworkStatusListenerTest
     }
 
     [Fact]
+    public async Task HostUnavailable_CreatesPingOnce()
+    {
+        // Arrange
+        var pingHost = Substitute.For<IPing>();
+        pingHost
+            .IsAvailableAsync(Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(false), Task.FromResult(false), Task.FromResult(true));
+        var pingsCreated = 0;
+
+        var pollingListener = new PollingNetworkStatusListener(() =>
+        {
+            pingsCreated++;
+            return pingHost;
+        }, initialDelayInMilliseconds: 0)
+        {
+            Online = false
+        };
+
+        // Act
+        await pollingListener.WaitForNetworkOnlineAsync();
+
+        // Assert
+        await pingHost.Received(3).IsAvailableAsync(Arg.Any<CancellationToken>());
+        pingsCreated.Should().Be(1);
+    }
+
+    [Fact]
     public async Task OperationCancelled_ShouldExitGracefully()
     {
         // Arrange
@@ -61,7 +88,7 @@ public class PollingNetworkStatusListenerTest
             .IsAvailableAsync(Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(false));
 
-        var pollingListener = new PollingNetworkStatusListener(pingHost, initialDelay)
+        var pollingListener = new PollingNetworkStatusListener(() => pingHost, initialDelay)
         {
             Online = false
         };
