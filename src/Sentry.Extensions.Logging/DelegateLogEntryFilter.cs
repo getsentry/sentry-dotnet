@@ -3,7 +3,7 @@ using Microsoft.Extensions.Logging;
 namespace Sentry.Extensions.Logging;
 
 /// <summary>
-/// An implementation of <see cref="T:Sentry.Extensions.Logging.ILogEntryFilter" /> that invokes a <see cref="T:System.Func`1" />
+/// An implementation of <see cref="ILogEntryFilter" /> that invokes a <see cref="Func{T1, T2, T3, T4, TResult}" />
 /// </summary>
 /// <inheritdoc />
 public class DelegateLogEntryFilter : ILogEntryFilter

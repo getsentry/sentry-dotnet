@@ -116,12 +116,12 @@ internal class CachingTransport : ITransport, IDisposable
                 // It ensures that we don't start the timeout period prematurely.
                 _preInitCacheResetEvent!.Wait(_workerCts.Token);
 
-                // This will complete either when the first round of processing is done,
-                // or on timeout, whichever comes first.
+                // This will complete either when the first round of processing is done, fails or
+                // pauses because the network is offline, or on timeout, whichever comes first.
                 var completed = _initCacheResetEvent!.Wait(_options.InitCacheFlushTimeout, _workerCts.Token);
                 if (completed)
                 {
-                    _options.LogDebug("Completed flushing the cache. Resuming initialization.");
+                    _options.LogDebug("No longer waiting for the cache to flush. Resuming initialization.");
                 }
                 else
                 {
@@ -288,14 +288,15 @@ internal class CachingTransport : ITransport, IDisposable
             {
                 await InnerProcessCacheAsync(file, cancellation).ConfigureAwait(false);
             }
-
-            // Signal that we can continue with initialization, if we're using _options.InitCacheFlushTimeout
-            _initCacheResetEvent?.Set();
         }
         finally
         {
             // Release the signal so the next pass or another thread can enter
             _processingSignal.Release();
+
+            // Signal that we can continue with initialization, if we're using _options.InitCacheFlushTimeout.
+            // A failed pass isn't retried until another envelope is stored, so there's nothing left to wait for.
+            _initCacheResetEvent?.Set();
         }
     }
 
@@ -320,6 +321,7 @@ internal class CachingTransport : ITransport, IDisposable
         if (_options.NetworkStatusListener is { Online: false } listener)
         {
             _options.LogDebug("The network is offline. Pausing processing.");
+            _initCacheResetEvent?.Set();
             await listener.WaitForNetworkOnlineAsync(cancellation).ConfigureAwait(false);
             _options.LogDebug("The network is back online. Resuming processing.");
         }

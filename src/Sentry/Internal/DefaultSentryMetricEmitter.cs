@@ -25,7 +25,7 @@ internal sealed class DefaultSentryMetricEmitter : SentryMetricEmitter, IDisposa
     /// <inheritdoc />
     private protected override void CaptureMetric<T>(SentryMetricType type, string name, T value, string? unit, IEnumerable<KeyValuePair<string, object>>? attributes, Scope? scope) where T : struct
     {
-        if (!IsValid<T>(type, name))
+        if (!IsValid(type, name, value))
         {
             return;
         }
@@ -37,7 +37,7 @@ internal sealed class DefaultSentryMetricEmitter : SentryMetricEmitter, IDisposa
     /// <inheritdoc />
     private protected override void CaptureMetric<T>(SentryMetricType type, string name, T value, string? unit, ReadOnlySpan<KeyValuePair<string, object>> attributes, Scope? scope) where T : struct
     {
-        if (!IsValid<T>(type, name))
+        if (!IsValid(type, name, value))
         {
             return;
         }
@@ -50,7 +50,7 @@ internal sealed class DefaultSentryMetricEmitter : SentryMetricEmitter, IDisposa
     /// <inheritdoc />
     private protected override void CaptureMetric<T>(SentryMetricType type, string name, T value, string? unit, in TagList attributes, Scope? scope) where T : struct
     {
-        if (!IsValid<T>(type, name))
+        if (!IsValid(type, name, value))
         {
             return;
         }
@@ -60,7 +60,7 @@ internal sealed class DefaultSentryMetricEmitter : SentryMetricEmitter, IDisposa
     }
 #endif
 
-    private bool IsValid<T>(SentryMetricType type, string name) where T : struct
+    private bool IsValid<T>(SentryMetricType type, string name, T value) where T : struct
     {
         if (!SentryMetric.IsSupported(typeof(T)))
         {
@@ -73,6 +73,14 @@ internal sealed class DefaultSentryMetricEmitter : SentryMetricEmitter, IDisposa
         {
             _options.ClientReportRecorder.RecordDiscardedEvent(DiscardReason.Invalid, DataCategory.TraceMetric);
             _options.DiagnosticLogger?.LogWarning("Name of metrics cannot be null or empty. Metric-Type: {0}; Value-Type: {1}", type.ToString(), typeof(T));
+            return false;
+        }
+
+        if (value is float single && (float.IsNaN(single) || float.IsInfinity(single))
+            || value is double @double && (double.IsNaN(@double) || double.IsInfinity(@double)))
+        {
+            _options.ClientReportRecorder.RecordDiscardedEvent(DiscardReason.Invalid, DataCategory.TraceMetric);
+            _options.DiagnosticLogger?.LogWarning("Value of metrics must be a finite number. Metric-Type: {0}; Name: {1}; Value: {2}", type.ToString(), name, value);
             return false;
         }
 

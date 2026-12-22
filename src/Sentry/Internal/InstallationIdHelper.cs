@@ -3,49 +3,18 @@ using Sentry.Internal.Extensions;
 
 namespace Sentry.Internal;
 
-internal class InstallationIdHelper(SentryOptions options)
+internal static class InstallationIdHelper
 {
-    private readonly Lock _installationIdLock = new();
-    private string? _installationId;
+    private static readonly string ProcessInstallationId = Guid.NewGuid().ToString();
 
-    public string? TryGetInstallationId()
+    public static string GetInstallationId(SentryOptions options)
     {
-        // Installation ID could have already been resolved by this point
-        if (!string.IsNullOrWhiteSpace(_installationId))
-        {
-            return _installationId;
-        }
-
-        // Resolve installation ID in a locked manner to guarantee consistency because ID can be non-deterministic.
-        // Note: in the future, this probably has to be synchronized across multiple processes too.
-        lock (_installationIdLock)
-        {
-            // We may have acquired the lock after another thread has already resolved
-            // installation ID, so check the cache one more time before proceeding with I/O.
-            if (!string.IsNullOrWhiteSpace(_installationId))
-            {
-                return _installationId;
-            }
-
-            var id =
-                TryGetPersistentInstallationId() ??
-                TryGetHardwareInstallationId() ??
-                GetMachineNameInstallationId();
-
-            if (!string.IsNullOrWhiteSpace(id))
-            {
-                options.LogDebug("Resolved installation ID '{0}'.", id);
-            }
-            else
-            {
-                options.LogDebug("Failed to resolve installation ID.");
-            }
-
-            return _installationId = id;
-        }
+        var id = TryGetPersistentInstallationId(options) ?? ProcessInstallationId;
+        options.LogDebug("Resolved installation ID '{0}'.", id);
+        return id;
     }
 
-    private string? TryGetPersistentInstallationId()
+    private static string? TryGetPersistentInstallationId(SentryOptions options)
     {
         if (options.DisableFileWrite)
         {
@@ -55,8 +24,13 @@ internal class InstallationIdHelper(SentryOptions options)
 
         try
         {
+#if ANDROID || (__IOS__ && !__MACCATALYST__)
+            // The OS can empty the cache directory, which would give the same user a new installation ID
+            var rootPath = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+#else
             var rootPath = options.CacheDirectoryPath ??
                            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+#endif
             var directoryPath = Path.Combine(rootPath, "Sentry", options.Dsn!.GetHashString());
             var fileSystem = options.FileSystem;
 
@@ -73,9 +47,13 @@ internal class InstallationIdHelper(SentryOptions options)
             // Read installation ID stored in a file
             if (fileSystem.FileExists(filePath))
             {
-                return fileSystem.ReadAllTextFromFile(filePath);
+                var storedId = fileSystem.ReadAllTextFromFile(filePath);
+                if (!string.IsNullOrWhiteSpace(storedId))
+                {
+                    return storedId;
+                }
             }
-            options.LogDebug("File containing installation ID does not exist ({0}).", filePath);
+            options.LogDebug("File containing installation ID does not exist or is empty ({0}).", filePath);
 
             // Generate new installation ID and store it in a file
             var id = Guid.NewGuid().ToString();
@@ -96,37 +74,4 @@ internal class InstallationIdHelper(SentryOptions options)
             return null;
         }
     }
-
-    private string? TryGetHardwareInstallationId()
-    {
-        try
-        {
-            // Get MAC address of the first network adapter
-            var installationId = NetworkInterface
-                .GetAllNetworkInterfaces()
-                .Where(nic =>
-                    nic.OperationalStatus == OperationalStatus.Up &&
-                    nic.NetworkInterfaceType != NetworkInterfaceType.Loopback)
-                .Select(nic => nic.GetPhysicalAddress().ToString())
-                .FirstOrDefault();
-
-            if (string.IsNullOrWhiteSpace(installationId))
-            {
-                options.LogError("Failed to find an appropriate network interface for installation ID.");
-                return null;
-            }
-
-            return installationId;
-        }
-        catch (Exception ex)
-        {
-            options.LogError(ex, "Failed to resolve hardware installation ID.");
-            return null;
-        }
-    }
-
-    // Internal for testing
-    internal static string GetMachineNameInstallationId() =>
-        // Never fails
-        Environment.MachineName.GetHashString();
 }

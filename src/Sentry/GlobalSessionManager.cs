@@ -1,7 +1,6 @@
 using Sentry.Extensibility;
 using Sentry.Infrastructure;
 using Sentry.Internal;
-using Sentry.Internal.Extensions;
 
 namespace Sentry;
 
@@ -421,6 +420,11 @@ internal class GlobalSessionManager : ISessionManager
             if (_currentSession is not { } session)
             {
                 _options.LogDebug("There is no session active. Skipping marking session as unhandled.");
+                return;
+            }
+
+            if (session.IsMarkedAsPendingUnhandled)
+            {
                 return;
             }
 

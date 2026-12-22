@@ -1,5 +1,4 @@
 using Sentry.AspNet.Internal;
-using Sentry.Internal;
 
 namespace Sentry.AspNet.Tests;
 

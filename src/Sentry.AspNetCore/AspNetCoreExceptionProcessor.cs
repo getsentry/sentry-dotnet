@@ -18,6 +18,7 @@ internal class AspNetCoreExceptionProcessor : ISentryEventExceptionProcessor, IS
                     ex.Mechanism ??= new Mechanism();
                     ex.Mechanism.Type = "ExceptionHandlerMiddleware";
                     ex.Mechanism.Handled = false;
+                    ex.Mechanism.Terminal = false;
                 }
             }
         }

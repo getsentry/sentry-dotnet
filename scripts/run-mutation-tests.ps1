@@ -7,8 +7,6 @@
     the changed lines. Lists the mutants no test caught in StrykerOutput/summary.md, with the full reports in
     StrykerOutput/<Name>/reports.
 
-    It restores the test projects without UnoptimizedAssemblyDetector, and the next normal build restores it again.
-
 .EXAMPLE
     dotnet tool install --global dotnet-stryker
     pwsh scripts/run-mutation-tests.ps1 -Base origin/main
@@ -82,10 +80,10 @@ foreach ($project in $hunks | Group-Object { ($_.File -split '/')[1] })
     New-Item -ItemType Directory -Force $output | Out-Null
     @{
         'stryker-config' = @{
-            'project' = "$name.csproj"
-            'test-projects' = $testProjects
+            'project'          = "$name.csproj"
+            'test-projects'    = $testProjects
             'target-framework' = 'net10.0'
-            'mutate' = @($mutate)
+            'mutate'           = @($mutate)
             # Snapshot tests can't pass on mutated code: the API approval tests would rewrite their snapshots, and these
             # stack trace and logging tests record frames that Stryker's rewrite changes
             'test-case-filter' = (@(
@@ -96,8 +94,8 @@ foreach ($project in $hunks | Group-Object { ($_.File -split '/')[1] })
                     'Sentry.NLog.Tests.IntegrationTests.Simple'
                 ) | ForEach-Object { "FullyQualifiedName!~$_" }) -join '&'
             # Changing a log message or ConfigureAwait(false) changes nothing a test should check
-            'ignore-methods' = @('Log*', '*.Log*', '*.ConfigureAwait')
-            'reporters' = @('Progress', 'Html', 'Json')
+            'ignore-methods'   = @('Log*', '*.Log*', '*.ConfigureAwait')
+            'reporters'        = @('Progress', 'Html', 'Json')
         }
     } | ConvertTo-Json -Depth 3 | Set-Content "$output/stryker-config.json"
 
@@ -105,9 +103,7 @@ foreach ($project in $hunks | Group-Object { ($_.File -split '/')[1] })
     Push-Location (Split-Path $testProjects[0])
     try
     {
-        # Stryker analyzes the projects before building them, so restore them first without UnoptimizedAssemblyDetector,
-        # which breaks that analysis (see Directory.Build.props)
-        $env:SkipUnoptimizedAssemblyDetector = 'true'
+        # Stryker analyzes the projects before building them, so restore them first
         $testProjects | ForEach-Object { dotnet restore $_ }
         dotnet stryker --config-file "$output/stryker-config.json" --output $output --skip-version-check
     }
@@ -119,33 +115,32 @@ foreach ($project in $hunks | Group-Object { ($_.File -split '/')[1] })
     }
     finally
     {
-        Remove-Item Env:SkipUnoptimizedAssemblyDetector -ErrorAction Ignore
         Pop-Location
     }
 
     $report = Get-Content "$output/reports/mutation-report.json" -Raw | ConvertFrom-Json
     $mutants = @(foreach ($reportFile in $report.files.PSObject.Properties)
-    {
-        foreach ($mutant in $reportFile.Value.mutants | Where-Object status -In 'Killed', 'Timeout', 'Survived', 'NoCoverage', 'CompileError')
         {
-            [pscustomobject]@{
-                File = [System.IO.Path]::GetRelativePath($PWD, $reportFile.Name)
-                Line = $mutant.location.start.line
-                Mutation = $mutant.mutatorName
-                Replacement = ($mutant.replacement -replace '\s+', ' ').Trim()
-                Status = $mutant.status
+            foreach ($mutant in $reportFile.Value.mutants | Where-Object status -In 'Killed', 'Timeout', 'Survived', 'NoCoverage', 'CompileError')
+            {
+                [pscustomobject]@{
+                    File        = [System.IO.Path]::GetRelativePath($PWD, $reportFile.Name)
+                    Line        = $mutant.location.start.line
+                    Mutation    = $mutant.mutatorName
+                    Replacement = ($mutant.replacement -replace '\s+', ' ').Trim()
+                    Status      = $mutant.status
+                }
             }
-        }
-    })
+        })
     $tested = @($mutants | Where-Object Status -NE 'CompileError')
     $missed = @($tested | Where-Object Status -In 'Survived', 'NoCoverage')
     # Stryker marks every mutant in a method it can't build as CompileError, across the whole project, so only the
     # ones on changed lines count
     $compileErrors = @($mutants | Where-Object Status -EQ 'CompileError')
     $untested = @(foreach ($hunk in $project.Group)
-    {
-        $compileErrors | Where-Object { $_.File -eq $hunk.File -and $_.Line -ge $hunk.First -and $_.Line -le $hunk.Last }
-    })
+        {
+            $compileErrors | Where-Object { $_.File -eq $hunk.File -and $_.Line -ge $hunk.First -and $_.Line -le $hunk.Last }
+        })
 
     Add-Content $summary "### ${name}: tests caught $($tested.Count - $missed.Count) of $($tested.Count) mutants on the changed lines`n"
     if ($untested)

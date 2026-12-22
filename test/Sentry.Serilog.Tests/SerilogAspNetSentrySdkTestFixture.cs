@@ -8,7 +8,7 @@ public class SerilogAspNetSentrySdkTestFixture : AspNetSentrySdkTestFixture
     protected List<SentryEvent> Events;
     protected List<SentryLog> Logs;
 
-    protected override void ConfigureBuilder(WebHostBuilder builder)
+    protected override void ConfigureBuilder(IWebHostBuilder builder)
     {
         Events = new List<SentryEvent>();
         Logs = new List<SentryLog>();

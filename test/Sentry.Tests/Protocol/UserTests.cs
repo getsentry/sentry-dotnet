@@ -61,6 +61,38 @@ public class UserTests
         Assert.Equal(sut.Other, clone.Other);
     }
 
+    [Fact]
+    public void CopyTo_EmptyOther_TargetNotNotified()
+    {
+        var notified = false;
+        var target = new SentryUser { PropertyChanged = _ => notified = true };
+        var source = new SentryUser { Other = new Dictionary<string, string>() };
+
+        source.CopyTo(target);
+
+        Assert.False(notified);
+    }
+
+    [Fact]
+    public void Other_SetToNull_ReturnsEmptyDictionary()
+    {
+        var sut = new SentryUser { Other = new Dictionary<string, string> { ["plan"] = "pro" } };
+
+        sut.Other = null!;
+
+        Assert.Empty(sut.Other);
+    }
+
+    [Fact]
+    public void Other_AssignedDictionary_IsReadOnlyDictionary()
+    {
+        var sut = new SentryUser { Other = new Dictionary<string, string> { ["plan"] = "pro" } };
+
+        var other = Assert.IsAssignableFrom<IReadOnlyDictionary<string, string>>(sut.Other);
+
+        Assert.Equal("pro", other["plan"]);
+    }
+
     [Theory]
     [MemberData(nameof(TestCases))]
     public void SerializeObject_TestCase_SerializesAsExpected((SentryUser user, string serialized) @case)

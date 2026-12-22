@@ -82,6 +82,6 @@ kind = "build-release"
 
 [[kind]]
 paths = [
-  "*.DotSettings", "src/*/*.DotSettings", ".codecov.yml", "dev.cs", "agents.toml",
+  "*.DotSettings", "src/*/*.DotSettings", "dev.cs", "agents.toml",
 ]
 kind = "dev-tooling"

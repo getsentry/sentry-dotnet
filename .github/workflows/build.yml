@@ -155,7 +155,6 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           submodules: recursive
-          fetch-depth: 2 # default is 1 and codecov needs > 1
 
       - name: Remove unused applications
         if: ${{ !matrix.container }}
@@ -282,12 +281,20 @@ jobs:
         run: echo "VSTEST_DISABLE_ARTIFACTS_DIRECTORY_VERIFICATION=1" >> "$GITHUB_ENV"
 
       - name: Test
-        run: dotnet test ${{ matrix.slnf }} -c Release --no-build --nologo -l GitHubActions -l "trx;LogFilePrefix=testresults_${{ runner.os }}" --collect "XPlat Code Coverage" -- DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.ExcludeByAttribute=GeneratedCodeAttribute
+        run: dotnet test ${{ matrix.slnf }} -c Release --no-build --nologo -l GitHubActions -l "trx;LogFilePrefix=testresults_${{ runner.os }}" --collect "XPlat Code Coverage" -- DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.ExcludeByAttribute=GeneratedCodeAttribute DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.DeterministicReport=true
+
+      # Deterministic reports name every file /_/<repo path> on every OS, so the coverage job can merge them
+      - name: Merge code coverage
+        continue-on-error: true
+        run: dotnet run scripts/merge-coverage.cs -- coverage/coverage.cobertura.xml test coverage.cobertura.xml /_/src/
 
       - name: Upload code coverage
-        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          token: ${{ secrets.CODECOV_TOKEN }}
+          name: coverage-${{ matrix.rid }}
+          path: coverage/coverage.cobertura.xml
+          if-no-files-found: error
 
       - name: Upload build and test outputs
         if: failure()
@@ -380,6 +387,38 @@ jobs:
           ContainerBaseImage: ${{ env.CONTAINER_BASE_IMAGE_GLIBC }}
         with:
           path: integration-test/aot.Tests.ps1
+
+  coverage:
+    needs: build-sentry
+    name: Code coverage
+    runs-on: ubuntu-24.04
+    continue-on-error: true
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: write
+      statuses: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: /.github/coverage.yml
+          sparse-checkout-cone-mode: false
+
+      - name: Download code coverage
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: coverage-*
+          path: coverage
+
+      - name: Report code coverage
+        uses: getsentry/coverage-action@d46dec1f0e6900bbcfac9eef730a6e4dd8f48013 # 0.6.0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          directory: coverage
+          enable-tests: false
+          fail-ci-if-error: true
 
   # These run integration tests next to a build leg, against packages built here from only the projects the tests
   # use, which the Sentry-CI-IntegrationTest filters list. CI_PUBLISHING_BUILD only adds the other platforms' native
@@ -544,7 +583,6 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           submodules: recursive
-          fetch-depth: 2 # default is 1 and codecov needs > 1
 
       # We use macOS for the final publishing build so we get all the iOS/Mac Catalyst targets in the packages
       - name: Set Environment Variables

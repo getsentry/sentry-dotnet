@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using Sentry.Android;
 
 namespace Sentry.Tests.Platforms.Android;

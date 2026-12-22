@@ -1,5 +1,4 @@
 using Sentry.Extensibility;
-using Sentry.Internal;
 
 namespace Sentry.Protocol;
 
@@ -106,6 +105,11 @@ internal class SentryAttributes : Dictionary<string, SentryAttribute>, ISentryJs
         if (defaults.Release is { } release)
         {
             SetAttribute("sentry.release", release);
+        }
+
+        if (defaults.ServerName is { } serverName)
+        {
+            SetAttribute("server.address", serverName);
         }
 
         sdk ??= defaults.GetEffectiveSdk(scope);

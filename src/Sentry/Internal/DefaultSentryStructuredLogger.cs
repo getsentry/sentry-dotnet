@@ -65,6 +65,9 @@ internal sealed class DefaultSentryStructuredLogger : SentryStructuredLogger, ID
             SpanId = spanId,
         };
 
+        var scope = _hub.GetScope();
+        log.SetDefaultAttributes(_options, scope);
+
         try
         {
             configureLog?.Invoke(log);
@@ -75,9 +78,6 @@ internal sealed class DefaultSentryStructuredLogger : SentryStructuredLogger, ID
             _options.DiagnosticLogger?.LogError(e, "The configureLog callback threw an exception. The Log will be dropped.");
             return;
         }
-
-        var scope = _hub.GetScope();
-        log.SetDefaultAttributes(_options, scope);
 
         CaptureLog(log);
     }

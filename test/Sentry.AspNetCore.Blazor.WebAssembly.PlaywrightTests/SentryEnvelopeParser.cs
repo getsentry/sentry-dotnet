@@ -1,5 +1,3 @@
-using System.Text.Json;
-
 namespace Sentry.AspNetCore.Blazor.WebAssembly.PlaywrightTests;
 
 internal static class SentryEnvelopeParser

@@ -2,19 +2,19 @@
 <!-- Sentry.targets runs this as a separate project, so that MSBuild downloads the CLI once per build instead of once per project and target framework. -->
 <Project DefaultTargets="GetSentryCLI">
 
-  <!-- Both the version and the hashes are updated by scripts/update-cli.ps1 -->
+  <!-- Both the version and the hashes are updated by scripts/update-cli-v4.ps1 -->
   <PropertyGroup>
-    <SentryCLIVersion>4.6.0</SentryCLIVersion>
+    <SentryCLIVersion>4.9.0</SentryCLIVersion>
   </PropertyGroup>
   <ItemGroup>
-    <SentryCLIDownload Include="sentry-darwin-arm64.gz" FileHash="5eb9288c0b275acc676b7f456a86e66d5d8be43bc5209aa358bd87265ddc6fe7" />
-    <SentryCLIDownload Include="sentry-darwin-x64.gz" FileHash="af941f0bf539daa1d95b7ab2693fc6c1478960ff5680ea79a449defe7bbb1203" />
-    <SentryCLIDownload Include="sentry-linux-arm64-musl.gz" FileHash="b78e0c7766993261cefdb7d8358c001fb5c380babca27f35a61de90c053cd37c" />
-    <SentryCLIDownload Include="sentry-linux-arm64.gz" FileHash="10a5a26d6009e33d4f4f4bab99e643c23083b083030466096b9b45637529d41a" />
-    <SentryCLIDownload Include="sentry-linux-x64-musl.gz" FileHash="d2c7a72b4b8b3b7198703875f1e35ef168abe6c60da0a731e8067dacb909782d" />
-    <SentryCLIDownload Include="sentry-linux-x64.gz" FileHash="2532cb671f99a247b5e19ca226749454f49b4d7159cb4bd36c66e64ff170a11c" />
-    <SentryCLIDownload Include="sentry-windows-arm64.exe.gz" FileHash="36a4ba68acb9554ae70613002245d7049b5e6e7e96d34f16897429c365a6ceef" />
-    <SentryCLIDownload Include="sentry-windows-x64.exe.gz" FileHash="a75a744a0b33d6a984a3044934e0efeef49a34062142785e4420ba905098f6c9" />
+    <SentryCLIDownload Include="sentry-darwin-arm64.gz" FileHash="bd497f96dae91de54e0693d3c5ac7f42a56100a75efddc35872b80a5cec8debc" />
+    <SentryCLIDownload Include="sentry-darwin-x64.gz" FileHash="a4a224c0f90d90dcc175a29bd73a11d8f00319593d4594c2f2638e011af26bc9" />
+    <SentryCLIDownload Include="sentry-linux-arm64-musl.gz" FileHash="b1ab520c3b2c1c045763c778ce0e2147f2c021f5ff9dde9878c3d20469a0ed2b" />
+    <SentryCLIDownload Include="sentry-linux-arm64.gz" FileHash="b2e0fee40fa6ce24ffca3d43e6479a35ecdb0f66014beabdd4359b123780a34a" />
+    <SentryCLIDownload Include="sentry-linux-x64-musl.gz" FileHash="81ff72a9750fcd78fff3e1785f14d91d327a89832b495f718394c5880873dc3d" />
+    <SentryCLIDownload Include="sentry-linux-x64.gz" FileHash="a4bdf23214d962df0989ca28d7b0df44bc7f26f93f687595e5235788646cccc8" />
+    <SentryCLIDownload Include="sentry-windows-arm64.exe.gz" FileHash="7350464300cd55b897d94f379e3abc3e981db80ce735aeff71e4a70f916ead6d" />
+    <SentryCLIDownload Include="sentry-windows-x64.exe.gz" FileHash="163136fb615238c77f3e21145c9602a311fb8981e86c305de8d074cfea3a9ae3" />
   </ItemGroup>
 
   <PropertyGroup>

@@ -37,6 +37,17 @@ public partial class MauiEventsBinderTests
     }
 
     [Fact]
+    public void OnBreadcrumbCreateCallback_NullSender_UsesEventNameAsMessage()
+    {
+        // Act
+        _fixture.Binder.OnBreadcrumbCreateCallback(new BreadcrumbEvent(null, "TestName"));
+
+        // Assert
+        var crumb = Assert.Single(_fixture.Scope.Breadcrumbs);
+        Assert.Equal("TestName", crumb.Message);
+    }
+
+    [Fact]
     public void ElementEventBinders_EnabledOnly()
     {
         // Arrange

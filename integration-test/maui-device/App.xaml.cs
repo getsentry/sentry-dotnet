@@ -75,6 +75,8 @@ public partial class App : Application
     {
         testArg = System.Environment.GetEnvironmentVariable("SENTRY_TEST_ARG");
 
+        SentrySdk.ConfigureScope(scope => scope.User.Other["plan"] = "pro");
+
 #pragma warning disable CS0618
         if (Enum.TryParse<CrashType>(testArg, ignoreCase: true, out var crashType))
         {
@@ -109,6 +111,10 @@ public partial class App : Application
 
     public static void Kill()
     {
+#if IOS
+        // SentrySdk.Close() leaves the Cocoa SDK running, and it may still be sending the previous run's crash report
+        CocoaSdk.Flush(MauiProgram.FlushTimeout);
+#endif
         SentrySdk.Close();
 
 #if ANDROID

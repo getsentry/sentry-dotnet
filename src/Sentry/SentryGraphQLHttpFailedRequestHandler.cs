@@ -26,22 +26,16 @@ internal class SentryGraphQLHttpFailedRequestHandler : SentryFailedRequestHandle
         try
         {
             json = GraphQLContentExtractor.ExtractResponseContentAsync(response, _options).Result;
-            if (json is { } jsonElement)
+            if (FirstErrorMessage(json) is { } errorMessage)
             {
-                if (jsonElement.TryGetProperty("errors", out var errorsElement))
-                {
-                    // We just show the first error... maybe there's a better way to do this when multiple errors exist.
-                    // We should check what the Java code is doing.
-                    var errorMessage = errorsElement[0].GetProperty("message").GetString() ?? "GraphQL Error";
-                    throw new GraphQLHttpRequestException(errorMessage);
-                }
+                throw new GraphQLHttpRequestException(errorMessage);
             }
             // No GraphQL errors, but we still might have an HTTP error status
             _httpFailedRequestHandler.DoEnsureSuccessfulResponse(request, response);
         }
         catch (Exception exception)
         {
-            exception.SetSentryMechanism(MechanismType, "GraphQL Failed Request Handler", false);
+            exception.SetSentryMechanism(MechanismType, "GraphQL Failed Request Handler");
 
             var @event = new SentryEvent(exception);
             var hint = new SentryHint(HintTypes.HttpResponseMessage, response);
@@ -96,5 +90,18 @@ internal class SentryGraphQLHttpFailedRequestHandler : SentryFailedRequestHandle
             }
             Hub.CaptureEvent(@event, hint: hint);
         }
+    }
+
+    private static string? FirstErrorMessage(JsonElement? json)
+    {
+        if (json?.GetPropertyOrNull("errors") is not { ValueKind: JsonValueKind.Array } errors
+            || errors.GetArrayLength() == 0)
+        {
+            return null;
+        }
+
+        return errors[0].GetPropertyOrNull("message") is { ValueKind: JsonValueKind.String } message
+            ? message.GetString()
+            : "GraphQL Error";
     }
 }

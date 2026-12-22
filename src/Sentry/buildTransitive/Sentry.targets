@@ -218,9 +218,9 @@
       <SentryCLIBaseCommand Condition="'$(SentryCLIBaseOptions.Trim())' != ''">$(SentryCLIBaseCommand) $(SentryCLIBaseOptions.Trim())</SentryCLIBaseCommand>
     </PropertyGroup>
 
-    <!-- The human-readable "sentry info" fails for organization auth tokens -->
-    <Exec Condition="'$(SentryCLI)' != ''" Command="$(SentryCLIBaseCommand) info --config-status-json" EnvironmentVariables="$(_SentryCLIEnvironment)"
-      IgnoreExitCode="true" IgnoreStandardErrorWarningFormat="true" ConsoleToMsBuild="true" StandardOutputImportance="Low" StandardErrorImportance="Normal">
+    <!-- The human-readable "sentry info" fails for organization auth tokens, and only the debug log tells a network error apart from one -->
+    <Exec Condition="'$(SentryCLI)' != ''" Command="$(SentryCLIBaseCommand) info --config-status-json" EnvironmentVariables="$(_SentryCLIEnvironment);SENTRY_LOG_LEVEL=debug"
+      IgnoreExitCode="true" IgnoreStandardErrorWarningFormat="true" ConsoleToMsBuild="true" StandardOutputImportance="Low" StandardErrorImportance="Low">
       <Output TaskParameter="ExitCode" PropertyName="_SentryCLIExitCode" />
       <Output TaskParameter="ConsoleOutput" PropertyName="_SentryCLIOutput" />
     </Exec>
@@ -262,7 +262,6 @@
       <!-- On CI, the CLI waits for Sentry to process the files by default -->
       <_SentryCLINoWait Condition="!$(SentryCLIUploadOptions.Contains('-wait'))">--no-wait</_SentryCLINoWait>
       <SentryCLIProGuardMappingUploadCommand>$(SentryCLIBaseCommand) proguard upload $(_SentryCLIProGuardOptions)</SentryCLIProGuardMappingUploadCommand>
-      <SentryCLIProGuardMappingUploadCommand Condition="'$(SentryCLIUploadOptions.Trim())' != ''">$(SentryCLIProGuardMappingUploadCommand) $(SentryCLIUploadOptions.Trim())</SentryCLIProGuardMappingUploadCommand>
       <_SentryCLIProposeVersionCommand>$(SentryCLIBaseCommand) release propose-version --json</_SentryCLIProposeVersionCommand>
       <_SentryCLICreateReleaseCommand>$(SentryCLIBaseCommand) release create</_SentryCLICreateReleaseCommand>
       <_SentryCLISetCommitsCommand>$(SentryCLIBaseCommand) release set-commits</_SentryCLISetCommitsCommand>
@@ -270,11 +269,16 @@
       <_SentryCLINotConfigured Condition="'$(_SentryCLIOrg)' == '' or '$(_SentryCLIProject)' == '' or $([System.Text.RegularExpressions.Regex]::IsMatch($(_SentryCLIOutput), '&quot;type&quot;:\s*null'))">true</_SentryCLINotConfigured>
     </PropertyGroup>
 
+    <PropertyGroup Condition="'$(SentryCLI)' != '' and '$(_SentryCLIExitCode)' == '0' and '$(_SentryCLINotConfigured)' != 'true'">
+      <_SentryCLIUnreachable Condition="$(_SentryCLIOutput.Contains('Failed to get current user: Network error'))">true</_SentryCLIUnreachable>
+    </PropertyGroup>
     <Warning Condition="'$(SentryCLI)' != '' and '$(_SentryCLIExitCode)' != '0'"
       Text="The Sentry CLI could not read its configuration.  Skipping Sentry uploads and release creation.  $(_SentryCLIOutput)" />
     <Message Importance="High" Condition="'$(SentryCLI)' != '' and '$(_SentryCLIExitCode)' == '0' and '$(_SentryCLINotConfigured)' == 'true'"
       Text="The Sentry CLI is not fully configured with authentication, organization, and project.  Skipping Sentry uploads and release creation." />
-    <PropertyGroup Condition="'$(_SentryCLIExitCode)' != '0' or '$(_SentryCLINotConfigured)' == 'true'">
+    <Warning Condition="'$(_SentryCLIUnreachable)' == 'true'"
+      Text="The Sentry CLI could not reach the Sentry server.  Skipping Sentry uploads and release creation." />
+    <PropertyGroup Condition="'$(_SentryCLIExitCode)' != '0' or '$(_SentryCLINotConfigured)' == 'true' or '$(_SentryCLIUnreachable)' == 'true'">
       <SentryCLI />
     </PropertyGroup>
   </Target>
@@ -402,6 +406,7 @@
         <Output TaskParameter="ExitCode" PropertyName="_SentryCLITrimmedPdbsExitCode" />
       </Exec>
       <PropertyGroup Condition="'$(SentryUseCLIv4)' == 'true'">
+        <_SentryCLIExitCode>0</_SentryCLIExitCode>
         <_SentryCLISymbolsWait>$(_SentryCLINoWait)</_SentryCLISymbolsWait>
         <!-- Sentry deletes source bundles that it processes before their PDB: https://github.com/getsentry/sentry-dotnet/issues/6116 -->
         <_SentryCLISymbolsWait Condition="'$(SentryUploadSources)' == 'true' and '$(_SentryCLINoWait)' != ''">--wait</_SentryCLISymbolsWait>
@@ -475,6 +480,7 @@
           <DebugFile>%(Identity)/Contents/Resources/DWARF/%(Filename)</DebugFile>
         </_SentryCLIBundleSourcesInput>
       </ItemGroup>
+      <Delete Files="@(_SentryCLIBundleSourcesInput->'%(Bundle)')" />
       <Exec
         Condition="'%(_SentryCLIBundleSourcesInput.Identity)' != ''"
         Command="&quot;$(SentryCLI)&quot; debug-files bundle-sources &quot;%(_SentryCLIBundleSourcesInput.DebugFile)&quot; --output &quot;%(_SentryCLIBundleSourcesInput.Bundle)&quot;"
@@ -482,9 +488,12 @@
         IgnoreExitCode="true" ContinueOnError="WarnAndContinue">
         <Output TaskParameter="ExitCode" ItemName="_SentryCLIBundleSourcesExitCode" />
       </Exec>
+      <ItemGroup>
+        <_SentryCLIBundle Include="@(_SentryCLIBundleSourcesInput->'%(Bundle)')" Condition="Exists('%(_SentryCLIBundleSourcesInput.Bundle)')" />
+      </ItemGroup>
       <Exec
-        Condition="'@(_SentryCLIBundleSourcesInput)' != '' and '@(_SentryCLIBundleSourcesExitCode->Distinct())' == '0'"
-        Command="$(SentryCLIDebugFilesUploadCommand) $(_SentryCLINoWait) -t sourcebundle @(_SentryCLIBundleSourcesInput -> '&quot;%(Bundle)&quot;', ' ')"
+        Condition="'@(_SentryCLIBundle)' != ''"
+        Command="$(SentryCLIDebugFilesUploadCommand) $(_SentryCLINoWait) -t sourcebundle @(_SentryCLIBundle -> '&quot;%(Identity)&quot;', ' ')"
         EnvironmentVariables="$(_SentryCLIEnvironment)" StdOutEncoding="utf-8" StdErrEncoding="utf-8"
         IgnoreExitCode="true" ContinueOnError="WarnAndContinue">
         <Output TaskParameter="ExitCode" ItemName="_SentryCLIUploadExitCode" />

@@ -56,8 +56,8 @@ catch
 # Get list of all projects in solution
 Write-Debug "Searching the repository for projects..."
 $projectPaths = Get-ChildItem -Path $repoRoot -Recurse -Filter *.csproj | `
-    Select-Object -ExpandProperty FullName | `
-    ForEach-Object { $_.Replace($repoRoot, '').Replace('\', '/') } # Force linux style separators for glob matching
+        Select-Object -ExpandProperty FullName | `
+        ForEach-Object { $_.Replace($repoRoot, '').Replace('\', '/') } # Force linux style separators for glob matching
 Write-Debug "Found $($projectPaths.Count) projects"
 
 # Generate a solution filter for each filter config
@@ -170,7 +170,8 @@ foreach ($filter in $config.filterConfigs)
 
 # Copy the Core solution to each of the required build solutions
 $source = Join-Path $repoRoot $config.coreSolution
-foreach ($buildSolution in $config.buildSolutions) {
-  $destination = Join-Path $repoRoot $buildSolution
-  Copy-Item -Path $source -Destination $destination -Force
+foreach ($buildSolution in $config.buildSolutions)
+{
+    $destination = Join-Path $repoRoot $buildSolution
+    Copy-Item -Path $source -Destination $destination -Force
 }

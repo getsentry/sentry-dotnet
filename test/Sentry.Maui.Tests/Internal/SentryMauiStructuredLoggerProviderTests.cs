@@ -1,9 +1,7 @@
 #nullable enable
 
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 using Sentry.Maui.Internal;
-using Sentry.Reflection;
 
 namespace Sentry.Maui.Tests.Internal;
 

@@ -1,5 +1,3 @@
-using System.IO;
-
 namespace ELFSharp.Utilities
 {
     internal static class Extensions

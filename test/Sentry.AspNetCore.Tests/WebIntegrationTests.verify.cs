@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Sentry.AspNetCore.TestUtils;
 
 namespace Sentry.AspNetCore.Tests;
 
@@ -20,8 +21,8 @@ public class WebIntegrationTests
     {
         // Arrange
         var transport = new RecordingTransport();
-        using var server = new TestServer(
-            new WebHostBuilder()
+        using var host = TestServerHost.Start(
+            web => web
                 .UseSentry(o =>
                 {
                     o.Dsn = ValidDsn;
@@ -53,13 +54,13 @@ public class WebIntegrationTests
                     app.UseEndpoints(routeBuilder => routeBuilder.MapControllers());
                 }));
 
-        var client = server.CreateClient();
+        var client = host.GetTestClient();
 
         // Act
         var result = await client.GetStringAsync("/v1.1/Target");
 
-        // dispose will ultimately trigger the background worker to flush
-        server.Dispose();
+        // stopping the host will ultimately trigger the background worker to flush
+        await host.StopAsync();
 
         await Verify(new { result, transport.Payloads })
             .IgnoreStandardSentryMembers()
@@ -86,8 +87,8 @@ public class WebIntegrationTests
     {
         // Arrange
         var transport = new RecordingTransport();
-        using var server = new TestServer(
-            new WebHostBuilder()
+        using var host = TestServerHost.Start(
+            web => web
                 .UseSentry(o =>
                 {
                     o.Dsn = ValidDsn;
@@ -123,7 +124,7 @@ public class WebIntegrationTests
                     app.UseEndpoints(_ => _.MapControllers());
                 }));
 
-        var client = server.CreateClient();
+        var client = host.GetTestClient();
 
         // Act
         var request = new HttpRequestMessage(HttpMethod.Options, "/Target");
@@ -132,8 +133,8 @@ public class WebIntegrationTests
         request.Headers.Add("Origin", "https://sentry.io/foo");
         var result = await client.SendAsync(request);
 
-        // dispose will ultimately trigger the background worker to flush
-        server.Dispose();
+        // stopping the host will ultimately trigger the background worker to flush
+        await host.StopAsync();
 
         // No transaction should be recorded for pre-flight/options requests
         // See: https://github.com/getsentry/sentry-dotnet/issues/1835#issuecomment-1239546099

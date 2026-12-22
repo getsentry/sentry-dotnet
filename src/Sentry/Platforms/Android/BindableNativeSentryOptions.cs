@@ -31,8 +31,10 @@ internal partial class BindableSentryOptions
         public bool? AttachThreads { get; set; }
         public TimeSpan? ConnectionTimeout { get; set; }
         public bool? EnableNdk { get; set; }
+        public bool? EnableScopePersistence { get; set; }
         public bool? EnableShutdownHook { get; set; }
         public bool? EnableUncaughtExceptionHandler { get; set; }
+        public TimeSpan? FlushTimeout { get; set; }
         public bool? PrintUncaughtStackTrace { get; set; }
         public double? ProfilesSampleRate { get; set; }
         public TimeSpan? ReadTimeout { get; set; }
@@ -76,8 +78,10 @@ internal partial class BindableSentryOptions
             options.AttachThreads = AttachThreads ?? options.AttachThreads;
             options.ConnectionTimeout = ConnectionTimeout ?? options.ConnectionTimeout;
             options.EnableNdk = EnableNdk ?? options.EnableNdk;
+            options.EnableScopePersistence = EnableScopePersistence ?? options.EnableScopePersistence;
             options.EnableShutdownHook = EnableShutdownHook ?? options.EnableShutdownHook;
             options.EnableUncaughtExceptionHandler = EnableUncaughtExceptionHandler ?? options.EnableUncaughtExceptionHandler;
+            options.FlushTimeout = FlushTimeout ?? options.FlushTimeout;
             options.PrintUncaughtStackTrace = PrintUncaughtStackTrace ?? options.PrintUncaughtStackTrace;
             options.ProfilesSampleRate = ProfilesSampleRate ?? options.ProfilesSampleRate;
             options.ReadTimeout = ReadTimeout ?? options.ReadTimeout;
