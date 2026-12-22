@@ -346,7 +346,7 @@
 
   <!-- Upload symbols to Sentry after the build. -->
   <Target Name="UploadDebugInfoToSentry" AfterTargets="$(SentryCLIUploadAfterTargets)" DependsOnTargets="PrepareSentryCLI"
-    Condition="'$(SentryCLI)' != '' and ('$(SentryUploadSymbols)' == 'true' or '$(SentryUploadSources)' == 'true')">
+    Condition="'$(UseSentryCLI)' == 'true' and '$(SentryCLI)' != '' and ('$(SentryUploadSymbols)' == 'true' or '$(SentryUploadSources)' == 'true')">
 
     <!-- For Android, we need to upload native symbols, but there's no point in uploading the intermediary ".dll.so" which just ended up being combined into the final app. -->
     <ItemGroup Condition="'$(IntermediateOutputPath)' != '' and $([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">
@@ -524,7 +524,7 @@
 
   <!-- Upload Android ProGuard mapping file to Sentry after the build. -->
   <Target Name="UploadAndroidProGuardMappingFileToSentry" AfterTargets="Build" DependsOnTargets="PrepareSentryCLI"
-          Condition="'$(SentryCLI)' != '' and '$(SentryUploadAndroidProGuardMapping)' == 'true' And '$(AndroidProguardMappingFile)' != ''">
+          Condition="'$(UseSentryCLI)' == 'true' and '$(SentryCLI)' != '' and '$(SentryUploadAndroidProGuardMapping)' == 'true' And '$(AndroidProguardMappingFile)' != ''">
 
     <Message Importance="High" Text="Preparing to upload Android Proguard mapping to Sentry for '$(MSBuildProjectName)': $(AndroidProguardMappingFile))" />
 
@@ -633,7 +633,7 @@
 
   <!-- Set release information after the build -->
   <Target Name="_CreateSentryRelease" AfterTargets="$(_SentryAfterBuildTargets)" DependsOnTargets="_GetSentryRelease"
-          Condition="'$(SentryCLI)' != '' and '$(SentryCreateRelease)' == 'true' and '$(_SentryRelease)' != ''">
+          Condition="'$(UseSentryCLI)' == 'true' and '$(SentryCLI)' != '' and '$(SentryCreateRelease)' == 'true' and '$(_SentryRelease)' != ''">
     <Message Importance="High" Text="Creating Sentry Release: $(_SentryRelease)" />
     <Exec
       Command="$(_SentryCLICreateReleaseCommand) $(_SentryRelease) $(SentryReleaseOptions)"
@@ -645,7 +645,7 @@
 
   <!-- Send commit details to Sentry -->
   <Target Name="_SentrySetCommits" AfterTargets="$(_SentryAfterBuildTargets)" DependsOnTargets="_CreateSentryRelease"
-          Condition="'$(SentryCLI)' != '' and '$(SentrySetCommits)' == 'true' and '$(_SentryRelease)' != ''">
+          Condition="'$(UseSentryCLI)' == 'true' and '$(SentryCLI)' != '' and '$(SentrySetCommits)' == 'true' and '$(_SentryRelease)' != ''">
     <Message Importance="High" Text="Setting Sentry commits" />
     <Exec
       Command="$(_SentryCLISetCommitsCommand) $(SentrySetCommitOptions) $(_SentryRelease) $(SentrySetCommitReleaseOptions)"

@@ -128,6 +128,88 @@ public class SentryGraphQlHttpFailedRequestHandlerTests
             Arg.Any<Scope>(), Arg.Any<SentryHint>());
     }
 
+    [Theory]
+    [InlineData(HttpStatusCode.OK, "OK")]
+    [InlineData(HttpStatusCode.OK, "<html><body>ok</body></html>")]
+    [InlineData(HttpStatusCode.OK, """[{"data":{"a":1}},{"data":{"b":2}}]""")]
+    [InlineData(HttpStatusCode.OK, """{"data":{"a":1},"errors":null}""")]
+    [InlineData(HttpStatusCode.OK, """{"data":{"a":1},"errors":[]}""")]
+    [InlineData(HttpStatusCode.OK, """{"data":{"a":1},"errors":{"message":"Bad query"}}""")]
+    [InlineData(HttpStatusCode.NotFound, "<html><body>Not Found</body></html>")]
+    public void HandleResponse_NoGraphQLErrors_DontCapture(HttpStatusCode statusCode, string body)
+    {
+        var hub = Substitute.For<IHub>();
+        var sut = new SentryGraphQLHttpFailedRequestHandler(hub, new SentryOptions { CaptureFailedRequests = true });
+
+        sut.HandleResponse(ResponseWithBody(statusCode, body));
+
+        hub.DidNotReceive().CaptureEvent(Arg.Any<SentryEvent>(), Arg.Any<Scope>(), Arg.Any<SentryHint>());
+    }
+
+    [Fact]
+    public void HandleResponse_UnreadableBody_DontCapture()
+    {
+        var hub = Substitute.For<IHub>();
+        var sut = new SentryGraphQLHttpFailedRequestHandler(hub, new SentryOptions { CaptureFailedRequests = true });
+        var response = new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new UnreadableContent(),
+            RequestMessage = SentryGraphQlTestHelpers.GetRequestQuery(ValidQuery)
+        };
+
+        sut.HandleResponse(response);
+
+        hub.DidNotReceive().CaptureEvent(Arg.Any<SentryEvent>(), Arg.Any<Scope>(), Arg.Any<SentryHint>());
+    }
+
+    private class UnreadableContent : HttpContent
+    {
+        protected override Task SerializeToStreamAsync(Stream stream, TransportContext context) => throw new IOException();
+
+        protected override bool TryComputeLength(out long length)
+        {
+            length = 0;
+            return false;
+        }
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.BadGateway, "<html><body>Bad Gateway</body></html>")]
+    [InlineData(HttpStatusCode.InternalServerError, "")]
+    [InlineData(HttpStatusCode.InternalServerError, """{"data":null}""")]
+    public void HandleResponse_ServerErrorWithoutGraphQLErrors_CapturesFailedStatusCode(HttpStatusCode statusCode, string body)
+    {
+        var @event = CaptureEvent(new SentryOptions { CaptureFailedRequests = true }, ResponseWithBody(statusCode, body));
+
+        @event.Exception.Should().BeOfType<HttpRequestException>()
+            .Which.Message.Should().Be($"Response status code does not indicate success: {(int)statusCode}");
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.OK, """{"errors":[{"message":"Bad query"}]}""", "Bad query")]
+    [InlineData(HttpStatusCode.InternalServerError, """{"errors":[{"message":"Bad query"}]}""", "Bad query")]
+    [InlineData(HttpStatusCode.OK, """{"errors":[{"extensions":{"code":"BAD_OP"}}]}""", "GraphQL Error")]
+    [InlineData(HttpStatusCode.OK, """{"errors":[{"message":42}]}""", "GraphQL Error")]
+    [InlineData(HttpStatusCode.OK, """{"errors":["Bad query"]}""", "GraphQL Error")]
+    public void HandleResponse_GraphQLErrors_CapturesFirstErrorMessageOnce(HttpStatusCode statusCode, string body, string expectedMessage)
+    {
+        var hub = Substitute.For<IHub>();
+        var events = new List<SentryEvent>();
+        hub.CaptureEvent(Arg.Do<SentryEvent>(events.Add), hint: Arg.Any<SentryHint>());
+        var sut = new SentryGraphQLHttpFailedRequestHandler(hub, new SentryOptions { CaptureFailedRequests = true });
+
+        sut.HandleResponse(ResponseWithBody(statusCode, body));
+
+        events.Should().ContainSingle().Which.Exception.Should().BeOfType<GraphQLHttpRequestException>()
+            .Which.Message.Should().Be(expectedMessage);
+    }
+
+    private static HttpResponseMessage ResponseWithBody(HttpStatusCode statusCode, string body) => new(statusCode)
+    {
+        Content = new StringContent(body),
+        RequestMessage = SentryGraphQlTestHelpers.GetRequestQuery(ValidQuery)
+    };
+
     [Fact]
     public void HandleResponse_Error_FiltersCookies()
     {
@@ -477,8 +559,8 @@ public class SentryGraphQlHttpFailedRequestHandlerTests
             @event.Should().NotBeNull();
 
             // Ensure the mechanism is set
-            @event.Exception?.Data[Mechanism.MechanismKey].Should().Be(SentryGraphQLHttpFailedRequestHandler.MechanismType);
-            @event.Exception?.Data[Mechanism.HandledKey].Should().Be(false);
+            @event.Exception!.Data[Mechanism.MechanismKey].Should().Be(SentryGraphQLHttpFailedRequestHandler.MechanismType);
+            @event.Exception!.Data[Mechanism.DescriptionKey].Should().Be("GraphQL Failed Request Handler");
 
             // Ensure the request properties are captured
             @event.Request.Method.Should().Be(HttpMethod.Post.ToString());
@@ -659,4 +741,47 @@ public class SentryGraphQlHttpFailedRequestHandlerTests
             hint.Items[HintTypes.HttpResponseMessage].Should().Be(response);
         }
     }
+
+    [Fact]
+    public void HandleResponse_GraphQLError_RecordsErrorWithoutEndingSessionOrTransaction()
+    {
+        var options = new SentryOptions
+        {
+            Dsn = ValidDsn,
+            Release = "release",
+            TracesSampleRate = 1.0,
+            AutoSessionTracking = false,
+            CacheDirectoryPath = null
+        };
+        var envelopes = new List<Envelope>();
+        var worker = Substitute.For<IBackgroundWorker>();
+        worker.EnqueueEnvelope(Arg.Do<Envelope>(envelopes.Add)).Returns(true);
+        var sessionManager = new GlobalSessionManager(options);
+        using var hub = new Hub(options, new SentryClient(options, worker, sessionManager: sessionManager), sessionManager);
+        hub.StartSession();
+        var transaction = hub.StartTransaction("test", "operation");
+        hub.ConfigureScope(scope => scope.Transaction = transaction);
+
+        var response = new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent("""{"errors":[{"message":"Bad query"}],"data":null}"""),
+            RequestMessage = SentryGraphQlTestHelpers.GetRequestQuery(ValidQuery)
+        };
+
+        new SentryGraphQLHttpFailedRequestHandler(hub, options).HandleResponse(response);
+
+        var eventEnvelope = envelopes.Should().ContainSingle(e => PayloadsOf(e).OfType<SentryEvent>().Any()).Which;
+        var @event = PayloadsOf(eventEnvelope).OfType<SentryEvent>().Single();
+        var sessionUpdate = PayloadsOf(eventEnvelope).OfType<SessionUpdate>().Should().ContainSingle().Which;
+        using (new AssertionScope())
+        {
+            @event.SentryExceptions.Should().ContainSingle().Which.Mechanism!.Handled.Should().BeTrue();
+            sessionUpdate.EndStatus.Should().BeNull();
+            sessionUpdate.ErrorCount.Should().Be(1);
+            transaction.IsFinished.Should().BeFalse();
+        }
+    }
+
+    private static IEnumerable<object> PayloadsOf(Envelope envelope) =>
+        envelope.Items.Select(i => i.Payload).OfType<JsonSerializable>().Select(p => p.Source);
 }

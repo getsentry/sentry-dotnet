@@ -202,7 +202,7 @@ public partial class SentryOptions
         /// The default value is <c>true</c> (enabled).
         /// </summary>
         /// <remarks>
-        /// The scope (user, tags, extras, contexts, breadcrumbs, …) is written to the app's cache directory on
+        /// The scope (user, tags, extras, breadcrumbs, …) is written to the app's cache directory on
         /// every change. Disable this to stop the Android SDK writing scope data to disk, at the cost of less
         /// context on ANR and tombstone events. With <c>OnErrorSampleRate</c>, a crash also loses its Session
         /// Replay, because the Android SDK sends that replay on the next app launch and finds it through the
