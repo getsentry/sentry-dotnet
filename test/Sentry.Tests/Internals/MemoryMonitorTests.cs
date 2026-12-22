@@ -184,14 +184,20 @@ public class MemoryMonitorTests
         public readonly InvalidOperationException Failure = new();
         public readonly SemaphoreSlim Registered = new(0);
 
-        public void RegisterForFullGCNotification(int maxGenerationThreshold, int largeObjectHeapThreshold) =>
-            Registered.Release();
+        public void RegisterForFullGCNotification(int maxGenerationThreshold, int largeObjectHeapThreshold) { }
 
         private int _cancels;
+        private readonly SemaphoreSlim _cancelled = new(0);
 
         public GCNotificationStatus WaitForFullGCApproach(TimeSpan timeout)
         {
-            Thread.Sleep(10);
+            // Keep the registration alive until the queued cancellation callback runs.
+            Registered.Release();
+            if (!_cancelled.Wait(TimeSpan.FromSeconds(10)))
+            {
+                throw new TimeoutException();
+            }
+
             return GCNotificationStatus.Timeout;
         }
 
@@ -204,6 +210,8 @@ public class MemoryMonitorTests
             {
                 throw Failure;
             }
+
+            _cancelled.Release();
         }
     }
 
