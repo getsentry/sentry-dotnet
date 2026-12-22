@@ -663,12 +663,10 @@ public class CachingTransportTests : IDisposable
             .Returns(_ => Task.FromException(exception));
 
         // Act
-        var stopwatch = Stopwatch.StartNew();
         await using var transport = CachingTransport.Create(innerTransport, _options);
-        stopwatch.Stop();
 
         // Assert
-        stopwatch.Elapsed.Should().BeLessThan(CachingTransport.StartupCrashFlushDuration);
+        _logger.Entries.Should().Contain(x => x.RawMessage == "No longer waiting for the cache to flush. Resuming initialization.");
         await innerTransport.Received(1).SendEnvelopeAsync(Arg.Any<Envelope>(), Arg.Any<CancellationToken>());
         GetAllCachedFiles().Should().ContainSingle();
     }
@@ -689,12 +687,10 @@ public class CachingTransportTests : IDisposable
         using var innerTransport = new FakeTransport();
 
         // Act
-        var stopwatch = Stopwatch.StartNew();
         await using var transport = CachingTransport.Create(innerTransport, _options);
-        stopwatch.Stop();
 
         // Assert
-        stopwatch.Elapsed.Should().BeLessThan(CachingTransport.StartupCrashFlushDuration);
+        _logger.Entries.Should().Contain(x => x.RawMessage == "No longer waiting for the cache to flush. Resuming initialization.");
         innerTransport.GetSentEnvelopes().Should().BeEmpty();
         GetAllCachedFiles().Should().ContainSingle();
     }
@@ -711,7 +707,7 @@ public class CachingTransportTests : IDisposable
         var innerTransport = Substitute.For<ITransport>();
         innerTransport
             .SendEnvelopeAsync(Arg.Any<Envelope>(), Arg.Any<CancellationToken>())
-            .Returns(callInfo => Task.Delay(100, callInfo.Arg<CancellationToken>()));
+            .Returns(async _ => await Task.Yield());
 
         // Act
         await using var transport = CachingTransport.Create(innerTransport, _options);
@@ -763,14 +759,14 @@ public class CachingTransportTests : IDisposable
         await CacheEnvelopeFromPreviousSessionAsync();
         _options.InitCacheFlushTimeout = TimeSpan.FromSeconds(30);
 
-        using var sendingCompleted = new CancellationTokenSource(TimeSpan.FromSeconds(3));
-        var innerTransport = GetTransportSendingUntil(sendingCompleted.Token);
+        var waited = false;
 
         // Act
-        await using var transport = CachingTransport.Create(innerTransport, _options);
+        await using var transport = CachingTransport.Create(Substitute.For<ITransport>(), _options,
+            waitForCacheFlush: (_, _) => waited = true);
 
         // Assert
-        sendingCompleted.IsCancellationRequested.Should().BeFalse();
+        waited.Should().BeFalse();
     }
 
     [Fact]
@@ -783,14 +779,14 @@ public class CachingTransportTests : IDisposable
         }
         await CacheEnvelopeFromPreviousSessionAsync();
 
-        using var sendingCompleted = new CancellationTokenSource(TimeSpan.FromSeconds(3));
-        var innerTransport = GetTransportSendingUntil(sendingCompleted.Token);
+        var waited = false;
 
         // Act
-        await using var transport = CachingTransport.Create(innerTransport, _options);
+        await using var transport = CachingTransport.Create(Substitute.For<ITransport>(), _options,
+            waitForCacheFlush: (_, _) => waited = true);
 
         // Assert
-        sendingCompleted.IsCancellationRequested.Should().BeFalse();
+        waited.Should().BeFalse();
     }
 
     private void CrashOnStartup()
