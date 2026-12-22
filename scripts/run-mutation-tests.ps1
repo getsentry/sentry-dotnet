@@ -7,8 +7,6 @@
     the changed lines. Lists the mutants no test caught in StrykerOutput/summary.md, with the full reports in
     StrykerOutput/<Name>/reports.
 
-    It restores the test projects without UnoptimizedAssemblyDetector, and the next normal build restores it again.
-
 .EXAMPLE
     dotnet tool install --global dotnet-stryker
     pwsh scripts/run-mutation-tests.ps1 -Base origin/main
@@ -105,9 +103,7 @@ foreach ($project in $hunks | Group-Object { ($_.File -split '/')[1] })
     Push-Location (Split-Path $testProjects[0])
     try
     {
-        # Stryker analyzes the projects before building them, so restore them first without UnoptimizedAssemblyDetector,
-        # which breaks that analysis (see Directory.Build.props)
-        $env:SkipUnoptimizedAssemblyDetector = 'true'
+        # Stryker analyzes the projects before building them, so restore them first
         $testProjects | ForEach-Object { dotnet restore $_ }
         dotnet stryker --config-file "$output/stryker-config.json" --output $output --skip-version-check
     }
@@ -119,7 +115,6 @@ foreach ($project in $hunks | Group-Object { ($_.File -split '/')[1] })
     }
     finally
     {
-        Remove-Item Env:SkipUnoptimizedAssemblyDetector -ErrorAction Ignore
         Pop-Location
     }
 

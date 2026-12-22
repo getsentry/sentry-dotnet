@@ -1,5 +1,3 @@
-using NSubstitute.Exceptions;
-
 namespace Sentry.Maui.Tests;
 
 public class SentryMauiOptionsTests

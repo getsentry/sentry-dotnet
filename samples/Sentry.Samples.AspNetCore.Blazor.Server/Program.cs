@@ -2,7 +2,6 @@
 
 using Microsoft.AspNetCore.Components.Server.Circuits;
 using OpenTelemetry.Trace;
-using Sentry.OpenTelemetry.Exporter;
 using Sentry.Samples.AspNetCore.Blazor.Server.Services;
 
 var builder = WebApplication.CreateBuilder(args);

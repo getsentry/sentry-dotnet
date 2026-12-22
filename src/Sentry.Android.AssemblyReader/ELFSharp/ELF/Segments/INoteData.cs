@@ -1,6 +1,3 @@
-using System.Collections.ObjectModel;
-using System.IO;
-
 namespace ELFSharp.ELF.Segments
 {
     internal interface INoteData

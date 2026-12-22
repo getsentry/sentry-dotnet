@@ -1,5 +1,3 @@
-using System.Diagnostics;
-
 namespace Sentry.Maui.Internal;
 
 internal static class Extensions

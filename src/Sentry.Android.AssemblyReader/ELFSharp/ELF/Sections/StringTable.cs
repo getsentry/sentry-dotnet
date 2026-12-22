@@ -1,7 +1,3 @@
-using System;
-using System.Collections.Generic;
-using System.Diagnostics;
-using System.Text;
 using ELFSharp.Utilities;
 
 namespace ELFSharp.ELF.Sections

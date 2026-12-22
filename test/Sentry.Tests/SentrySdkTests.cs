@@ -1,17 +1,5 @@
-using System;
-using System.Linq;
-using System.Threading;
-using System.Threading.Tasks;
-using FluentAssertions;
-using NSubstitute;
-using Sentry.Extensibility;
-using Sentry.Internal;
 using Sentry.Internal.Http;
 using Sentry.Internal.ScopeStack;
-using Sentry.Protocol.Envelopes;
-using Sentry.Testing;
-using Xunit;
-using Xunit.Abstractions;
 using static Sentry.Internal.Constants;
 
 namespace Sentry.Tests;

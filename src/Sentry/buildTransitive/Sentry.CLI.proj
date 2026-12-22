@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sentry.targets runs this as a separate project, so that MSBuild downloads the CLI once per build instead of once per project and target framework. -->
+<Project DefaultTargets="GetSentryCLI">
+
+  <!-- Both the version and the hashes are updated by scripts/update-cli-v4.ps1 -->
+  <PropertyGroup>
+    <SentryCLIVersion>4.9.0</SentryCLIVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <SentryCLIDownload Include="sentry-darwin-arm64.gz" FileHash="bd497f96dae91de54e0693d3c5ac7f42a56100a75efddc35872b80a5cec8debc" />
+    <SentryCLIDownload Include="sentry-darwin-x64.gz" FileHash="a4a224c0f90d90dcc175a29bd73a11d8f00319593d4594c2f2638e011af26bc9" />
+    <SentryCLIDownload Include="sentry-linux-arm64-musl.gz" FileHash="b1ab520c3b2c1c045763c778ce0e2147f2c021f5ff9dde9878c3d20469a0ed2b" />
+    <SentryCLIDownload Include="sentry-linux-arm64.gz" FileHash="b2e0fee40fa6ce24ffca3d43e6479a35ecdb0f66014beabdd4359b123780a34a" />
+    <SentryCLIDownload Include="sentry-linux-x64-musl.gz" FileHash="81ff72a9750fcd78fff3e1785f14d91d327a89832b495f718394c5880873dc3d" />
+    <SentryCLIDownload Include="sentry-linux-x64.gz" FileHash="a4bdf23214d962df0989ca28d7b0df44bc7f26f93f687595e5235788646cccc8" />
+    <SentryCLIDownload Include="sentry-windows-arm64.exe.gz" FileHash="7350464300cd55b897d94f379e3abc3e981db80ce735aeff71e4a70f916ead6d" />
+    <SentryCLIDownload Include="sentry-windows-x64.exe.gz" FileHash="163136fb615238c77f3e21145c9602a311fb8981e86c305de8d074cfea3a9ae3" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <_SentryCLIHost Condition="$([MSBuild]::IsOSPlatform('OSX'))">darwin</_SentryCLIHost>
+    <_SentryCLIHost Condition="$([MSBuild]::IsOSPlatform('Linux'))">linux</_SentryCLIHost>
+    <_SentryCLIHost Condition="$([MSBuild]::IsOSPlatform('Windows'))">windows</_SentryCLIHost>
+    <_SentryCLIHost>$(_SentryCLIHost)-$([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString().ToLowerInvariant())</_SentryCLIHost>
+    <_SentryCLIHost Condition="$(_SentrySdkRuntimeIdentifier.StartsWith('linux-musl-'))">$(_SentryCLIHost)-musl</_SentryCLIHost>
+    <_SentryCLIFileName>sentry-$(_SentryCLIHost)</_SentryCLIFileName>
+    <_SentryCLIFileName Condition="$([MSBuild]::IsOSPlatform('Windows'))">$(_SentryCLIFileName).exe</_SentryCLIFileName>
+
+    <_SentryCLIInstallDirectory>$(SentryCLIDirectory)</_SentryCLIInstallDirectory>
+    <_SentryCLIInstallDirectory Condition="'$(SentryCLIDirectory)' == ''">$([MSBuild]::EnsureTrailingSlash('$(_SentryCLICacheDirectory)'))$(SentryCLIVersion)</_SentryCLIInstallDirectory>
+    <_SentryCLIInstallDirectory>$([MSBuild]::EnsureTrailingSlash('$(_SentryCLIInstallDirectory)'))</_SentryCLIInstallDirectory>
+    <_SentryCLIPath>$(_SentryCLIInstallDirectory)$(_SentryCLIFileName)</_SentryCLIPath>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <_SentryCLIHostDownload Include="@(SentryCLIDownload->WithMetadataValue('Identity', '$(_SentryCLIFileName).gz'))" />
+  </ItemGroup>
+
+  <UsingTask TaskName="SentryUnpackCLI" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)\Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup>
+      <Archive Required="true" />
+      <Destination Required="true" />
+    </ParameterGroup>
+    <Task>
+      <Using Namespace="System.Diagnostics" />
+      <Using Namespace="System.IO" />
+      <Using Namespace="System.IO.Compression" />
+      <Code Type="Fragment" Language="cs">
+        <![CDATA[
+  var unpacked = Path.ChangeExtension(Archive, null);
+  using (var source = new GZipStream(File.OpenRead(Archive), CompressionMode.Decompress))
+  using (var target = File.Create(unpacked))
+  {
+    source.CopyTo(target);
+  }
+  if (Path.DirectorySeparatorChar == '/')
+  {
+    using (var chmod = Process.Start("chmod", $"+x \"{unpacked}\""))
+    {
+      chmod.WaitForExit();
+    }
+  }
+  try
+  {
+    File.Move(unpacked, Destination);
+  }
+  catch (IOException) when (File.Exists(Destination))
+  {
+    Log.LogMessage($"Another build has already installed {Destination}");
+  }
+  ]]>
+      </Code>
+    </Task>
+  </UsingTask>
+
+  <Target Name="GetSentryCLI" DependsOnTargets="_DownloadSentryCLI" Returns="$(_SentryCLIResult)">
+    <PropertyGroup>
+      <_SentryCLIResult Condition="Exists('$(_SentryCLIPath)')">$(_SentryCLIPath)</_SentryCLIResult>
+    </PropertyGroup>
+    <Warning Condition="'$(_SentryCLIResult)' == '' and '$(SentryCLIDirectory)' != ''"
+      Text="Could not find Sentry CLI $(SentryCLIVersion) at $(_SentryCLIPath).  Skipping Sentry uploads and release creation.  SentryUseCLIv4 needs Sentry CLI 4, which can't use Sentry CLI 3's files (sentry-cli-*).  Either download https://github.com/getsentry/toolkit/releases/download/cli@$(SentryCLIVersion)/$(_SentryCLIFileName) into $(_SentryCLIInstallDirectory) (and make it executable on macOS and Linux), or remove SentryCLIDirectory to let the build download it." />
+    <Warning Condition="'$(_SentryCLIResult)' == '' and '$(SentryCLIDirectory)' == '' and '@(_SentryCLIHostDownload)' == ''"
+      Text="There is no Sentry CLI for $(_SentryCLIHost).  Skipping Sentry uploads and release creation." />
+    <Warning Condition="'$(_SentryCLIResult)' == '' and '$(SentryCLIDirectory)' == '' and '@(_SentryCLIHostDownload)' != ''"
+      Text="Could not download the Sentry CLI.  Skipping Sentry uploads and release creation.  To build without downloading it, get $(_SentryCLIFileName) from https://github.com/getsentry/toolkit/releases/tag/cli@$(SentryCLIVersion) and set the SentryCLIDirectory property to the folder that contains it." />
+  </Target>
+
+  <Target Name="_DownloadSentryCLI" Condition="'$(SentryCLIDirectory)' == '' and '@(_SentryCLIHostDownload)' != '' and !Exists('$(_SentryCLIPath)')">
+    <PropertyGroup>
+      <_SentryCLIDownloadUrl Condition="'$(_SentryCLIDownloadUrl)' == ''">https://downloads.sentry-cdn.com/sentry-cli/$(SentryCLIVersion)</_SentryCLIDownloadUrl>
+      <_SentryCLIDownloadDirectory>$(_SentryCLIInstallDirectory)$([System.Guid]::NewGuid())</_SentryCLIDownloadDirectory>
+      <_SentryCLIArchive>$(_SentryCLIDownloadDirectory)/@(_SentryCLIHostDownload)</_SentryCLIArchive>
+    </PropertyGroup>
+    <DownloadFile SourceUrl="$(_SentryCLIDownloadUrl)/@(_SentryCLIHostDownload)" DestinationFolder="$(_SentryCLIDownloadDirectory)" Retries="2" RetryDelayMilliseconds="1000" Timeout="15000" ContinueOnError="WarnAndContinue" />
+    <VerifyFileHash Condition="'$(MSBuildLastTaskResult)' == 'true'" File="$(_SentryCLIArchive)" Hash="@(_SentryCLIHostDownload->'%(FileHash)')" ContinueOnError="WarnAndContinue" />
+    <SentryUnpackCLI Condition="'$(MSBuildLastTaskResult)' == 'true'" Archive="$(_SentryCLIArchive)" Destination="$(_SentryCLIPath)" ContinueOnError="WarnAndContinue" />
+    <RemoveDir Directories="$(_SentryCLIDownloadDirectory)" ContinueOnError="WarnAndContinue" />
+  </Target>
+
+</Project>

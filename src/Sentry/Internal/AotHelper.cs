@@ -1,4 +1,3 @@
-using System;
 using Sentry.CompilerServices;
 using Sentry.Extensibility;
 

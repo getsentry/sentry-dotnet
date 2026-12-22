@@ -8,7 +8,6 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Sentry;
 using Sentry.AspNetCore;
-using Sentry.Extensibility;
 using Sentry.Extensions.Logging;
 using Sentry.Reflection;
 

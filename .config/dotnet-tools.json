@@ -3,7 +3,7 @@
   "isRoot": true,
   "tools": {
     "sharpie.bind.tool": {
-      "version": "27.2.0.78",
+      "version": "27.3.0.109",
       "commands": [
         "sharpie"
       ],

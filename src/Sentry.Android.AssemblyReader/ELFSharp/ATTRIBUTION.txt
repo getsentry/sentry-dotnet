@@ -2,8 +2,14 @@ The code in this subdirectory was adapted from:
 https://github.com/konrad-kruczynski/elfsharp/tree/0c859b7b4b8c73bd1194021672681586c1b7139e
 
 The only changes to the code are:
-- Public members have been made internal
+- Public types have been made internal
 - Nullability warnings have been disabled
+- Unused using directives have been removed, and ELF.cs has a using alias for SectionHeader
+- UImage.cs calls Enumerable.Reverse explicitly, to work around a C# 14 breaking change
+- The code has been reformatted: statements after if and for are on their own line, interface
+  members are explicitly public, this. qualifiers and trailing whitespace are gone, one ///
+  comment is now //, and the files are UTF-8 without a BOM, with LF line endings and a final
+  newline
 
 The original license is as follows:
 

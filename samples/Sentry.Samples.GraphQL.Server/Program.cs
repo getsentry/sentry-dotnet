@@ -12,7 +12,6 @@ using GraphQL.Telemetry;
 using GraphQL.Types;
 using OpenTelemetry.Resources;
 using OpenTelemetry.Trace;
-using Sentry.OpenTelemetry.Exporter;
 using Sentry.Samples.GraphQL.Server.Notes;
 
 namespace Sentry.Samples.GraphQL.Server;

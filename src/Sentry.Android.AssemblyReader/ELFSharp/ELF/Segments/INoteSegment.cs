@@ -1,5 +1,3 @@
-using System.Collections.Generic;
-
 namespace ELFSharp.ELF.Segments
 {
     internal interface INoteSegment : ISegment
