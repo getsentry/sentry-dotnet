@@ -168,7 +168,7 @@ public class SentryLogTests
     [Fact]
     public void SetDefaultAttributes_SendDefaultPii_SetsServerAddressToMachineName()
     {
-        var options = new SentryOptions { HostNameDefault = true, SendDefaultPii = true };
+        var options = new SentryOptions { IsDeviceOnly = false, SendDefaultPii = true };
         var log = new SentryLog(Timestamp, TraceId, SentryLogLevel.Info, "message");
 
         log.SetDefaultAttributes(options, new Scope(options));

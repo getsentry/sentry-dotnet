@@ -181,7 +181,7 @@ public partial class SentryMetricEmitterTests : IDisposable
     [Fact]
     public void Emit_SendDefaultPii_SetsServerAddressToMachineName()
     {
-        _fixture.Options.HostNameDefault = true;
+        _fixture.Options.IsDeviceOnly = false;
         _fixture.Options.SendDefaultPii = true;
 
         var metric = EmitAndCapture();

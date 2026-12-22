@@ -114,7 +114,8 @@ internal partial class BindableSentryOptions
         options.SpotlightUrl = SpotlightUrl ?? options.SpotlightUrl;
         if (DataCollection is not null)
         {
-            DataCollection.ApplyTo(options.GetOrCreateDataCollection());
+            options.DataCollection ??= new Sentry.DataCollectionOptions();
+            DataCollection.ApplyTo(options.DataCollection);
         }
 
 #if ANDROID

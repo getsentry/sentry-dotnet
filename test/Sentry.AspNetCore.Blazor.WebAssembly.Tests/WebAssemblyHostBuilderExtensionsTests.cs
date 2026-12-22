@@ -52,14 +52,13 @@ public class WebAssemblyHostBuilderExtensionsTests : IDisposable
     }
 
     [Fact]
-    public void AddSentryBlazor_DataCollectionConfigured_HostNameFalse()
+    public void AddSentryBlazor_HostNameTrue_EventHasNoServerName()
     {
-        var options = GetOptions(_ => { }, ("Sentry:DataCollection:UserInfo", "false"));
+        using var provider = GetSut(_ => { }, ("Sentry:DataCollection:HostName", "true"));
 
-        bool? hostName = null;
-        options.ConfigureDataCollection(dataCollection => hostName = dataCollection.HostName);
+        provider.GetRequiredService<IHub>().CaptureMessage("message");
 
-        Assert.False(hostName);
+        _events.Should().ContainSingle().Which.ServerName.Should().BeNull();
     }
 
     [Fact]

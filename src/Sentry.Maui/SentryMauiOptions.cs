@@ -15,6 +15,8 @@ public class SentryMauiOptions : SentryHostOptions
     /// </summary>
     public SentryMauiOptions()
     {
+        IsDeviceOnly = true;
+
         // Set defaults for options that are different for MAUI.
         // The user can change these. If you want to force a value, use SentryMauiOptionsSetup instead.
         // Also, some of these are already set in the base Sentry SDK, but since we don't yet have native targets
@@ -22,7 +24,6 @@ public class SentryMauiOptions : SentryHostOptions
         AutoSessionTracking = true;
         DetectStartupTime = StartupTimeDetectionMode.Fast;
         IsEnvironmentUser = false;
-        HostNameDefault = false;
         SetSdk(Constants.SdkName, typeof(SentryMauiOptions).Assembly.GetNameAndVersion());
 #if !PLATFORM_NEUTRAL
         CacheDirectoryPath = Microsoft.Maui.Storage.FileSystem.CacheDirectory;

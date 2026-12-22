@@ -258,7 +258,7 @@ public class MainSentryEventProcessorTests
         var sut = _fixture.GetSut();
         var evt = new SentryEvent();
 
-        _fixture.SentryOptions.HostNameDefault = true;
+        _fixture.SentryOptions.IsDeviceOnly = false;
         _fixture.SentryOptions.SendDefaultPii = true;
         _ = sut.Process(evt);
 
@@ -268,7 +268,7 @@ public class MainSentryEventProcessorTests
     [Fact]
     public void Process_DataCollectionConfigured_ServerNameSet()
     {
-        _fixture.SentryOptions.HostNameDefault = true;
+        _fixture.SentryOptions.IsDeviceOnly = false;
         _fixture.SentryOptions.ConfigureDataCollection();
         var sut = _fixture.GetSut();
         var evt = new SentryEvent();

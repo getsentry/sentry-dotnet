@@ -28,7 +28,7 @@ public class ScopeDefaultsTests
     [Fact]
     public void Ctor_HostNameWithDataCollection_UsesMachineName()
     {
-        var options = new SentryOptions { HostNameDefault = true };
+        var options = new SentryOptions { IsDeviceOnly = false };
         options.ConfigureDataCollection();
 
         var sut = new ScopeDefaults(options);

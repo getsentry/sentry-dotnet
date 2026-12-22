@@ -337,8 +337,7 @@ public class SentryOptions
     /// Superseded by <see cref="ConfigureDataCollection(Action{DataCollectionOptions})"/>. Once that has been called,
     /// integrations ignore this option, apart from the exceptions below. To keep what <c>SendDefaultPii = true</c>
     /// collects, call <see cref="ConfigureDataCollection()"/>, whose defaults collect every category with sensitive
-    /// keys filtered out, apart from <see cref="DataCollectionOptions.HostName"/> on a user's device. Unlike
-    /// <c>SendDefaultPii = true</c>, it sanitizes database statements.
+    /// keys filtered out. Unlike <c>SendDefaultPii = true</c>, it sanitizes database statements.
     /// </para>
     /// <para>
     /// The closest equivalent of <c>SendDefaultPii = false</c> is:
@@ -407,7 +406,8 @@ public class SentryOptions
     {
         ArgumentNullException.ThrowIfNull(configure);
 
-        configure(GetOrCreateDataCollection());
+        DataCollection ??= new DataCollectionOptions();
+        configure(DataCollection);
     }
 
     /// <summary>
@@ -418,17 +418,14 @@ public class SentryOptions
     /// Categories set by an earlier call keep their values.
     /// </remarks>
     /// <seealso href="https://develop.sentry.dev/sdk/foundations/client/data-collection/"/>
-    public void ConfigureDataCollection() => GetOrCreateDataCollection();
-
-    internal DataCollectionOptions GetOrCreateDataCollection() =>
-        DataCollection ??= new DataCollectionOptions { HostName = HostNameDefault };
+    public void ConfigureDataCollection() => DataCollection ??= new DataCollectionOptions();
 
     internal DataCollectionOptions? DataCollection { get; set; }
 
 #if ANDROID || IOS || MACCATALYST
-    internal bool HostNameDefault { get; set; }
+    internal bool IsDeviceOnly { get; set; } = true;
 #else
-    internal bool HostNameDefault { get; set; } = true;
+    internal bool IsDeviceOnly { get; set; }
 #endif
 
     internal DataCollectionResolver DataCollectionResolver { get; }

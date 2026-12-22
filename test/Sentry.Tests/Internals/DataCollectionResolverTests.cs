@@ -128,15 +128,13 @@ public class DataCollectionResolverTests
     }
 
     [Theory]
-    [InlineData(true, false, false, false)]
-    [InlineData(true, true, false, true)]
-    [InlineData(true, false, true, true)]
-    [InlineData(false, true, false, false)]
-    [InlineData(false, false, true, false)]
+    [InlineData(false, false, false)]
+    [InlineData(true, false, true)]
+    [InlineData(false, true, true)]
     public void HostNameWithLegacyPiiGate_RequiresSendDefaultPiiOrDataCollection(
-        bool hostNameDefault, bool sendDefaultPii, bool configureDataCollection, bool expected)
+        bool sendDefaultPii, bool configureDataCollection, bool expected)
     {
-        var options = new SentryOptions { HostNameDefault = hostNameDefault, SendDefaultPii = sendDefaultPii };
+        var options = new SentryOptions { IsDeviceOnly = false, SendDefaultPii = sendDefaultPii };
         if (configureDataCollection)
         {
             options.ConfigureDataCollection();
@@ -146,28 +144,43 @@ public class DataCollectionResolverTests
     }
 
     [Theory]
-    [InlineData(true, false, true)]
-    [InlineData(true, true, true)]
-    [InlineData(false, false, false)]
-    [InlineData(false, true, false)]
-    public void HostName_FollowsDefaultWithoutSendDefaultPii(
-        bool hostNameDefault, bool configureDataCollection, bool expected)
+    [InlineData(false)]
+    [InlineData(true)]
+    public void HostName_Default_TrueWithoutSendDefaultPii(bool configureDataCollection)
     {
-        var options = new SentryOptions { HostNameDefault = hostNameDefault };
+        var options = new SentryOptions { IsDeviceOnly = false };
         if (configureDataCollection)
         {
             options.ConfigureDataCollection();
         }
 
-        Resolver(options).HostName.Should().Be(expected);
+        Resolver(options).HostName.Should().BeTrue();
     }
 
     [Theory]
-    [InlineData(true, false)]
-    [InlineData(false, true)]
-    public void HostName_SetByUser_OverridesDefaultAndSendDefaultPii(bool hostNameDefault, bool hostName)
+    [InlineData(false)]
+    [InlineData(true)]
+    public void HostName_DeviceOnly_AlwaysFalse(bool configureDataCollection)
     {
-        var options = new SentryOptions { HostNameDefault = hostNameDefault, SendDefaultPii = !hostName };
+        var options = new SentryOptions { IsDeviceOnly = true, SendDefaultPii = true };
+        if (configureDataCollection)
+        {
+            options.ConfigureDataCollection(dataCollection => dataCollection.HostName = true);
+        }
+
+        using (new AssertionScope())
+        {
+            Resolver(options).HostName.Should().BeFalse();
+            Resolver(options).HostNameWithLegacyPiiGate.Should().BeFalse();
+        }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void HostName_SetByUser_OverridesSendDefaultPii(bool hostName)
+    {
+        var options = new SentryOptions { IsDeviceOnly = false, SendDefaultPii = !hostName };
         options.ConfigureDataCollection(dataCollection => dataCollection.HostName = hostName);
 
         using (new AssertionScope())
