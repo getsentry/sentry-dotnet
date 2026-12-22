@@ -505,7 +505,7 @@ public class CachingTransportTests : IDisposable
         // Arrange - network unavailable
         var pingHost = Substitute.For<IPing>();
         pingHost.IsAvailableAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(true));
-        _options.NetworkStatusListener = new PollingNetworkStatusListener(pingHost);
+        _options.NetworkStatusListener = new PollingNetworkStatusListener(() => pingHost);
 
         var receivedException = new Exception();
         var innerTransport = Substitute.For<ITransport>();
