@@ -1,3 +1,5 @@
+using Sentry.Infrastructure;
+
 namespace Sentry.AspNetCore;
 
 /// <summary>
@@ -12,8 +14,12 @@ namespace Sentry.AspNetCore;
 /// The tunnel reaches Sentry through <see cref="SentryOptions.HttpProxy"/> and
 /// <see cref="SentryOptions.CreateHttpMessageHandler"/>, like the SDK's own transport.
 /// </para>
+/// <para>
+/// This API is experimental and may change in a minor release.
+/// </para>
 /// </remarks>
 /// <seealso href="https://docs.sentry.io/platforms/javascript/troubleshooting/#dealing-with-ad-blockers"/>
+[Experimental(DiagnosticId.ExperimentalFeature)]
 public class SentryTunnelOptions
 {
     /// <summary>

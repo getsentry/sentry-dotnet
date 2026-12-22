@@ -2,8 +2,7 @@ using Microsoft.Extensions.Configuration;
 
 namespace Sentry.AspNetCore.Tests;
 
-public class BindableSentryAspNetCoreOptionsTests()
-    : BindableTests<SentryAspNetCoreOptions>(nameof(SentryAspNetCoreOptions.Tunnel))
+public class BindableSentryAspNetCoreOptionsTests : BindableTests<SentryAspNetCoreOptions>
 {
     [Fact]
     public void BindableProperties_MatchOptionsProperties()

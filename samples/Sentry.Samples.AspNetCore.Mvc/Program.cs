@@ -37,9 +37,16 @@ builder.UseSentry(options =>
         // Forwards the envelopes of a browser SDK initialized with `tunnel: true` (sentry-javascript 11.10.0 or later),
         // so ad blockers don't drop them. The browser posts to a path derived from its DSN, which this app answers
         // before any of its own middleware runs.
-        options.Tunnel.Enabled = true;
-        // This app's own DSN is always allowed. Add the browser's DSN if it reports to a different Sentry project.
-        // options.Tunnel.AllowedDsns.Add("https://<key>@<org>.ingest.sentry.io/<browser project>");
+        // This API is experimental and may change in a minor release, so using it is a compiler error until you suppress
+        // SENTRY0001.
+#pragma warning disable SENTRY0001
+        options.ConfigureTunnel(tunnel =>
+        {
+            tunnel.Enabled = true;
+            // This app's own DSN is always allowed. Add the browser's DSN if it reports to a different Sentry project.
+            // tunnel.AllowedDsns.Add("https://<key>@<org>.ingest.sentry.io/<browser project>");
+        });
+#pragma warning restore SENTRY0001
 
         options.MaxQueueItems = 100;
         options.ShutdownTimeout = TimeSpan.FromSeconds(5);

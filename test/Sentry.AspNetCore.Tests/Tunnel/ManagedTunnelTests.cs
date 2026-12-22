@@ -43,8 +43,11 @@ public class ManagedTunnelTests : IDisposable
                 o.Transport = _transport;
                 o.CreateHttpMessageHandler = () => _sentry;
                 o.TracesSampleRate = 1;
-                o.Tunnel.Enabled = true;
-                o.Tunnel.AllowedDsns.Add(BrowserDsn);
+                o.ConfigureTunnel(tunnel =>
+                {
+                    tunnel.Enabled = true;
+                    tunnel.AllowedDsns.Add(BrowserDsn);
+                });
                 o.DisableAppDomainProcessExitFlush();
                 configureOptions?.Invoke(o);
             })
@@ -297,7 +300,7 @@ public class ManagedTunnelTests : IDisposable
     [Fact]
     public async Task TunnelDisabled_ReachesApp()
     {
-        var client = CreateServer(o => o.Tunnel.Enabled = false).CreateClient();
+        var client = CreateServer(o => o.ConfigureTunnel(tunnel => tunnel.Enabled = false)).CreateClient();
 
         var response = await client.SendAsync(Post(BrowserTunnelPath, Envelope(BrowserDsn)));
 
@@ -311,7 +314,7 @@ public class ManagedTunnelTests : IDisposable
     [InlineData("./app")]
     public async Task BasePath_IsStrippedBeforeMatching(string basePath)
     {
-        var client = CreateServer(o => o.Tunnel.BasePath = basePath).CreateClient();
+        var client = CreateServer(o => o.ConfigureTunnel(tunnel => tunnel.BasePath = basePath)).CreateClient();
 
         var underBasePath = await client.SendAsync(Post("/app" + BrowserTunnelPath, Envelope(BrowserDsn)));
         var withoutBasePath = await client.SendAsync(Post(BrowserTunnelPath, Envelope(BrowserDsn)));
