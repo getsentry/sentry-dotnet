@@ -31,7 +31,7 @@ internal abstract class EFDiagnosticSourceHelper
     internal EFDiagnosticSourceHelper(IHub hub, SentryOptions options)
     {
         Options = options;
-        Transaction = hub.GetTransactionIfSampled();
+        Transaction = hub.GetTransactionIfRecorded();
     }
 
     protected static Guid? TryGetConnectionId(ISpan span) => span.Extra.TryGetValue<string, Guid?>(EFKeys.DbConnectionId);
@@ -57,8 +57,7 @@ internal abstract class EFDiagnosticSourceHelper
         // We "flatten" the EF spans so that they all have the same parent span, for two reasons:
         // 1. Each command typically gets it's own connection, which makes the resulting waterfall diagram hard to read.
         // 2. Sentry's performance errors functionality only works when all queries have the same parent span.
-        var parent = Transaction.GetDbParentSpan();
-        var child = parent.StartChild(Operation, GetDescription(diagnosticSourceValue));
+        var child = Transaction.StartDbSpan(Operation, GetDescription(diagnosticSourceValue));
         child.SetOrigin(SentryEFCoreListener.EFCoreListenerOrigin);
 
         SetDbData(child, diagnosticSourceValue);

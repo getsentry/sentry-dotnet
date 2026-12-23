@@ -1,5 +1,6 @@
 using Sentry.Extensibility;
 using Sentry.Infrastructure;
+using Sentry.Internal.Extensions;
 using Sentry.Internal.Http;
 using Sentry.Protocol.Envelopes;
 
@@ -8,6 +9,7 @@ namespace Sentry.Http;
 internal class SpotlightHttpTransport : ITransport
 {
     private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(2);
+    internal const int MaxSpotlightOnlyItems = 100;
 
     private readonly ITransport _inner;
     private readonly SentryOptions _options;
@@ -15,6 +17,10 @@ internal class SpotlightHttpTransport : ITransport
     private readonly Uri _spotlightUrl;
     private readonly ISystemClock _clock;
     private readonly ExponentialBackoff _backoff;
+
+    private readonly Lock _spotlightOnlyLock = new();
+    private Task _spotlightOnlyTask = Task.CompletedTask;
+    private int _spotlightOnlyCount;
 
     public SpotlightHttpTransport(ITransport inner, SentryOptions options, HttpClient httpClient, Uri spotlightUrl, ISystemClock clock)
     {
@@ -32,6 +38,78 @@ internal class SpotlightHttpTransport : ITransport
     {
         var sentryTask = _inner.SendEnvelopeAsync(envelope, cancellationToken);
 
+        await SendToSpotlightAsync(envelope, cancellationToken).ConfigureAwait(false);
+
+        // await the Sentry request before returning
+        await sentryTask.ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Queues an envelope that sampling dropped, so that only Spotlight gets it.
+    /// </summary>
+    /// <remarks>
+    /// This doesn't use the background worker. There, these envelopes could push out ones for Sentry, and would count
+    /// towards client reports and backpressure.
+    /// </remarks>
+    public void EnqueueForSpotlightOnly(Envelope envelope)
+    {
+        lock (_spotlightOnlyLock)
+        {
+            if (_spotlightOnlyCount >= MaxSpotlightOnlyItems)
+            {
+                _options.LogDebug("Discarding envelope for Spotlight because too many are waiting.");
+                envelope.Dispose();
+                return;
+            }
+
+            _spotlightOnlyCount++;
+            var previous = _spotlightOnlyTask;
+            _spotlightOnlyTask = Task.Run(() => SendAfterAsync(previous, envelope));
+        }
+    }
+
+    /// <summary>
+    /// Waits for the envelopes from <see cref="EnqueueForSpotlightOnly"/>.
+    /// </summary>
+    public async Task FlushAsync(TimeSpan timeout)
+    {
+        Task pending;
+        lock (_spotlightOnlyLock)
+        {
+            pending = _spotlightOnlyTask;
+        }
+
+        using var timeoutSource = new CancellationTokenSource();
+        timeoutSource.CancelAfterSafe(timeout);
+        await Task.WhenAny(pending, Task.Delay(Timeout.Infinite, timeoutSource.Token)).ConfigureAwait(false);
+    }
+
+    private async Task SendAfterAsync(Task previous, Envelope envelope)
+    {
+        await previous.ConfigureAwait(false);
+        try
+        {
+            using (envelope)
+            {
+                await SendToSpotlightAsync(envelope, CancellationToken.None).ConfigureAwait(false);
+            }
+        }
+        catch (Exception e)
+        {
+            // The next envelope and FlushAsync wait for this task, so it must not fail
+            _options.LogError(e, "Failed sending envelope to Spotlight.");
+        }
+        finally
+        {
+            lock (_spotlightOnlyLock)
+            {
+                _spotlightOnlyCount--;
+            }
+        }
+    }
+
+    private async Task SendToSpotlightAsync(Envelope envelope, CancellationToken cancellationToken)
+    {
         if (_backoff.ShouldAttempt())
         {
             try
@@ -54,9 +132,6 @@ internal class SpotlightHttpTransport : ITransport
                 }
             }
         }
-
-        // await the Sentry request before returning
-        await sentryTask.ConfigureAwait(false);
     }
 
     private HttpRequestMessage CreateRequest(Envelope envelope) => new()
