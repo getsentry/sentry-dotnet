@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Http;
 using Sentry.Extensibility;
+using Sentry.Internal.Http;
 
 namespace Sentry.AspNetCore.Tunnel;
 
@@ -48,9 +49,17 @@ internal sealed class ManagedTunnel : IDisposable
             return null;
         }
 
-        var tunnel = new ManagedTunnel(options, allowedDsns);
-        options.LogInfo("Sentry tunnel: serving {0}", string.Join(", ", tunnel._paths.Select(path => tunnel._basePath + path)));
-        return tunnel;
+        try
+        {
+            var tunnel = new ManagedTunnel(options, allowedDsns);
+            options.LogInfo("Sentry tunnel: serving {0}", string.Join(", ", tunnel._paths.Select(path => tunnel._basePath + path)));
+            return tunnel;
+        }
+        catch (Exception e)
+        {
+            options.LogError(e, "Sentry tunnel: not serving the tunnel, since its HTTP client could not be created.");
+            return null;
+        }
     }
 
     public Task InvokeAsync(HttpContext context, RequestDelegate next)
@@ -104,12 +113,17 @@ internal sealed class ManagedTunnel : IDisposable
     internal static HttpClient CreateClient(SentryOptions options)
     {
         var suppliedHandler = options.CreateHttpMessageHandler?.Invoke();
-        var handler = suppliedHandler ?? new HttpClientHandler();
-        if (options.HttpProxy is { } proxy && handler is HttpClientHandler httpClientHandler)
+        if (suppliedHandler is HttpClientHandler httpClientHandler)
         {
-            httpClientHandler.Proxy = proxy;
+            DefaultSentryHttpClientFactory.Configure(httpClientHandler, options);
         }
 
+        var handler = suppliedHandler ?? new SocketsHttpHandler
+        {
+            Proxy = options.HttpProxy,
+            ActivityHeadersPropagator = null, // Turns off trace headers and spans
+            UseCookies = false,
+        };
         return new HttpClient(handler, disposeHandler: suppliedHandler is null) { Timeout = ForwardTimeout };
     }
 

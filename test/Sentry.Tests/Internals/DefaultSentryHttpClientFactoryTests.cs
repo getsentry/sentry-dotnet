@@ -107,6 +107,21 @@ public class DefaultSentryHttpClientFactoryTests
     }
 
     [Fact]
+    public async Task Create_ProvidedHandlerHasSentRequest_DoesNotThrow()
+    {
+        var handler = new HttpClientHandler();
+        _fixture.HttpOptions.CreateHttpMessageHandler = () => handler;
+        _fixture.HttpOptions.HttpProxy = new WebProxy("http://127.0.0.1:1");
+        var sut = Fixture.GetSut();
+        using var client = sut.Create(_fixture.HttpOptions);
+        await Record.ExceptionAsync(() => client.GetAsync("http://sentry.invalid/"));
+
+        var exception = Record.Exception(() => sut.Create(_fixture.HttpOptions));
+
+        Assert.Null(exception);
+    }
+
+    [Fact]
     public void Create_NullCreateHttpClientHandler_HttpClientHandlerUsed()
     {
         _fixture.HttpOptions.CreateHttpMessageHandler = null;

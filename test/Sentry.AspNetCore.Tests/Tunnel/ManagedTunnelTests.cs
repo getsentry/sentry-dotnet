@@ -11,6 +11,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Sentry.AspNetCore.TestUtils;
 using Sentry.AspNetCore.Tunnel;
+using Sentry.Internal.Http;
 
 namespace Sentry.AspNetCore.Tests.Tunnel;
 
@@ -434,12 +435,11 @@ public class ManagedTunnelTests : IDisposable
                 .Configure(_ => { }))
             .Build();
         await _host.StartAsync();
-        var address = _host.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.Single();
 
         string statusLine;
         using (var browser = new TcpClient())
         {
-            await browser.ConnectAsync(IPAddress.Loopback, new Uri(address).Port);
+            await browser.ConnectAsync(IPAddress.Loopback, KestrelAddress().Port);
             var unfinishedUpload = $"POST {ServerTunnelPath} HTTP/1.1\r\nHost: localhost\r\nContent-Length: 1000\r\n\r\n{Envelope(ServerDsn)}";
             await browser.GetStream().WriteAsync(Encoding.UTF8.GetBytes(unfinishedUpload));
             using var response = new StreamReader(browser.GetStream());
@@ -561,11 +561,61 @@ public class ManagedTunnelTests : IDisposable
     }
 
     [Fact]
-    public void CreateClient_Timeout_IsWithinTheSpecLimit()
+    public void CreateClient_Timeout_IsTheSpecLimit()
     {
         using var client = ManagedTunnel.CreateClient(new SentryAspNetCoreOptions());
 
-        client.Timeout.Should().BeLessThanOrEqualTo(TimeSpan.FromSeconds(30));
+        client.Timeout.Should().Be(TimeSpan.FromSeconds(30));
+    }
+
+    [Fact]
+    public async Task CreateClient_NoSuppliedHandler_SendsNoTraceHeadersOrCookies()
+    {
+        var requestHeaders = new ConcurrentQueue<string[]>();
+        _host = new HostBuilder()
+            .ConfigureWebHost(web => web
+                .UseKestrel(kestrel => kestrel.Listen(IPAddress.Loopback, 0))
+                .Configure(app => app.Run(context =>
+                {
+                    requestHeaders.Enqueue(context.Request.Headers.Keys.ToArray());
+                    context.Response.Cookies.Append("sticky", "session");
+                    return Task.CompletedTask;
+                })))
+            .Build();
+        await _host.StartAsync();
+        using var client = ManagedTunnel.CreateClient(new SentryAspNetCoreOptions { HttpProxy = new WebProxy(KestrelAddress()) });
+        using var activity = new Activity("request").Start();
+
+        using var first = await client.PostAsync("http://sentry.invalid/", null);
+        using var second = await client.PostAsync("http://sentry.invalid/", null);
+
+        requestHeaders.Should().HaveCount(2).And.AllSatisfy(names => names.Should().NotContain(["traceparent", "Cookie"]));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task CreateClient_HandlerSharedWithTransport_WorksForBoth(bool tunnelFirst)
+    {
+        var handler = new HttpClientHandler();
+        var options = new SentryAspNetCoreOptions
+        {
+            HttpProxy = new WebProxy("http://127.0.0.1:1"),
+            CreateHttpMessageHandler = () => handler,
+        };
+        var createTunnelClient = () => ManagedTunnel.CreateClient(options);
+        var createTransportClient = () => new DefaultSentryHttpClientFactory().Create(options);
+        var (createFirst, createSecond) = tunnelFirst
+            ? (createTunnelClient, createTransportClient)
+            : (createTransportClient, createTunnelClient);
+
+        using var first = createFirst();
+        // From here on, the handler can't be changed anymore.
+        await Record.ExceptionAsync(() => first.GetAsync("http://sentry.invalid/"));
+        using var second = createSecond();
+
+        handler.Proxy.Should().Be(options.HttpProxy);
+        handler.AutomaticDecompression.Should().Be(options.DecompressionMethods);
     }
 
     [Fact]
@@ -585,6 +635,21 @@ public class ManagedTunnelTests : IDisposable
 
         ManagedTunnel.Create(options).Should().BeNull();
     }
+
+    [Fact]
+    public void Create_HandlerCannotBeCreated_ReturnsNull()
+    {
+        var options = new SentryAspNetCoreOptions
+        {
+            Dsn = ServerDsn,
+            CreateHttpMessageHandler = () => throw new InvalidOperationException("certificate not found"),
+        };
+
+        ManagedTunnel.Create(options).Should().BeNull();
+    }
+
+    private Uri KestrelAddress() =>
+        new(_host.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.Single());
 
     private ManagedTunnel CreateTunnel(HttpMessageHandler handler = null) =>
         ManagedTunnel.Create(new SentryAspNetCoreOptions { Dsn = ServerDsn, CreateHttpMessageHandler = () => handler ?? _sentry })!;
