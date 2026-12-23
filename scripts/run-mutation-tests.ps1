@@ -18,17 +18,56 @@ $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
 Set-Location "$PSScriptRoot/.."
 
+$net10Sources = @{}
+function Get-Net10Sources([string] $project)
+{
+    if (-not $net10Sources.ContainsKey($project))
+    {
+        $net10Sources[$project] = @(try
+            {
+                $properties = (dotnet msbuild $project -getProperty:TargetFrameworks -getProperty:TargetFramework | ConvertFrom-Json).Properties
+                if ('net10.0' -in @($properties.TargetFrameworks -split ';') + $properties.TargetFramework)
+                {
+                    (dotnet msbuild $project -getItem:Compile -p:TargetFramework=net10.0 | ConvertFrom-Json).Items.Compile.FullPath
+                }
+            }
+            catch
+            {
+                # A project MSBuild can't evaluate here, like a mobile one, can't be built for Stryker either
+            })
+    }
+    $net10Sources[$project]
+}
+
+# Stryker builds net10.0, where some projects don't compile their own files: Sentry.DiagnosticSource doesn't target it,
+# and Sentry compiles its Internal folder instead. Such a file is mutated in the project that compiles it
+$srcProjects = (Get-ChildItem src/*/*.csproj).FullName
+function Get-MutatedProject([string] $file, [string] $ownProject)
+{
+    $fullPath = [System.IO.Path]::GetFullPath($file)
+    (@($ownProject) + $srcProjects | Where-Object { (Get-Net10Sources $_) -contains $fullPath } | Select-Object -First 1) ?? $ownProject
+}
+
 # Each hunk header gives the first changed line and the number of lines, which is 0 when lines were only removed
 $hunks = foreach ($line in git diff --unified=0 (git merge-base $Base HEAD) -- 'src/*.cs')
 {
     if ($line -match '^\+\+\+ b/(.+)')
     {
         $file = $Matches[1]
+        $name = ($file -split '/')[1]
+        $ownProject = [System.IO.Path]::GetFullPath("$PWD/src/$name/$name.csproj")
+        $mutatedProject = Get-MutatedProject $file $ownProject
     }
     elseif ($line -match '^@@ -\S+ \+(\d+)(?:,(\d+))? @@' -and $Matches[2] -ne '0')
     {
         $first = [int]$Matches[1]
-        [pscustomobject]@{ File = $file; First = $first; Last = $first + [int]($Matches[2] ?? 1) - 1 }
+        [pscustomobject]@{
+            File           = $file
+            First          = $first
+            Last           = $first + [int]($Matches[2] ?? 1) - 1
+            OwnProject     = $ownProject
+            MutatedProject = $mutatedProject
+        }
     }
 }
 
@@ -55,11 +94,18 @@ $runnableTests = (Get-ChildItem test/*/*.Tests.csproj).FullName | Where-Object {
 Remove-Item StrykerOutput -Recurse -Force -ErrorAction Ignore
 New-Item -ItemType Directory StrykerOutput | Out-Null
 $summary = "$PWD/StrykerOutput/summary.md"
-foreach ($project in $hunks | Group-Object { ($_.File -split '/')[1] })
+foreach ($project in $hunks | Group-Object MutatedProject)
 {
-    $name = $project.Name
-    $sourceProject = [System.IO.Path]::GetFullPath("$PWD/src/$name/$name.csproj")
-    $testProjects = @($runnableTests | Where-Object { Test-DependsOn $_ $sourceProject })
+    $sourceProject = $project.Name
+    $name = Split-Path $sourceProject -LeafBase
+    # A file compiled into another project is tested by its own project's test project, test/<Name>.Tests
+    $ownProjects = @($project.Group.OwnProject | Sort-Object -Unique)
+    $testProjects = @($runnableTests | Where-Object {
+            $test = $_
+            (Test-DependsOn $test $sourceProject) -and ($ownProjects | Where-Object {
+                    $_ -eq $sourceProject -or (Split-Path $test -LeafBase) -eq "$(Split-Path $_ -LeafBase).Tests"
+                })
+        })
     if (-not $testProjects)
     {
         Add-Content $summary "### ${name}: skipped, because no test project that runs here depends on it`n"
@@ -73,7 +119,8 @@ foreach ($project in $hunks | Group-Object { ($_.File -split '/')[1] })
         $text = Get-Content $changedFile.Name -Raw
         $lineStarts = @(0) + @([regex]::Matches($text, "`n") | ForEach-Object { $_.Index + 1 }) + $text.Length
         $spans = $changedFile.Group | ForEach-Object { "{$($lineStarts[$_.First - 1])..$($lineStarts[$_.Last])}" }
-        "**/$($changedFile.Name)$($spans -join '')"
+        # Without src/, so the glob also matches a file linked from another folder, like src/Sentry/../Sentry.DiagnosticSource
+        "**/$($changedFile.Name -replace '^src/')$($spans -join '')"
     }
 
     $output = "$PWD/StrykerOutput/$name"
@@ -111,6 +158,8 @@ foreach ($project in $hunks | Group-Object { ($_.File -split '/')[1] })
     {
         # One project failing shouldn't cost the others their report
         Add-Content $summary "### ${name}: Stryker couldn't run, see the log`n"
+        # The summary reports it, so Stryker's exit code mustn't also fail the step as if it hadn't finished
+        $global:LASTEXITCODE = 0
         continue
     }
     finally

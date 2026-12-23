@@ -84,6 +84,18 @@
     <PropertyGroup Condition="'$(SentryUploadSources)' == 'true' And '$(EmbedAllSources)' == 'true'">
       <SentryUploadSources>false</SentryUploadSources>
     </PropertyGroup>
+
+    <!-- Outside source control DeterministicSourcePaths only maps the NuGet packages folder, so check the project's own path -->
+    <ItemGroup Condition="'$(SentryCLI)' != '' And '$(SentryUploadSources)' == 'true' And '$(DeterministicSourcePaths)' == 'true'">
+      <_SentryMappedSourceRoot Include="@(SourceRoot)" Condition="$(MSBuildProjectFullPath.StartsWith('%(Identity)'))" />
+    </ItemGroup>
+    <PropertyGroup Condition="'@(_SentryMappedSourceRoot)' != ''">
+      <_SentryMappedSourcePathsAdvice>Set EmbedAllSources=true and SentryUploadSymbols=true instead of SentryUploadSources.  Any PDBs you deploy will then contain your source code.</_SentryMappedSourcePathsAdvice>
+      <!-- Native debug symbols can't embed sources -->
+      <_SentryMappedSourcePathsAdvice Condition="'$(SentryCLIUploadNativeAOT)' == 'true'">Set DeterministicSourcePaths=false to upload them.  Your debug symbols will then contain paths from the build machine.</_SentryMappedSourcePathsAdvice>
+    </PropertyGroup>
+    <Warning Condition="'@(_SentryMappedSourceRoot)' != ''" Code="SENTRY2001"
+      Text="SentryUploadSources is enabled, but this project's source files won't be uploaded to Sentry.  DeterministicSourcePaths (which ContinuousIntegrationBuild turns on) replaces their paths in the debug symbols, so the Sentry CLI can't find them.  $(_SentryMappedSourcePathsAdvice)  See https://docs.sentry.io/platforms/dotnet/troubleshooting/#missing-source-context" />
   </Target>
 
   <Target Name="_PrepareSentryCLIv3" Condition="'$(SentryUseCLIv4)' != 'true'">
@@ -346,7 +358,7 @@
 
   <!-- Upload symbols to Sentry after the build. -->
   <Target Name="UploadDebugInfoToSentry" AfterTargets="$(SentryCLIUploadAfterTargets)" DependsOnTargets="PrepareSentryCLI"
-    Condition="'$(SentryCLI)' != '' and ('$(SentryUploadSymbols)' == 'true' or '$(SentryUploadSources)' == 'true')">
+    Condition="'$(UseSentryCLI)' == 'true' and '$(SentryCLI)' != '' and ('$(SentryUploadSymbols)' == 'true' or '$(SentryUploadSources)' == 'true')">
 
     <!-- For Android, we need to upload native symbols, but there's no point in uploading the intermediary ".dll.so" which just ended up being combined into the final app. -->
     <ItemGroup Condition="'$(IntermediateOutputPath)' != '' and $([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">
@@ -524,7 +536,7 @@
 
   <!-- Upload Android ProGuard mapping file to Sentry after the build. -->
   <Target Name="UploadAndroidProGuardMappingFileToSentry" AfterTargets="Build" DependsOnTargets="PrepareSentryCLI"
-          Condition="'$(SentryCLI)' != '' and '$(SentryUploadAndroidProGuardMapping)' == 'true' And '$(AndroidProguardMappingFile)' != ''">
+          Condition="'$(UseSentryCLI)' == 'true' and '$(SentryCLI)' != '' and '$(SentryUploadAndroidProGuardMapping)' == 'true' And '$(AndroidProguardMappingFile)' != ''">
 
     <Message Importance="High" Text="Preparing to upload Android Proguard mapping to Sentry for '$(MSBuildProjectName)': $(AndroidProguardMappingFile))" />
 
@@ -633,7 +645,7 @@
 
   <!-- Set release information after the build -->
   <Target Name="_CreateSentryRelease" AfterTargets="$(_SentryAfterBuildTargets)" DependsOnTargets="_GetSentryRelease"
-          Condition="'$(SentryCLI)' != '' and '$(SentryCreateRelease)' == 'true' and '$(_SentryRelease)' != ''">
+          Condition="'$(UseSentryCLI)' == 'true' and '$(SentryCLI)' != '' and '$(SentryCreateRelease)' == 'true' and '$(_SentryRelease)' != ''">
     <Message Importance="High" Text="Creating Sentry Release: $(_SentryRelease)" />
     <Exec
       Command="$(_SentryCLICreateReleaseCommand) $(_SentryRelease) $(SentryReleaseOptions)"
@@ -645,7 +657,7 @@
 
   <!-- Send commit details to Sentry -->
   <Target Name="_SentrySetCommits" AfterTargets="$(_SentryAfterBuildTargets)" DependsOnTargets="_CreateSentryRelease"
-          Condition="'$(SentryCLI)' != '' and '$(SentrySetCommits)' == 'true' and '$(_SentryRelease)' != ''">
+          Condition="'$(UseSentryCLI)' == 'true' and '$(SentryCLI)' != '' and '$(SentrySetCommits)' == 'true' and '$(_SentryRelease)' != ''">
     <Message Importance="High" Text="Setting Sentry commits" />
     <Exec
       Command="$(_SentryCLISetCommitsCommand) $(SentrySetCommitOptions) $(_SentryRelease) $(SentrySetCommitReleaseOptions)"

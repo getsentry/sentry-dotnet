@@ -120,7 +120,7 @@ BeforeAll {
         RegisterLocalPackage 'Sentry'
     }
 
-    function RunDotnetWithSentryCLI([string] $action, [string]$project, [bool]$Symbols, [bool]$Sources, [string]$TargetFramework, [switch]$OmitFrameworkArgument)
+    function RunDotnetWithSentryCLI([string] $action, [string]$project, [bool]$Symbols, [bool]$Sources, [string]$TargetFramework, [switch]$OmitFrameworkArgument, [string[]]$Properties = @())
     {
         $rootDir = $PSScriptRoot
         $frameworkArgs = $OmitFrameworkArgument ? @() : @('--framework', $TargetFramework)
@@ -143,6 +143,7 @@ BeforeAll {
                     /p:SentryAuthToken=dummy `
                     @cliArgs `
                     /p:SentryProGuardUUID=a5fb4278-bcb5-4464-8585-d811dc3c3959 `
+                    @Properties `
                 | ForEach-Object {
                     if ($_ -match "^Time Elapsed ")
                     {

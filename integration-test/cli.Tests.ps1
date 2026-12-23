@@ -52,6 +52,29 @@ Describe 'Console apps (<framework>) - normal build' -ForEach @(
         $result.UploadedDebugFiles() | Should -BeNullOrEmpty
     }
 
+    It "warns that sources can't be uploaded when their paths are mapped" {
+        $result = RunDotnetWithSentryCLI 'build' 'console-app' $True $True $framework -Properties '/p:ContinuousIntegrationBuild=true'
+        $result.ScriptOutput | Should -AnyElementMatch 'warning SENTRY2001: .* Set EmbedAllSources=true and SentryUploadSymbols=true .* See https://docs\.sentry\.io/.*#missing-source-context'
+        if ($sentryCLIv4)
+        {
+            UploadedFiles $result | Should -Not -Contain 'console-app.src.zip'
+        }
+        else
+        {
+            $result.ScriptOutput | Should -AnyElementMatch 'source file: /_\d*/.*console-app/Program\.cs'
+        }
+    }
+
+    It "doesn't warn about mapped source paths <when>" -ForEach @(
+        @{ when = 'in a normal build'; sources = $True; properties = @() }
+        @{ when = 'when sources are embedded'; sources = $True; properties = @('/p:ContinuousIntegrationBuild=true', '/p:EmbedAllSources=true') }
+        @{ when = 'when not uploading sources'; sources = $False; properties = @('/p:ContinuousIntegrationBuild=true') }
+        @{ when = 'outside source control'; sources = $True; properties = @('/p:ContinuousIntegrationBuild=true', '/p:EnableSourceControlManagerQueries=false') }
+    ) {
+        $result = RunDotnetWithSentryCLI 'build' 'console-app' $True $sources $framework -Properties $properties
+        $result.ScriptOutput | Should -Not -AnyElementMatch 'SENTRY2001'
+    }
+
     It "skips uploads when Sentry CLI 4 can't reach the Sentry server" -Skip:(!$sentryCLIv4) {
         $output = dotnet build console-app -c Release --nologo --framework $framework `
             /p:SentryUploadSymbols=true /p:SentryOrg=org /p:SentryProject=project /p:SentryUrl=http://127.0.0.1:59999 /p:SentryAuthToken=dummy `
@@ -216,6 +239,13 @@ Describe 'Console apps (<framework>) - release creation' -ForEach @(
         $calls = (BuildWithSentryCLIStub '/p:SentrySetCommits=true').CliCalls
         $calls | Should -AnyElementMatch (ReleaseCall 'create' 'release-app@1\.2\.3\+abcdef')
         $calls | Should -AnyElementMatch (ReleaseCall 'set-commits' '--auto release-app@1\.2\.3\+abcdef')
+    }
+
+    It "doesn't run the Sentry CLI that SentryCLI points at when UseSentryCLI is false" {
+        $result = BuildWithSentryCLIStub '/p:UseSentryCLI=false', '/p:SentryUploadSources=true', '/p:SentrySetCommits=true', '/p:SENTRY_RELEASE=app@1.0',
+        '/p:SentryUploadAndroidProGuardMapping=true', '/p:AndroidProguardMappingFile=mapping.txt'
+        $result.CliCalls | Should -BeNullOrEmpty
+        $result.Output | Should -Not -AnyElementMatch 'Preparing (upload|to upload)|Creating Sentry Release|Setting Sentry commits'
     }
 
     It "uses the organization from .sentryclirc when <reason>" -Skip:(!$sentryCLIv4) -ForEach @(
@@ -408,6 +438,15 @@ Describe 'Console apps (<framework>) - native AOT publish' -ForEach @(
         $result = RunDotnetWithSentryCLI 'publish' 'console-app' $False $True $framework
         $result.ScriptOutput | Should -AnyElementMatch "Preparing upload to Sentry for project 'console-app'"
         UploadedFiles $result | Should -Be @('console-app.src.zip')
+    }
+
+    It "warns that sources can't be uploaded when their paths are mapped" {
+        $result = RunDotnetWithSentryCLI 'publish' 'console-app' $True $True $framework -Properties '/p:ContinuousIntegrationBuild=true'
+        $result.ScriptOutput | Should -AnyElementMatch 'warning SENTRY2001: .* Set DeterministicSourcePaths=false .* See https://docs\.sentry\.io/.*#missing-source-context'
+        if (-not $sentryCLIv4)
+        {
+            $result.ScriptOutput | Should -AnyElementMatch 'source file: /_\d*/.*console-app/Program\.cs'
+        }
     }
 
     It "uploads nothing when disabled" {
