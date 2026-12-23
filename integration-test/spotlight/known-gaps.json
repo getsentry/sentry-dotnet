@@ -1,4 +1,5 @@
 {
   "no-dsn": "The SDK can't start without a DSN: https://github.com/getsentry/sentry-dotnet/pull/5302#discussion_r3464072151",
-  "sampling": "Unsampled errors and transactions don't reach Spotlight: https://github.com/getsentry/sentry-dotnet/pull/5302#discussion_r3464056087"
+  "sampling": "Unsampled errors and transactions don't reach Spotlight: https://github.com/getsentry/sentry-dotnet/pull/5302#discussion_r3464056087",
+  "no-sample-rate": "Without a traces sample rate, transactions aren't recorded"
 }
