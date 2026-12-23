@@ -115,40 +115,37 @@ internal class DefaultSentryHttpClientFactory : ISentryHttpClientFactory
         return client;
     }
 
-    /// <summary>
-    /// Applies the options to a handler. Only sets what differs, because a handler that has sent a request rejects any
-    /// change, and <see cref="SentryOptions.CreateHttpMessageHandler"/> can return the same handler every time.
-    /// </summary>
     internal static void Configure(HttpClientHandler handler, SentryOptions options)
     {
-        if (options.HttpProxy is not null)
+        try
         {
-            // [CA1416] This call site is reachable on: 'ios' 10.0 and later, 'maccatalyst' 10.0 and later. 'HttpClientHandler.Proxy' is unsupported on: 'ios' all versions, 'maccatalyst' all versions.
-#if NET6_0_OR_GREATER
-            if (!OperatingSystem.IsIOS() && !OperatingSystem.IsMacCatalyst())
-#endif
+            if (options.HttpProxy is not null)
             {
-                if (handler.Proxy != options.HttpProxy)
+                // [CA1416] This call site is reachable on: 'ios' 10.0 and later, 'maccatalyst' 10.0 and later. 'HttpClientHandler.Proxy' is unsupported on: 'ios' all versions, 'maccatalyst' all versions.
+#if NET6_0_OR_GREATER
+                if (!OperatingSystem.IsIOS() && !OperatingSystem.IsMacCatalyst())
+#endif
                 {
                     handler.Proxy = options.HttpProxy;
+                    options.LogInfo("Using Proxy: {0}", options.HttpProxy);
                 }
-
-                options.LogInfo("Using Proxy: {0}", options.HttpProxy);
             }
-        }
 
-        // If the platform supports automatic decompression
-        if (SupportsAutomaticDecompression(handler))
-        {
-            // if the SDK is configured to accept compressed data
-            if (handler.AutomaticDecompression != options.DecompressionMethods)
+            // If the platform supports automatic decompression
+            if (SupportsAutomaticDecompression(handler))
             {
+                // if the SDK is configured to accept compressed data
                 handler.AutomaticDecompression = options.DecompressionMethods;
             }
+            else
+            {
+                options.LogWarning("No response compression supported by HttpClientHandler.");
+            }
         }
-        else
+        catch (InvalidOperationException e)
         {
-            options.LogWarning("No response compression supported by HttpClientHandler.");
+            // CreateHttpMessageHandler can return a handler that has sent a request, which can't be changed anymore.
+            options.LogWarning("The HttpClientHandler keeps its own proxy and decompression settings: {0}", e.Message);
         }
     }
 
