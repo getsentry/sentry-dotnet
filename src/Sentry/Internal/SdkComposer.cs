@@ -57,6 +57,8 @@ internal class SdkComposer
             _options.LogDebug("No cache directory path specified. Skipping caching transport creation.");
         }
 
+        _options.SettingLocator.ResolveSpotlight();
+
         // Wrap the transport with the Spotlight one that double sends the envelope: Sentry + Spotlight
         if (_options.EnableSpotlight)
         {

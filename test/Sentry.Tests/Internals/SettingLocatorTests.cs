@@ -1,3 +1,4 @@
+using Sentry.Http;
 using Sentry.Tests.Helpers.Reflection;
 
 namespace Sentry.Tests.Internals;
@@ -8,6 +9,7 @@ public class SettingLocatorTests
     private const string DsnEnvironmentVariable = Constants.DsnEnvironmentVariable;
     private const string EnvironmentEnvironmentVariable = Constants.EnvironmentEnvironmentVariable;
     private const string ReleaseEnvironmentVariable = Constants.ReleaseEnvironmentVariable;
+    private const string SpotlightEnvironmentVariable = Constants.SpotlightEnvironmentVariable;
 
     private static Assembly GetAssemblyWithDsn(string dsn) =>
         AssemblyCreationHelper.CreateAssemblyWithDsnAttribute(dsn);
@@ -388,5 +390,79 @@ public class SettingLocatorTests
         options.FakeSettings().EnvironmentVariables[DsnEnvironmentVariable] = ValidDsn;
 
         Assert.Null(options.SettingLocator.TryGetDsn());
+    }
+
+    [Theory]
+    [InlineData(null, false, "http://localhost:8969/stream")]
+    [InlineData("", false, "http://localhost:8969/stream")]
+    [InlineData("true", true, "http://localhost:8969/stream")]
+    [InlineData("t", true, "http://localhost:8969/stream")]
+    [InlineData("y", true, "http://localhost:8969/stream")]
+    [InlineData("yes", true, "http://localhost:8969/stream")]
+    [InlineData("on", true, "http://localhost:8969/stream")]
+    [InlineData("1", true, "http://localhost:8969/stream")]
+    [InlineData(" TRUE ", true, "http://localhost:8969/stream")]
+    [InlineData("false", false, "http://localhost:8969/stream")]
+    [InlineData("f", false, "http://localhost:8969/stream")]
+    [InlineData("n", false, "http://localhost:8969/stream")]
+    [InlineData("no", false, "http://localhost:8969/stream")]
+    [InlineData("off", false, "http://localhost:8969/stream")]
+    [InlineData("0", false, "http://localhost:8969/stream")]
+    [InlineData("http://localhost:1234/stream/a/b", true, "http://localhost:1234/stream/a/b")]
+    [InlineData("https://example.com/stream", true, "https://example.com/stream")]
+    [InlineData("/stream", false, "http://localhost:8969/stream")]
+    [InlineData("ftp://localhost", false, "http://localhost:8969/stream")]
+    [InlineData("maybe", false, "http://localhost:8969/stream")]
+    public void ResolveSpotlight_NotConfigured_UsesEnvironmentVariable(string value, bool enabled, string url)
+    {
+        var options = new SentryOptions();
+        options.FakeSettings().EnvironmentVariables[SpotlightEnvironmentVariable] = value;
+
+        options.SettingLocator.ResolveSpotlight();
+
+        Assert.Equal(enabled, options.EnableSpotlight);
+        Assert.Equal(url, options.SpotlightUrl);
+    }
+
+    [Theory]
+    [InlineData("http://localhost:1234/stream", true, null, true, "http://localhost:1234/stream")]
+    [InlineData("http://localhost:1234/stream", true, "http://localhost:5678/stream", true, "http://localhost:5678/stream")]
+    [InlineData("http://localhost:1234/stream", null, "http://localhost:5678/stream", true, "http://localhost:5678/stream")]
+    [InlineData("http://localhost:1234/stream", false, null, false, "http://localhost:1234/stream")]
+    [InlineData("true", false, null, false, "http://localhost:8969/stream")]
+    [InlineData("false", true, null, true, "http://localhost:8969/stream")]
+    public void ResolveSpotlight_Configured_OptionsWin(string value, bool? enableOption, string urlOption, bool enabled, string url)
+    {
+        var options = new SentryOptions();
+        options.FakeSettings().EnvironmentVariables[SpotlightEnvironmentVariable] = value;
+        new BindableSentryOptions { EnableSpotlight = enableOption, SpotlightUrl = urlOption }.ApplyTo(options);
+
+        options.SettingLocator.ResolveSpotlight();
+
+        Assert.Equal(enabled, options.EnableSpotlight);
+        Assert.Equal(url, options.SpotlightUrl);
+    }
+
+    [Fact]
+    public void ResolveSpotlight_InvalidValue_LogsWarning()
+    {
+        var logger = new InMemoryDiagnosticLogger();
+        var options = new SentryOptions { Debug = true, DiagnosticLogger = logger };
+        options.FakeSettings().EnvironmentVariables[SpotlightEnvironmentVariable] = "maybe";
+
+        options.SettingLocator.ResolveSpotlight();
+
+        Assert.Contains(logger.Entries, entry => entry.Level == SentryLevel.Warning && entry.Args.Contains("maybe"));
+    }
+
+    [Fact]
+    public void ResolveSpotlight_EnvironmentVariableSet_SdkComposerCreatesSpotlightTransport()
+    {
+        var options = new SentryOptions { Dsn = ValidDsn };
+        options.FakeSettings().EnvironmentVariables[SpotlightEnvironmentVariable] = "true";
+
+        using var worker = (IDisposable)new SdkComposer(options, null).CreateBackgroundWorker();
+
+        Assert.IsType<SpotlightHttpTransport>(options.Transport);
     }
 }

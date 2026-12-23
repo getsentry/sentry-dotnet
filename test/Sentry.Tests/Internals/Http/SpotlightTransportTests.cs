@@ -18,6 +18,12 @@ public class SpotlightTransportTests
 
         public Fixture()
         {
+            Options = new SentryOptions
+            {
+                Dsn = ValidDsn,
+                Debug = true,
+                DiagnosticLogger = Logger
+            };
             InnerTransport.SendEnvelopeAsync(Arg.Any<Envelope>(), Arg.Any<CancellationToken>())
                 .Returns(Task.CompletedTask);
         }
@@ -49,21 +55,18 @@ public class SpotlightTransportTests
                 e.Message == "Failed sending envelope to Spotlight.");
         }
 
-        public SpotlightHttpTransport GetSut()
+        public SentryOptions Options { get; }
+        public List<string> StandardError { get; } = new();
+
+        public SpotlightHttpTransport GetSut() => new(
+            InnerTransport,
+            Options,
+            new HttpClient(Handler),
+            new Uri("http://localhost:8969/stream"),
+            Clock)
         {
-            var options = new SentryOptions
-            {
-                Dsn = ValidDsn,
-                Debug = true,
-                DiagnosticLogger = Logger
-            };
-            return new SpotlightHttpTransport(
-                InnerTransport,
-                options,
-                new HttpClient(Handler),
-                new Uri("http://localhost:8969/stream"),
-                Clock);
-        }
+            WriteToStandardError = StandardError.Add
+        };
     }
 
     // Makes sure it'll call both inner transport and spotlight, even if spotlight's request fails.
@@ -115,6 +118,80 @@ public class SpotlightTransportTests
 
         // Assert
         fixture.SpotlightErrorCount().Should().Be(1);
+    }
+
+    [Fact]
+    public async Task SendEnvelopeAsync_FailuresWithDebugOff_WritesToStandardErrorOnce()
+    {
+        // Arrange
+        var fixture = new Fixture();
+        fixture.Options.Debug = false;
+        fixture.ConfigureHandlerToThrow();
+        var sut = fixture.GetSut();
+
+        // Act
+        await sut.SendEnvelopeAsync(Envelope.FromEvent(new SentryEvent()));
+        fixture.Clock.SetUtcNow(StartTime + TimeSpan.FromSeconds(2));
+        await sut.SendEnvelopeAsync(Envelope.FromEvent(new SentryEvent()));
+
+        // Assert
+        fixture.StandardError.Should().Equal(
+            "[Sentry] Failed sending envelope to Spotlight at http://localhost:8969/stream: Connection refused");
+    }
+
+    [Fact]
+    public async Task SendEnvelopeAsync_SpotlightHangs_GivesUp()
+    {
+        // Arrange
+        var fixture = new Fixture();
+        fixture.Handler.VerifiableSendAsync(Arg.Any<HttpRequestMessage>(), Arg.Any<CancellationToken>())
+            .Returns(async call =>
+            {
+                await Task.Delay(Timeout.InfiniteTimeSpan, call.Arg<CancellationToken>());
+                return SentryResponses.GetOkResponse();
+            });
+        var sut = fixture.GetSut();
+
+        // Act
+        var send = sut.SendEnvelopeAsync(Envelope.FromEvent(new SentryEvent()));
+
+        // Assert
+        (await Task.WhenAny(send, Task.Delay(TimeSpan.FromSeconds(30)))).Should().BeSameAs(send);
+        fixture.SpotlightErrorCount().Should().Be(1);
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.InternalServerError)]
+    [InlineData((HttpStatusCode)429)]
+    public async Task SendEnvelopeAsync_SpotlightReturnsError_RecordsNoClientReport(HttpStatusCode statusCode)
+    {
+        // Arrange
+        var fixture = new Fixture();
+        fixture.Handler.VerifiableSendAsync(Arg.Any<HttpRequestMessage>(), Arg.Any<CancellationToken>())
+            .Returns(_ => SentryResponses.GetJsonErrorResponse(statusCode, "Spotlight failed"));
+        var sut = fixture.GetSut();
+
+        // Act
+        await sut.SendEnvelopeAsync(Envelope.FromEvent(new SentryEvent()));
+
+        // Assert
+        fixture.Options.ClientReportRecorder.GenerateClientReport().Should().BeNull();
+    }
+
+    [Fact]
+    public async Task SendEnvelopeAsync_PendingClientReport_StaysForSentry()
+    {
+        // Arrange
+        var fixture = new Fixture();
+        fixture.ConfigureHandlerWithFlag(shouldFail: false);
+        fixture.Options.ClientReportRecorder.RecordDiscardedEvent(DiscardReason.BeforeSend, DataCategory.Error);
+        var sut = fixture.GetSut();
+
+        // Act
+        await sut.SendEnvelopeAsync(Envelope.FromEvent(new SentryEvent()));
+
+        // Assert
+        fixture.Options.ClientReportRecorder.GenerateClientReport().Should().NotBeNull();
     }
 
     // Spec: Unreachable Server — SDKs "MUST NOT log an error message for every failed envelope"
