@@ -79,6 +79,35 @@ public class PollingNetworkStatusListenerTest
     }
 
     [Fact]
+    public async Task WaitForNetworkOnlineAsync_SecondOutage_StartsFromInitialDelay()
+    {
+        // Arrange
+        var pingHost = Substitute.For<IPing>();
+        pingHost
+            .IsAvailableAsync(Arg.Any<CancellationToken>())
+            .Returns(
+                Task.FromResult(false), Task.FromResult(false), Task.FromResult(true),
+                Task.FromResult(false), Task.FromResult(true));
+        var delays = new List<int>();
+
+        var pollingListener = new PollingNetworkStatusListener(() => pingHost, initialDelayInMilliseconds: 1,
+            backoffFunction: delay =>
+            {
+                delays.Add(delay);
+                return delay * 2;
+            });
+
+        // Act
+        pollingListener.Online = false;
+        await pollingListener.WaitForNetworkOnlineAsync();
+        pollingListener.Online = false;
+        await pollingListener.WaitForNetworkOnlineAsync();
+
+        // Assert
+        delays.Should().Equal(1, 2, 1);
+    }
+
+    [Fact]
     public async Task OperationCancelled_ShouldExitGracefully()
     {
         // Arrange
