@@ -1,7 +1,5 @@
-using System.IO.Pipelines;
 using Microsoft.AspNetCore.Connections;
 using Microsoft.AspNetCore.Http;
-using Microsoft.Extensions.Primitives;
 using Sentry.Extensibility;
 
 namespace Sentry.AspNetCore.Tunnel;
@@ -11,8 +9,6 @@ namespace Sentry.AspNetCore.Tunnel;
 /// </summary>
 internal static class TunnelForwarder
 {
-    private const int MaxEnvelopeHeaderBytes = 64 * 1024;
-
     // Relay reads these from the browser's own request. Without Origin or Referer it skips the allowed domains check.
     private static readonly string[] ClientHeaders =
     [
@@ -79,8 +75,8 @@ internal static class TunnelForwarder
         var request = context.Request;
         var response = context.Response;
 
-        var headerLine = await ReadHeaderLineAsync(request.BodyReader).ConfigureAwait(false);
-        var (headerDsn, error) = ReadDsn(headerLine);
+        var envelope = new EnvelopeReader(request.BodyReader, options);
+        var (headerDsn, error) = ReadDsn(await envelope.PeekHeaderLineAsync().ConfigureAwait(false));
         if (error is not null)
         {
             await RejectAsync(response, StatusCodes.Status400BadRequest, error).ConfigureAwait(false);
@@ -95,7 +91,7 @@ internal static class TunnelForwarder
         }
 
         using var forward = new HttpRequestMessage(HttpMethod.Post, target.EnvelopeEndpoint);
-        forward.Content = new EnvelopeContent(headerLine, request.BodyReader, options);
+        forward.Content = new StreamContent(envelope.AsStream());
         forward.Content.Headers.ContentType = new MediaTypeHeaderValue("application/x-sentry-envelope");
         AddClientHeaders(context, forward);
 
@@ -129,31 +125,6 @@ internal static class TunnelForwarder
         await sentryResponse.Content.CopyToAsync(response.Body, context.RequestAborted).ConfigureAwait(false);
     }
 
-    /// <summary>
-    /// Takes the envelope header line off the body. The line is empty if it's too long.
-    /// </summary>
-    private static async Task<byte[]> ReadHeaderLineAsync(PipeReader body)
-    {
-        while (true)
-        {
-            var result = await body.ReadAsync(CancellationToken.None).ConfigureAwait(false);
-            var buffer = result.Buffer;
-            if (buffer.PositionOf((byte)'\n') is { } newline)
-            {
-                buffer = buffer.Slice(0, newline);
-            }
-            else if (!result.IsCompleted && buffer.Length <= MaxEnvelopeHeaderBytes)
-            {
-                body.AdvanceTo(buffer.Start, buffer.End);
-                continue;
-            }
-
-            byte[] headerLine = buffer.Length <= MaxEnvelopeHeaderBytes ? buffer.ToArray() : [];
-            body.AdvanceTo(buffer.End);
-            return headerLine;
-        }
-    }
-
     private static (string? Dsn, string? Error) ReadDsn(byte[] headerLine)
     {
         try
@@ -168,8 +139,9 @@ internal static class TunnelForwarder
                 _ => (null, "Invalid envelope: missing DSN"),
             };
         }
-        catch (JsonException)
+        catch (Exception e) when (e is JsonException or InvalidOperationException)
         {
+            // GetString throws an InvalidOperationException for text that isn't valid Unicode.
             return (null, "Invalid envelope");
         }
     }
@@ -179,20 +151,12 @@ internal static class TunnelForwarder
         var requestHeaders = context.Request.Headers;
         foreach (var name in ClientHeaders)
         {
-            var value = requestHeaders[name];
-            if (!StringValues.IsNullOrEmpty(value))
-            {
-                forward.Headers.TryAddWithoutValidation(name, value.ToString());
-            }
+            Add(name, requestHeaders[name]);
         }
 
         var remoteIp = context.Connection.RemoteIpAddress?.ToString();
         var forwardedFor = requestHeaders["X-Forwarded-For"].ToString();
-        var appendedForwardedFor = string.Join(", ", new[] { forwardedFor, remoteIp }.Where(ip => !string.IsNullOrEmpty(ip)));
-        if (appendedForwardedFor.Length > 0)
-        {
-            forward.Headers.TryAddWithoutValidation("X-Forwarded-For", appendedForwardedFor);
-        }
+        Add("X-Forwarded-For", string.Join(", ", new[] { forwardedFor, remoteIp }.Where(ip => !string.IsNullOrEmpty(ip))));
 
         // The precedence Relay uses. Sentry SaaS replaces this header with the connecting IP but keeps the ones above.
         string?[] clientIps =
@@ -202,9 +166,15 @@ internal static class TunnelForwarder
             forwardedFor,
             remoteIp,
         ];
-        if (clientIps.FirstOrDefault(ip => !string.IsNullOrEmpty(ip)) is { } clientIp)
+        Add("X-Sentry-Forwarded-For", clientIps.FirstOrDefault(ip => !string.IsNullOrEmpty(ip)));
+
+        void Add(string name, string? value)
         {
-            forward.Headers.TryAddWithoutValidation("X-Sentry-Forwarded-For", clientIp);
+            // HttpClient doesn't send a request that has any other characters in a header.
+            if (!string.IsNullOrEmpty(value) && Ascii.IsValid(value))
+            {
+                forward.Headers.TryAddWithoutValidation(name, value);
+            }
         }
     }
 
@@ -215,45 +185,5 @@ internal static class TunnelForwarder
     {
         response.StatusCode = statusCode;
         return response.WriteAsync(message);
-    }
-
-    private sealed class EnvelopeContent(byte[] headerLine, PipeReader body, SentryOptions? options)
-        : StreamContent(body.AsStream(leaveOpen: true))
-    {
-        protected override async Task SerializeToStreamAsync(
-            Stream stream,
-            TransportContext? context,
-            CancellationToken cancellationToken)
-        {
-            // Kestrel logs an error if the token cancels a read, see https://github.com/dotnet/aspnetcore/issues/71037
-            using var registration = cancellationToken.Register(CancelPendingRead);
-            await stream.WriteAsync(headerLine, cancellationToken).ConfigureAwait(false);
-            await base.SerializeToStreamAsync(stream, context, CancellationToken.None).ConfigureAwait(false);
-        }
-
-        // StreamContent's own versions would leave out the header line.
-        protected override Stream CreateContentReadStream(CancellationToken cancellationToken) =>
-            CreateContentReadStreamAsync().GetAwaiter().GetResult();
-
-        protected override async Task<Stream> CreateContentReadStreamAsync()
-        {
-            var envelope = new MemoryStream();
-            await CopyToAsync(envelope).ConfigureAwait(false);
-            envelope.Position = 0;
-            return envelope;
-        }
-
-        private void CancelPendingRead()
-        {
-            try
-            {
-                body.CancelPendingRead();
-            }
-            catch (Exception e)
-            {
-                // Kestrel throws once the client has left. Uncaught in a timeout's callback, that ends the process.
-                options?.LogDebug("Sentry tunnel: failed to stop reading the request body: {0}", e.Message);
-            }
-        }
     }
 }

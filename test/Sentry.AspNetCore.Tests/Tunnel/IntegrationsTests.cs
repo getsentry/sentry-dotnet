@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Sentry.AspNetCore;
 using Sentry.AspNetCore.TestUtils;
 
 namespace Sentry.Tunnel.Tests;
@@ -14,6 +15,7 @@ public class IntegrationsTests : IDisposable
     private readonly IHost _host;
     private HttpClient _httpClient;
     private MockHttpMessageHandler _httpMessageHandler;
+    private readonly InMemoryDiagnosticLogger _logger = new();
     private const string FakeRequestIp = "192.168.200.200";
 
     public IntegrationsTests()
@@ -22,6 +24,11 @@ public class IntegrationsTests : IDisposable
             .ConfigureServices(s =>
             {
                 s.AddSentryTunneling("sentry.mywebsite.com");
+                s.Configure<SentryAspNetCoreOptions>(o =>
+                {
+                    o.Debug = true;
+                    o.DiagnosticLogger = _logger;
+                });
                 _httpMessageHandler = new MockHttpMessageHandler("{}", HttpStatusCode.OK);
                 _httpClient = new HttpClient(_httpMessageHandler);
                 var factory = Substitute.For<IHttpClientFactory>();
@@ -212,6 +219,20 @@ public class IntegrationsTests : IDisposable
     }
 
     [Fact]
+    public async Task TunnelMiddleware_SentryUnreachable_Returns502AndLogsException()
+    {
+        var exception = new HttpRequestException("unreachable");
+        _httpClient = new HttpClient(new UnreachableHandler(exception));
+        _host.Services.GetRequiredService<IHttpClientFactory>().CreateClient("SentryTunnel").Returns(_httpClient);
+
+        var response = await SendAsync(new MemoryStream(Envelope));
+
+        response.StatusCode.Should().Be(StatusCodes.Status502BadGateway);
+        _logger.Entries.Should().ContainSingle(entry => entry.Level == SentryLevel.Error)
+            .Which.Exception.Should().BeSameAs(exception);
+    }
+
+    [Fact]
     public async Task TunnelMiddleware_UploadBreaksOff_Returns400WithoutForwarding()
     {
         var sentry = UseHandlerThatSendsTwice();
@@ -279,6 +300,12 @@ public class IntegrationsTests : IDisposable
 
             return new HttpResponseMessage(HttpStatusCode.OK);
         }
+    }
+
+    private sealed class UnreachableHandler(Exception exception) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            Task.FromException<HttpResponseMessage>(exception);
     }
 
     private sealed class BrokenOffStream(byte[] start) : MemoryStream(start)
