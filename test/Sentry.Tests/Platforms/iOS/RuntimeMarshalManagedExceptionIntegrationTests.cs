@@ -59,6 +59,30 @@ public class RuntimeMarshalManagedExceptionIntegrationTests
     }
 
     [Fact]
+    public void Handle_WithExceptionOnStartup_WritesStartupCrashMarkerBeforeCapturing()
+    {
+        // Arrange
+        SentryOptions.Dsn = ValidDsn;
+        SentryOptions.CacheDirectoryPath = "/cache";
+        SentryOptions.FileSystem = new FakeFileSystem();
+        SentryOptions.StartupCrashMarker.StartDetection();
+
+        var markerExistsOnCapture = false;
+        _fixture.Hub
+            .When(x => x.CaptureEvent(Arg.Any<SentryEvent>()))
+            .Do(_ => markerExistsOnCapture = SentryOptions.StartupCrashMarker.TryClear());
+
+        var sut = _fixture.GetSut();
+        sut.Register(_fixture.Hub, SentryOptions);
+
+        // Act
+        sut.Handle(this, new MarshalManagedExceptionEventArgs { Exception = new Exception() });
+
+        // Assert
+        markerExistsOnCapture.Should().BeTrue();
+    }
+
+    [Fact]
     public void Register_UnhandledException_Subscribes()
     {
         var sut = _fixture.GetSut();

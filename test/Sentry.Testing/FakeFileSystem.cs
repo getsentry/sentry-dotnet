@@ -18,7 +18,7 @@ internal class FakeFileSystem : IFileSystem
 
     public bool FileExists(string path) => _fileSystem.File.Exists(path);
 
-    public DateTimeOffset GetFileCreationTime(string path) => new FileInfo(path).CreationTimeUtc;
+    public DateTimeOffset GetFileCreationTime(string path) => _fileSystem.File.GetCreationTimeUtc(path);
 
     public string ReadAllTextFromFile(string path) => _fileSystem.File.ReadAllText(path);
 

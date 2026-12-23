@@ -214,126 +214,6 @@ public class SentrySdkTests : IDisposable
         second.Dispose();
     }
 
-#if !__MOBILE__ && !CI_BUILD // Too slow on mobile. Too flaky in CI.
-    [Theory]
-    [InlineData(true)] // InitCacheFlushTimeout is more than enough time to process all messages
-    [InlineData(false)] // InitCacheFlushTimeout is less time than needed to process all messages
-    [InlineData(null)] // InitCacheFlushTimeout is not set
-    public async Task Init_WithCache_BlocksUntilExistingCacheIsFlushed(bool? testDelayWorking)
-    {
-        // Note: We use a fake filesystem for this test, which uses only memory instead of disk.
-        //       This keeps file IO access time out of the test.
-
-        // Not too many, or this will be slow.  Not too few or this will be flaky.
-        const int numEnvelopes = 5;
-
-        // Set the delay for the transport here.  If the test becomes flaky, increase the timeout.
-        var processingDelayPerEnvelope = TimeSpan.FromMilliseconds(200);
-
-        // Arrange
-        using var cacheDirectory = new TempDirectory();
-        var cachePath = cacheDirectory.Path;
-
-        // Pre-populate cache
-        var initialInnerTransport = Substitute.For<ITransport>();
-        var initialTransport = CachingTransport.Create(
-            initialInnerTransport,
-            new SentryOptions
-            {
-                Debug = true,
-                DiagnosticLogger = _logger,
-                Dsn = ValidDsn,
-                CacheDirectoryPath = cachePath,
-                AutoSessionTracking = false,
-                InitNativeSdks = false,
-            },
-            startWorker: false);
-        await using (initialTransport)
-        {
-            for (var i = 0; i < numEnvelopes; i++)
-            {
-                using var envelope = Envelope.FromEvent(new SentryEvent());
-                await initialTransport.SendEnvelopeAsync(envelope);
-            }
-        }
-
-        _logger.Log(SentryLevel.Debug, "Done adding to cache directory.");
-
-        var countCompleted = 0;
-        var transport = Substitute.For<ITransport>();
-        transport.SendEnvelopeAsync(Arg.Any<Envelope>(), Arg.Any<CancellationToken>())
-            .Returns(async callInfo =>
-            {
-                var token = callInfo.Arg<CancellationToken>();
-                await Task.Delay(processingDelayPerEnvelope, token);
-                Interlocked.Increment(ref countCompleted);
-                _logger.Log(SentryLevel.Debug, $"Sent envelope {countCompleted}.");
-            });
-
-        // Set the timeout for the desired result
-        var initFlushTimeout = testDelayWorking switch
-        {
-            // more than enough
-            true => TimeSpan.FromTicks(processingDelayPerEnvelope.Ticks * (numEnvelopes * 10)),
-            // enough for at least one, but not all
-            false => TimeSpan.FromTicks(processingDelayPerEnvelope.Ticks * (numEnvelopes - 1)),
-            // none at all
-            null => TimeSpan.Zero
-        };
-
-        // Act
-        SentryOptions options = null;
-        try
-        {
-            var stopwatch = Stopwatch.StartNew();
-
-            using var _ = SentrySdk.Init(o =>
-            {
-                // Disable process exit flush to resolve "There is no currently active test." errors.
-                o.DisableAppDomainProcessExitFlush();
-
-                o.Dsn = ValidDsn;
-                o.Debug = true;
-                o.DiagnosticLogger = _logger;
-                o.CacheDirectoryPath = cachePath;
-                o.InitCacheFlushTimeout = initFlushTimeout;
-                o.Transport = transport;
-                o.AutoSessionTracking = false;
-                o.InitNativeSdks = false;
-                options = o;
-            });
-
-            stopwatch.Stop();
-
-            // Assert
-            switch (testDelayWorking)
-            {
-                case true:
-                    // We waited long enough to have them all
-                    Assert.Equal(numEnvelopes, countCompleted);
-
-                    // But we should not have waited longer than we needed to
-                    Assert.True(stopwatch.Elapsed < initFlushTimeout, "Should not have waited for the entire timeout!");
-                    break;
-                case false:
-                    // We only waited long enough to have at least one, but not all of them
-                    Assert.InRange(countCompleted, 1, numEnvelopes - 1);
-                    break;
-                case null:
-                    // We shouldn't have any, as we didn't ask to flush the cache on init
-                    Assert.Equal(0, countCompleted);
-                    break;
-            }
-        }
-        finally
-        {
-            // cleanup to avoid disposing/deleting the temp directory while the cache worker is still running
-            var cachingTransport = (CachingTransport)options!.Transport;
-            await cachingTransport!.StopWorkerAsync();
-        }
-    }
-#endif
-
     [Fact]
     public async Task Init_WithOversizedCorruptCacheFile_DiscardsItAndStarts()
     {
@@ -377,7 +257,6 @@ public class SentrySdkTests : IDisposable
                     o.Debug = true;
                     o.DiagnosticLogger = _logger;
                     o.CacheDirectoryPath = cacheDirectory.Path;
-                    o.InitCacheFlushTimeout = TimeSpan.FromSeconds(30);
                     o.Transport = Substitute.For<ITransport>();
                     o.AutoSessionTracking = false;
                     o.InitNativeSdks = false;

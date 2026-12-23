@@ -42,6 +42,8 @@ internal class RuntimeMarshalManagedExceptionIntegration : ISdkIntegration
 
         if (e.Exception is { } ex)
         {
+            _options?.StartupCrashMarker.WriteIfStartupCrash();
+
             try
             {
                 ex.SetSentryMechanism(
