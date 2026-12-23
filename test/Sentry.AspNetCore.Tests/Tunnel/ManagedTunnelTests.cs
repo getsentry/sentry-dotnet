@@ -29,6 +29,7 @@ public class ManagedTunnelTests : IDisposable
 
     private readonly SentryStub _sentry = new();
     private readonly RecordingTransport _transport = new();
+    private readonly InMemoryDiagnosticLogger _logger = new();
     private IHost _host;
 
     private static string Envelope(string dsn) =>
@@ -372,8 +373,10 @@ public class ManagedTunnelTests : IDisposable
         activity.IsAllDataRequested.Should().Be(expectedRecorded);
     }
 
-    [Fact]
-    public async Task InvokeAsync_EnvelopeHeaderSplitAcrossReads_ForwardsWholeEnvelope()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task InvokeAsync_EnvelopeHeaderSplitAcrossReads_ForwardsWholeEnvelope(bool appStopsInBetween)
     {
         using var tunnel = CreateTunnel();
         var envelope = Encoding.UTF8.GetBytes(Envelope(ServerDsn));
@@ -383,6 +386,11 @@ public class ManagedTunnelTests : IDisposable
         await body.Writer.WriteAsync(envelope.AsMemory(0, 10));
 
         var forward = tunnel.InvokeAsync(context, NotATunnelRequest);
+        if (appStopsInBetween)
+        {
+            body.Reader.CancelPendingRead(); // as Kestrel does
+        }
+
         await body.Writer.WriteAsync(envelope.AsMemory(10));
         await body.Writer.CompleteAsync();
         await forward;
@@ -505,6 +513,7 @@ public class ManagedTunnelTests : IDisposable
                      new ConnectionResetException("reset"),
                      new IOException("SslStream throws this when the connection closes in the middle of a TLS record"),
                      new SocketException((int)SocketError.HostUnreachable),
+                     new TaskCanceledException("Kestrel throws this when it has aborted the connection"),
                  })
         {
             data.Add(exception, true);
@@ -524,6 +533,20 @@ public class ManagedTunnelTests : IDisposable
 
         lifetime.Received().Abort();
         response.StatusCode.Should().NotBe(StatusCodes.Status502BadGateway);
+        _logger.Entries.Should().Contain(entry => entry.Args.Contains(exception.Message));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task InvokeAsync_BodyCannotBeDecompressed_Returns502(bool afterHeader)
+    {
+        var lifetime = Substitute.For<IHttpRequestLifetimeFeature>();
+
+        var response = await UploadThatFailsAsync(new InvalidDataException("not gzip"), afterHeader, lifetime);
+
+        lifetime.DidNotReceive().Abort();
+        response.StatusCode.Should().Be(StatusCodes.Status502BadGateway);
     }
 
     [Theory]
@@ -727,7 +750,13 @@ public class ManagedTunnelTests : IDisposable
         new(_host.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.Single());
 
     private ManagedTunnel CreateTunnel(HttpMessageHandler handler = null) =>
-        ManagedTunnel.Create(new SentryAspNetCoreOptions { Dsn = ServerDsn, CreateHttpMessageHandler = () => handler ?? _sentry })!;
+        ManagedTunnel.Create(new SentryAspNetCoreOptions
+        {
+            Dsn = ServerDsn,
+            Debug = true,
+            DiagnosticLogger = _logger,
+            CreateHttpMessageHandler = () => handler ?? _sentry,
+        })!;
 
     private static DefaultHttpContext CreateTunnelContext()
     {

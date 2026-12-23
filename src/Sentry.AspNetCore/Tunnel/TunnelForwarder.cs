@@ -43,8 +43,8 @@ internal static class TunnelForwarder
         }
         catch (Exception e) when (IsCausedBy<ConnectionResetException>(e))
         {
-            options?.LogDebug("Sentry tunnel: the client went away while uploading an envelope.");
-            // Kestrel may not have noticed yet, and logs an error if it goes on to read the rest of the body.
+            options?.LogDebug("Sentry tunnel: aborting a request, since its envelope could not be read: {0}", e.GetBaseException().Message);
+            // Kestrel may not know yet that the client is gone, and logs an error if it reads the rest of the body.
             context.Abort();
         }
         catch (Exception e)

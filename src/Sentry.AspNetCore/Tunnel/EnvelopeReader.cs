@@ -42,8 +42,8 @@ internal sealed class EnvelopeReader(PipeReader body, SentryOptions? options) : 
     }
 
     /// <summary>
-    /// Reads the envelope. Throws a <see cref="ConnectionResetException"/> if the client is gone, however the server
-    /// reports that.
+    /// Reads the envelope. Any I/O error becomes a <see cref="ConnectionResetException"/>, because servers report a
+    /// client that is gone in different ways.
     /// </summary>
     public override async ValueTask<ReadResult> ReadAsync(CancellationToken cancellationToken = default)
     {
@@ -59,12 +59,13 @@ internal sealed class EnvelopeReader(PipeReader body, SentryOptions? options) : 
         {
             result = await body.ReadAsync(CancellationToken.None).ConfigureAwait(false);
         }
-        catch (Exception e) when (e is not BadHttpRequestException)
+        catch (Exception e) when (e is (IOException or SocketException or OperationCanceledException) and not BadHttpRequestException)
         {
             throw new ConnectionResetException(e.Message, e);
         }
 
-        if (result.IsCanceled)
+        // Kestrel also cancels a read when the app stops, but the rest of the body still arrives.
+        if (result.IsCanceled && cancellationToken.IsCancellationRequested)
         {
             body.AdvanceTo(result.Buffer.Start);
             throw new OperationCanceledException(cancellationToken);
