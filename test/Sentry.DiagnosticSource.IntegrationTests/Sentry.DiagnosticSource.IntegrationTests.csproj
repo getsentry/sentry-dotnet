@@ -3,7 +3,12 @@
   <PropertyGroup>
     <TargetFrameworks>$(CurrentTfms)</TargetFrameworks>
     <!-- These tests fail on Mono -->
-    <TargetFrameworks Condition="$([MSBuild]::IsOSPlatform('Windows'))">$(TargetFrameworks);net48</TargetFrameworks>
+    <TargetFrameworks Condition="$([MSBuild]::IsOSPlatform('Windows'))">$(TargetFrameworks);net48;net481</TargetFrameworks>
+  </PropertyGroup>
+
+  <!-- net481 stays on SqlClient 6, which raises no diagnostic events on .NET Framework -->
+  <PropertyGroup Condition="'$(TargetFramework)' == 'net481'">
+    <DefineConstants>$(DefineConstants);SQLCLIENT6</DefineConstants>
   </PropertyGroup>
 
   <!-- Test EF Core 11 on .NET 11 -->
@@ -49,8 +54,15 @@
     <ProjectReference Include="..\..\src\Sentry.DiagnosticSource\Sentry.DiagnosticSource.csproj" />
     <PackageReference Include="Microsoft.EntityFrameworkCore" Version="3.1.32" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="3.1.32" />
-    <!-- https://github.com/advisories/GHSA-m5vv-6r4h-3vj9 -->
-    <PackageReference Include="Azure.Identity" Version="1.11.4" />
+  </ItemGroup>
+
+  <!-- SqlClient emits diagnostic events on .NET Framework from 7.0 -->
+  <ItemGroup Condition="'$(TargetFramework)' == 'net48'">
+    <PackageReference Include="Microsoft.Data.SqlClient" Version="7.0.5" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(TargetFramework)' == 'net481'">
+    <PackageReference Include="Microsoft.Data.SqlClient" Version="6.1.8" />
   </ItemGroup>
 
   <ItemGroup>

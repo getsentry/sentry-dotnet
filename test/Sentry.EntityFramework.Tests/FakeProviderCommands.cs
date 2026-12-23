@@ -26,3 +26,13 @@ namespace MySql.Data.MySqlClient
 {
     internal class FakeMySqlCommand : Sentry.EntityFramework.Tests.FakeDbCommand;
 }
+
+namespace Microsoft.Data.SqlClient
+{
+    internal class FakeSqlCommand : Sentry.EntityFramework.Tests.FakeDbCommand;
+}
+
+namespace System.Data.SqlClient
+{
+    internal class FakeSqlCommand : Sentry.EntityFramework.Tests.FakeDbCommand;
+}

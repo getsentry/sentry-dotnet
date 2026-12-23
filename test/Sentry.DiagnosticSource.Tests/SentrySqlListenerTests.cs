@@ -1,4 +1,3 @@
-#if !NETFRAMEWORK
 using Sentry.Internal.DiagnosticSource;
 using static Sentry.Internal.DiagnosticSource.SentrySqlListener;
 
@@ -173,6 +172,8 @@ public class SentrySqlListenerTests
         var queryOperationId = Guid.NewGuid();
         var dbName = "rentals";
         var dbSource = "127.0.0.1";
+        var connection = new { Database = dbName, DataSource = dbSource };
+        var command = new { CommandText = query };
 
         // Act
         interceptor.OnNext(
@@ -180,11 +181,7 @@ public class SentrySqlListenerTests
                 new
                 {
                     OperationId = connectionOperationId,
-                    Connection = new
-                    {
-                        Database = dbName,
-                        DataSource = dbSource
-                    }
+                    Connection = connection
                 }));
         interceptor.OnNext(
             new(connectionUpdateKey,
@@ -192,18 +189,15 @@ public class SentrySqlListenerTests
                 {
                     OperationId = connectionOperationId,
                     ConnectionId = connectionId,
-                    Connection = new
-                    {
-                        Database = dbName,
-                        DataSource = dbSource
-                    }
+                    Connection = connection
                 }));
         interceptor.OnNext(
             new(queryStartKey,
                 new
                 {
                     OperationId = queryOperationId,
-                    ConnectionId = connectionId
+                    ConnectionId = connectionId,
+                    Command = command
                 }));
         interceptor.OnNext(
             new(queryEndKey,
@@ -211,17 +205,15 @@ public class SentrySqlListenerTests
                 {
                     OperationId = queryOperationId,
                     ConnectionId = connectionId,
-                    Command = new
-                    {
-                        CommandText = query
-                    }
+                    Command = command
                 }));
         interceptor.OnNext(
             new(connectionCloseKey,
                 new
                 {
                     OperationId = connectionOperationIdClosed,
-                    ConnectionId = connectionId
+                    ConnectionId = connectionId,
+                    Connection = connection
                 }));
 
         // Assert
@@ -276,6 +268,8 @@ public class SentrySqlListenerTests
         var connectionOperationId = Guid.NewGuid();
         var connectionOperationIdClosed = Guid.NewGuid();
         var queryOperationId = Guid.NewGuid();
+        var connection = new object();
+        var command = new { CommandText = query };
 
         // Act
         var childSpan = fixture.Tracer.StartChild("Child Span");
@@ -283,21 +277,24 @@ public class SentrySqlListenerTests
             new(connectionOpenKey,
                 new
                 {
-                    OperationId = connectionOperationId
+                    OperationId = connectionOperationId,
+                    Connection = connection
                 }));
         interceptor.OnNext(
             new(connectionUpdateKey,
                 new
                 {
                     OperationId = connectionOperationId,
-                    ConnectionId = connectionId
+                    ConnectionId = connectionId,
+                    Connection = connection
                 }));
         interceptor.OnNext(
             new(queryStartKey,
                 new
                 {
                     OperationId = queryOperationId,
-                    ConnectionId = connectionId
+                    ConnectionId = connectionId,
+                    Command = command
                 }));
         interceptor.OnNext(
             new(queryEndKey,
@@ -305,17 +302,15 @@ public class SentrySqlListenerTests
                 {
                     OperationId = queryOperationId,
                     ConnectionId = connectionId,
-                    Command = new
-                    {
-                        CommandText = query
-                    }
+                    Command = command
                 }));
         interceptor.OnNext(
             new(connectionCloseKey,
                 new
                 {
                     OperationId = connectionOperationIdClosed,
-                    ConnectionId = connectionId
+                    ConnectionId = connectionId,
+                    Connection = connection
                 }));
         childSpan.Finish();
 
@@ -361,11 +356,13 @@ public class SentrySqlListenerTests
         // Act
         for (var i = 0; i < 2; i++)
         {
+            var connection = new object();
             interceptor.OnNext(
                 new(connectionBeforeKey,
                     new
                     {
-                        OperationId = connectionOperationIds[i]
+                        OperationId = connectionOperationIds[i],
+                        Connection = connection
                     }));
             // Connection Id is set.
             interceptor.OnNext(
@@ -373,14 +370,16 @@ public class SentrySqlListenerTests
                     new
                     {
                         OperationId = connectionOperationIds[i],
-                        ConnectionId = connectionId
+                        ConnectionId = connectionId,
+                        Connection = connection
                     }));
             interceptor.OnNext(
                 new(connectionClose,
                     new
                     {
                         OperationId = connectionOperationIds[i],
-                        ConnectionId = connectionId
+                        ConnectionId = connectionId,
+                        Connection = connection
                     }));
         }
 
@@ -414,13 +413,16 @@ public class SentrySqlListenerTests
         var connectionId = Guid.NewGuid();
         var connectionOperationId = Guid.NewGuid();
         var queryOperationId = Guid.NewGuid();
+        var connection = new object();
+        var command = new { CommandText = query };
 
         // Act
         interceptor.OnNext(
             new(connectionBeforeKey,
                 new
                 {
-                    OperationId = connectionOperationId
+                    OperationId = connectionOperationId,
+                    Connection = connection
                 }));
         // Connection span has no connection ID and query will temporarily have Transaction as parent.
         interceptor.OnNext(
@@ -428,7 +430,8 @@ public class SentrySqlListenerTests
                 new
                 {
                     OperationId = queryOperationId,
-                    ConnectionId = connectionId
+                    ConnectionId = connectionId,
+                    Command = command
                 }));
         // Connection Id is set.
         interceptor.OnNext(
@@ -436,7 +439,8 @@ public class SentrySqlListenerTests
                 new
                 {
                     OperationId = connectionOperationId,
-                    ConnectionId = connectionId
+                    ConnectionId = connectionId,
+                    Connection = connection
                 }));
         // Query sets ParentId to ConnectionId.
         interceptor.OnNext(
@@ -445,17 +449,15 @@ public class SentrySqlListenerTests
                 {
                     OperationId = queryOperationId,
                     ConnectionId = connectionId,
-                    Command = new
-                    {
-                        CommandText = query
-                    }
+                    Command = command
                 }));
         interceptor.OnNext(
             new(connectionClose,
                 new
                 {
                     OperationId = connectionOperationId,
-                    ConnectionId = connectionId
+                    ConnectionId = connectionId,
+                    Connection = connection
                 }));
 
         // Assert
@@ -531,11 +533,13 @@ public class SentrySqlListenerTests
             // 1 repeated connection with 1 query where the first query will start before connection span gets the connectionId.
             void SimulateDbRequest(List<Guid> connectionOperationIds, List<Guid> queryOperationIds)
             {
-                interceptor.OpenConnectionStart(connectionOperationIds[threadId]);
-                interceptor.ExecuteQueryStart(queryOperationIds[threadId], connectionsIds[threadId]);
-                interceptor.OpenConnectionStarted(connectionOperationIds[threadId], connectionsIds[threadId]);
-                interceptor.ExecuteQueryFinish(queryOperationIds[threadId], connectionsIds[threadId], query);
-                interceptor.OpenConnectionClose(connectionOperationIds[threadId], connectionsIds[threadId]);
+                var connection = new object();
+                var command = new { CommandText = query };
+                interceptor.OpenConnectionStart(connection, connectionOperationIds[threadId]);
+                interceptor.ExecuteQueryStart(command, queryOperationIds[threadId], connectionsIds[threadId]);
+                interceptor.OpenConnectionStarted(connection, connectionOperationIds[threadId], connectionsIds[threadId]);
+                interceptor.ExecuteQueryFinish(command, queryOperationIds[threadId], connectionsIds[threadId]);
+                interceptor.OpenConnectionClose(connection, connectionOperationIds[threadId], connectionsIds[threadId]);
             }
 
             SimulateDbRequest(connectionOperationsIds, queryOperationsIds);
@@ -602,19 +606,17 @@ public class SentrySqlListenerTests
         var listener = new SentrySqlListener(fixture.Hub, options);
         var operationId = Guid.NewGuid();
         var connectionId = Guid.NewGuid();
+        var command = new { CommandText = "SELECT * FROM [Order Details 2] WHERE [Email] = N'jane@example.com' AND [Id] > 42" };
 
         // Act
-        listener.OnNext(new(SqlMicrosoftBeforeExecuteCommand, new { OperationId = operationId, ConnectionId = connectionId }));
+        listener.OnNext(new(SqlMicrosoftBeforeExecuteCommand, new { OperationId = operationId, ConnectionId = connectionId, Command = command }));
         listener.OnNext(
             new(SqlMicrosoftAfterExecuteCommand,
                 new
                 {
                     OperationId = operationId,
                     ConnectionId = connectionId,
-                    Command = new
-                    {
-                        CommandText = "SELECT * FROM [Order Details 2] WHERE [Email] = N'jane@example.com' AND [Id] > 42"
-                    }
+                    Command = command
                 }));
 
         // Assert
@@ -633,27 +635,32 @@ public class SentrySqlListenerTests
         var connectionOperationId = Guid.NewGuid();
         var connectionOperationIdClosed = Guid.NewGuid();
         var queryOperationId = Guid.NewGuid();
+        var connection = new object();
+        var command = new { CommandText = query };
 
         // Act
         interceptor.OnNext(
             new(SqlMicrosoftWriteConnectionOpenBeforeCommand,
                 new
                 {
-                    OperationId = connectionOperationId
+                    OperationId = connectionOperationId,
+                    Connection = connection
                 }));
         interceptor.OnNext(
             new(SqlMicrosoftWriteConnectionOpenAfterCommand,
                 new
                 {
                     OperationId = connectionOperationId,
-                    ConnectionId = connectionId
+                    ConnectionId = connectionId,
+                    Connection = connection
                 }));
         interceptor.OnNext(
             new(SqlMicrosoftBeforeExecuteCommand,
                 new
                 {
                     OperationId = queryOperationId,
-                    ConnectionId = connectionId
+                    ConnectionId = connectionId,
+                    Command = command
                 }));
         //Errored Query
         interceptor.OnNext(
@@ -662,17 +669,15 @@ public class SentrySqlListenerTests
                 {
                     OperationId = queryOperationId,
                     ConnectionId = connectionId,
-                    Command = new
-                    {
-                        CommandText = query
-                    }
+                    Command = command
                 }));
         interceptor.OnNext(
             new(SqlMicrosoftWriteConnectionCloseAfterCommand,
                 new
                 {
                     OperationId = connectionOperationIdClosed,
-                    ConnectionId = connectionId
+                    ConnectionId = connectionId,
+                    Connection = connection
                 }));
 
         // Assert
@@ -719,6 +724,121 @@ public class SentrySqlListenerTests
         // Assert
         Assert.False(exceptionReceived);
     }
-}
 
-#endif
+    [Fact]
+    public void OnNext_EndEventsOnThreadWithoutScope_FinishesSpans()
+    {
+        // Arrange
+        var options = new SentryOptions
+        {
+            Dsn = ValidDsn,
+            TracesSampleRate = 1,
+            Transport = new RecordingTransport(),
+            ScopeStackContainer = new ThreadScopeStackContainer()
+        };
+        using var hub = new Hub(options);
+        var transaction = hub.StartTransaction("name", "operation");
+        hub.ConfigureScope(scope => scope.Transaction = transaction);
+        var listener = new SentrySqlListener(hub, options);
+        var connectionOperationId = Guid.NewGuid();
+        var queryOperationId = Guid.NewGuid();
+        var connectionId = Guid.NewGuid();
+        var connection = new { Database = "rentals", DataSource = "127.0.0.1" };
+        var command = new { CommandText = "SELECT 1" };
+
+        // Act
+        listener.OpenConnectionStart(connection, connectionOperationId);
+        OnAnotherThread(() => listener.OpenConnectionStarted(connection, connectionOperationId, connectionId));
+        listener.ExecuteQueryStart(command, queryOperationId, connectionId);
+        OnAnotherThread(() => listener.ExecuteQueryFinish(command, queryOperationId, connectionId));
+        OnAnotherThread(() => listener.OpenConnectionClose(connection, Guid.NewGuid(), connectionId));
+
+        // Assert
+        transaction.Spans.Should().HaveCount(2).And.OnlyContain(span => span.IsFinished);
+        transaction.Spans.Should().ContainSingle(span => span.Operation == "db.connection" && span.Description == "rentals");
+        transaction.Spans.Should().ContainSingle(span => span.Operation == "db.query" && span.Description == "SELECT 1" &&
+            span.Extra.TryGetValue<string, string>(OTelKeys.DbName) == "rentals");
+    }
+
+    [Fact]
+    public void OnNext_ReusedCommandStartsBeforePreviousRunEnds_FinishesEachRunsSpan()
+    {
+        // Arrange
+        var fixture = new Fixture();
+        var listener = new SentrySqlListener(fixture.Hub, new SentryOptions());
+        var connectionId = Guid.NewGuid();
+        var command = new { CommandText = "SELECT 1" };
+        var firstRun = Guid.NewGuid();
+        var secondRun = Guid.NewGuid();
+
+        // Act
+        listener.ExecuteQueryStart(command, firstRun, connectionId);
+        listener.ExecuteQueryStart(command, secondRun, connectionId);
+        listener.ExecuteQueryFinish(command, firstRun, connectionId);
+        listener.ExecuteQueryFinishWithError(command, secondRun, connectionId);
+
+        // Assert
+        fixture.Spans.Single(span => span.Extra.TryGetValue<string, Guid>(SqlKeys.DbOperationId) == firstRun)
+            .Status.Should().Be(SpanStatus.Ok);
+        fixture.Spans.Single(span => span.Extra.TryGetValue<string, Guid>(SqlKeys.DbOperationId) == secondRun)
+            .Status.Should().Be(SpanStatus.InternalError);
+    }
+
+    [Fact]
+    public void OnNext_OpenFailsThenSucceedsOnSameConnection_FinishesBothSpans()
+    {
+        // Arrange
+        var fixture = new Fixture();
+        var listener = new SentrySqlListener(fixture.Hub, new SentryOptions());
+        var connection = new object();
+        var connectionId = Guid.NewGuid();
+        var failedOpen = Guid.NewGuid();
+        var retriedOpen = Guid.NewGuid();
+
+        // Act
+        listener.OpenConnectionStart(connection, failedOpen);
+        listener.OpenConnectionFailed(connection, failedOpen);
+        listener.OpenConnectionStart(connection, retriedOpen);
+        listener.OpenConnectionStarted(connection, retriedOpen, connectionId);
+        listener.OpenConnectionClose(connection, Guid.NewGuid(), connectionId);
+
+        // Assert
+        fixture.Spans.Single(span => span.Extra.TryGetValue<string, Guid>(SqlKeys.DbOperationId) == failedOpen)
+            .Status.Should().Be(SpanStatus.InternalError);
+        fixture.Spans.Single(span => span.Extra.TryGetValue<string, Guid>(SqlKeys.DbOperationId) == retriedOpen)
+            .Status.Should().Be(SpanStatus.Ok);
+    }
+
+    [Fact]
+    public void OnNext_ConnectionIdOfUnclosedConnectionReused_ClosesTheClosingConnectionsSpan()
+    {
+        // Arrange
+        var fixture = new Fixture();
+        var listener = new SentrySqlListener(fixture.Hub, new SentryOptions());
+        var connectionId = Guid.NewGuid();
+        var unclosed = new object();
+        var unclosedOperationId = Guid.NewGuid();
+        var reusing = new object();
+        var reusingOperationId = Guid.NewGuid();
+
+        // Act
+        listener.OpenConnectionStart(unclosed, unclosedOperationId);
+        listener.OpenConnectionStarted(unclosed, unclosedOperationId, connectionId);
+        listener.OpenConnectionStart(reusing, reusingOperationId);
+        listener.OpenConnectionStarted(reusing, reusingOperationId, connectionId);
+        listener.OpenConnectionClose(reusing, Guid.NewGuid(), connectionId);
+
+        // Assert
+        fixture.Spans.Single(span => span.Extra.TryGetValue<string, Guid>(SqlKeys.DbOperationId) == reusingOperationId)
+            .IsFinished.Should().BeTrue();
+        fixture.Spans.Single(span => span.Extra.TryGetValue<string, Guid>(SqlKeys.DbOperationId) == unclosedOperationId)
+            .IsFinished.Should().BeFalse();
+    }
+
+    private static void OnAnotherThread(Action action)
+    {
+        var thread = new Thread(() => action());
+        thread.Start();
+        thread.Join();
+    }
+}

@@ -275,6 +275,21 @@ public class SentryQueryPerformanceListenerTests
     }
 
     [Fact]
+    public void Finish_NoSpanOnContext_LogsDebug()
+    {
+        var options = new SentryOptions
+        {
+            Debug = true,
+            DiagnosticLogger = _logger
+        };
+        var listener = new SentryQueryPerformanceListener(_fixture.Hub, options);
+
+        listener.ReaderExecuted(new EffortCommand(), new DbCommandInterceptionContext<DbDataReader>());
+
+        _logger.Received(1).Log(SentryLevel.Debug, Arg.Is<string>(message => message.Contains("was not found")), Arg.Any<Exception>(), Arg.Any<object[]>());
+    }
+
+    [Fact]
     public void ReaderExecuting_NoActiveSpan_StartsNoSpan()
     {
         _fixture.Hub.GetSpan().ReturnsNull();
@@ -284,5 +299,83 @@ public class SentryQueryPerformanceListenerTests
 
         _fixture.Spans.Should().BeEmpty();
         context.GetSpanFromContext().Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData(DbScalarKey)]
+    [InlineData(DbNonQueryKey)]
+    [InlineData(DbReaderKey)]
+    public void Executing_SqlClientListenerSubscribed_LeavesMicrosoftSqlClientCommandToIt(string operation)
+    {
+        var listener = new SentryQueryPerformanceListener(_fixture.Hub, new SentryOptions { SqlClientListenerSubscribed = true });
+        var command = new Microsoft.Data.SqlClient.FakeSqlCommand();
+
+        switch (operation)
+        {
+            case DbScalarKey:
+                listener.ScalarExecuting(command, new DbCommandInterceptionContext<object>());
+                break;
+            case DbNonQueryKey:
+                listener.NonQueryExecuting(command, new DbCommandInterceptionContext<int>());
+                break;
+            case DbReaderKey:
+                listener.ReaderExecuting(command, new DbCommandInterceptionContext<DbDataReader>());
+                break;
+            default:
+                throw new NotImplementedException();
+        }
+
+        _fixture.Spans.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void ReaderExecuting_SqlClientListenerNotSubscribed_StartsSpanForMicrosoftSqlClientCommand()
+    {
+        _fixture.GetListener().ReaderExecuting(new Microsoft.Data.SqlClient.FakeSqlCommand(), new DbCommandInterceptionContext<DbDataReader>());
+
+        _fixture.Spans.Should().ContainSingle();
+    }
+
+    [Fact]
+    public void ReaderExecuting_SqlClientListenerSubscribed_StartsSpanForOtherProviders()
+    {
+        var listener = new SentryQueryPerformanceListener(_fixture.Hub, new SentryOptions { SqlClientListenerSubscribed = true });
+
+        listener.ReaderExecuting(new MySql.Data.MySqlClient.FakeMySqlCommand(), new DbCommandInterceptionContext<DbDataReader>());
+
+        _fixture.Spans.Should().ContainSingle();
+    }
+
+    [Fact]
+    public void ReaderExecuting_SqlClientListenerSubscribed_StartsSpanForSystemDataSqlClientOnlyOnNetFramework()
+    {
+        var listener = new SentryQueryPerformanceListener(_fixture.Hub, new SentryOptions { SqlClientListenerSubscribed = true });
+
+        listener.ReaderExecuting(new System.Data.SqlClient.FakeSqlCommand(), new DbCommandInterceptionContext<DbDataReader>());
+
+#if NETFRAMEWORK
+        _fixture.Spans.Should().ContainSingle();
+#else
+        _fixture.Spans.Should().BeEmpty();
+#endif
+    }
+
+    [Fact]
+    public void ReaderExecuted_CommandLeftToSqlClientListener_LoggerNotCalled()
+    {
+        var options = new SentryOptions
+        {
+            Debug = true,
+            DiagnosticLogger = _logger,
+            SqlClientListenerSubscribed = true
+        };
+        var listener = new SentryQueryPerformanceListener(_fixture.Hub, options);
+        var command = new Microsoft.Data.SqlClient.FakeSqlCommand();
+        var context = new DbCommandInterceptionContext<DbDataReader>();
+
+        listener.ReaderExecuting(command, context);
+        listener.ReaderExecuted(command, context);
+
+        _logger.DidNotReceiveWithAnyArgs().Log(default, default!);
     }
 }
