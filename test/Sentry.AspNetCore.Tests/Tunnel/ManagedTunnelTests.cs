@@ -1,6 +1,9 @@
 using System.IO.Pipelines;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Connections;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Hosting.Server;
+using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.TestHost;
@@ -373,6 +376,20 @@ public class ManagedTunnelTests : IDisposable
     }
 
     [Fact]
+    public async Task InvokeAsync_EndlessEnvelopeHeader_Returns400WithoutWaitingForTheEnd()
+    {
+        using var tunnel = CreateTunnel();
+        var body = new Pipe(new PipeOptions(pauseWriterThreshold: 0));
+        var context = CreateTunnelContext();
+        context.Features.Set<IRequestBodyPipeFeature>(new PipeBody(body.Reader));
+        await body.Writer.WriteAsync(new byte[64 * 1024 + 1]);
+
+        await tunnel.InvokeAsync(context, NotATunnelRequest).WaitAsync(TimeSpan.FromSeconds(10));
+
+        context.Response.StatusCode.Should().Be(StatusCodes.Status400BadRequest);
+    }
+
+    [Fact]
     public async Task InvokeAsync_ClientGoneWhileForwarding_DoesNotAnswer502()
     {
         using var clientGone = new CancellationTokenSource();
@@ -388,6 +405,149 @@ public class ManagedTunnelTests : IDisposable
         await tunnel.InvokeAsync(context, NotATunnelRequest);
 
         context.Response.StatusCode.Should().NotBe(StatusCodes.Status502BadGateway);
+    }
+
+    [Fact]
+    public async Task Kestrel_ForwardTimesOutDuringUpload_CapturesNoErrorEvent()
+    {
+        var errors = new ConcurrentQueue<SentryEvent>();
+        _host = new HostBuilder()
+            .ConfigureWebHost(web => web
+                .UseKestrel(kestrel => kestrel.Listen(IPAddress.Loopback, 0))
+                .UseSentry(o =>
+                {
+                    o.Dsn = ServerDsn;
+                    o.Transport = _transport;
+                    o.CreateHttpMessageHandler = () => new StubHandler(async request =>
+                    {
+                        using var timeout = new CancellationTokenSource(TimeSpan.FromMilliseconds(100));
+                        await request.Content!.CopyToAsync(Stream.Null, timeout.Token);
+                    });
+                    o.ConfigureTunnel(tunnel => tunnel.Enabled = true);
+                    o.DisableAppDomainProcessExitFlush();
+                    o.SetBeforeSend((e, _) =>
+                    {
+                        errors.Enqueue(e);
+                        return null;
+                    });
+                })
+                .Configure(_ => { }))
+            .Build();
+        await _host.StartAsync();
+        var address = _host.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.Single();
+
+        string statusLine;
+        using (var browser = new TcpClient())
+        {
+            await browser.ConnectAsync(IPAddress.Loopback, new Uri(address).Port);
+            var unfinishedUpload = $"POST {ServerTunnelPath} HTTP/1.1\r\nHost: localhost\r\nContent-Length: 1000\r\n\r\n{Envelope(ServerDsn)}";
+            await browser.GetStream().WriteAsync(Encoding.UTF8.GetBytes(unfinishedUpload));
+            using var response = new StreamReader(browser.GetStream());
+            statusLine = await response.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(30));
+            browser.Client.Shutdown(SocketShutdown.Send);
+            // Kestrel closes or resets the connection once it's done with the request.
+            await Record.ExceptionAsync(() => response.ReadToEndAsync().WaitAsync(TimeSpan.FromSeconds(30)));
+        }
+        await _host.StopAsync();
+
+        statusLine.Should().Be("HTTP/1.1 502 Bad Gateway");
+        errors.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task InvokeAsync_BrowserResetsConnection_AbortsRequest(bool afterHeader)
+    {
+        var lifetime = Substitute.For<IHttpRequestLifetimeFeature>();
+
+        var response = await UploadThatFailsAsync(new ConnectionResetException("reset"), afterHeader, lifetime);
+
+        lifetime.Received().Abort();
+        response.StatusCode.Should().NotBe(StatusCodes.Status502BadGateway);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task InvokeAsync_ServerRejectsBody_Returns400(bool afterHeader)
+    {
+        var lifetime = Substitute.For<IHttpRequestLifetimeFeature>();
+
+        var response = await UploadThatFailsAsync(new BadHttpRequestException("too large"), afterHeader, lifetime);
+
+        lifetime.DidNotReceive().Abort();
+        response.StatusCode.Should().Be(StatusCodes.Status400BadRequest);
+    }
+
+    private async Task<HttpResponse> UploadThatFailsAsync(
+        Exception exception,
+        bool afterHeader,
+        IHttpRequestLifetimeFeature lifetime)
+    {
+        var body = new Pipe();
+        using var tunnel = CreateTunnel(new StubHandler(async request =>
+        {
+            await body.Writer.CompleteAsync(exception);
+            await request.Content!.CopyToAsync(Stream.Null);
+        }));
+        var context = CreateTunnelContext();
+        context.Features.Set(lifetime);
+        context.Features.Set<IRequestBodyPipeFeature>(new PipeBody(body.Reader));
+        await body.Writer.WriteAsync(Encoding.UTF8.GetBytes(Envelope(ServerDsn)));
+        if (!afterHeader)
+        {
+            await body.Writer.CompleteAsync(exception);
+        }
+
+        await tunnel.InvokeAsync(context, NotATunnelRequest);
+
+        return context.Response;
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task InvokeAsync_HandlerReadsBodyAsStream_GetsWholeEnvelope(bool synchronously)
+    {
+        string received = null;
+        using var tunnel = CreateTunnel(new StubHandler(async request =>
+        {
+            using var reader = new StreamReader(synchronously
+                ? request.Content!.ReadAsStream()
+                : await request.Content!.ReadAsStreamAsync());
+            received = await reader.ReadToEndAsync();
+        }));
+
+        await tunnel.InvokeAsync(CreateTunnelContext(), NotATunnelRequest);
+
+        received.Should().Be(Envelope(ServerDsn));
+    }
+
+    [Fact]
+    public async Task InvokeAsync_ForwardTimesOutAfterBrowserLeft_DoesNotThrowFromTheTimeout()
+    {
+        var body = Substitute.ForPartsOf<PipeReader>();
+        body.ReadAsync(Arg.Any<CancellationToken>()).Returns(_ => new ValueTask<ReadResult>(new ReadResult(
+            new ReadOnlySequence<byte>(Encoding.UTF8.GetBytes(Envelope(ServerDsn))), isCanceled: false, isCompleted: true)));
+        body.When(b => b.CancelPendingRead()).Do(_ => throw new TaskCanceledException("Kestrel does this too"));
+        Exception thrownFromTimeout = null;
+        using var tunnel = CreateTunnel(new StubHandler(async request =>
+        {
+            var unreadBySentry = new Pipe(new PipeOptions(pauseWriterThreshold: 1, resumeWriterThreshold: 1));
+            using var timeout = new CancellationTokenSource();
+            var upload = request.Content!.CopyToAsync(unreadBySentry.Writer.AsStream(), timeout.Token);
+            thrownFromTimeout = Record.Exception(timeout.Cancel);
+            await unreadBySentry.Reader.CompleteAsync();
+            await upload;
+        }));
+        var context = CreateTunnelContext();
+        context.Features.Set<IRequestBodyPipeFeature>(new PipeBody(body));
+
+        await tunnel.InvokeAsync(context, NotATunnelRequest);
+
+        body.Received().CancelPendingRead();
+        thrownFromTimeout.Should().BeNull("a timeout calls this on a timer thread, where an exception ends the process");
     }
 
     [Fact]
@@ -426,8 +586,8 @@ public class ManagedTunnelTests : IDisposable
         ManagedTunnel.Create(options).Should().BeNull();
     }
 
-    private ManagedTunnel CreateTunnel() =>
-        ManagedTunnel.Create(new SentryAspNetCoreOptions { Dsn = ServerDsn, CreateHttpMessageHandler = () => _sentry })!;
+    private ManagedTunnel CreateTunnel(HttpMessageHandler handler = null) =>
+        ManagedTunnel.Create(new SentryAspNetCoreOptions { Dsn = ServerDsn, CreateHttpMessageHandler = () => handler ?? _sentry })!;
 
     private static DefaultHttpContext CreateTunnelContext()
     {
@@ -471,6 +631,17 @@ public class ManagedTunnelTests : IDisposable
     private sealed class PipeBody(PipeReader reader) : IRequestBodyPipeFeature
     {
         public PipeReader Reader => reader;
+    }
+
+    private sealed class StubHandler(Func<HttpRequestMessage, Task> send) : HttpMessageHandler
+    {
+        protected override async Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken)
+        {
+            await send(request);
+            return new HttpResponseMessage(HttpStatusCode.OK);
+        }
     }
 
     private sealed class SentryStub : HttpMessageHandler

@@ -1,4 +1,5 @@
 using System.IO.Pipelines;
+using Microsoft.AspNetCore.Connections;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Primitives;
 using Sentry.Extensibility;
@@ -44,6 +45,12 @@ internal static class TunnelForwarder
         {
             await ForwardEnvelopeAsync(context, client, resolveTarget, options, bufferBody).ConfigureAwait(false);
         }
+        catch (Exception e) when (IsCausedBy<ConnectionResetException>(e))
+        {
+            options?.LogDebug("Sentry tunnel: the client went away while uploading an envelope.");
+            // Kestrel may not have noticed yet, and logs an error if it goes on to read the rest of the body.
+            context.Abort();
+        }
         catch (Exception e)
         {
             if (context.RequestAborted.IsCancellationRequested)
@@ -55,7 +62,9 @@ internal static class TunnelForwarder
             options?.LogError(e, "Sentry tunnel: failed to forward an envelope to Sentry.");
             if (!context.Response.HasStarted)
             {
-                context.Response.StatusCode = StatusCodes.Status502BadGateway;
+                context.Response.StatusCode = IsCausedBy<BadHttpRequestException>(e)
+                    ? StatusCodes.Status400BadRequest
+                    : StatusCodes.Status502BadGateway;
             }
         }
     }
@@ -70,8 +79,8 @@ internal static class TunnelForwarder
         var request = context.Request;
         var response = context.Response;
 
-        var (headerDsn, error) = await ReadEnvelopeDsnAsync(request.BodyReader, context.RequestAborted)
-            .ConfigureAwait(false);
+        var headerLine = await ReadHeaderLineAsync(request.BodyReader).ConfigureAwait(false);
+        var (headerDsn, error) = ReadDsn(headerLine);
         if (error is not null)
         {
             await RejectAsync(response, StatusCodes.Status400BadRequest, error).ConfigureAwait(false);
@@ -86,21 +95,13 @@ internal static class TunnelForwarder
         }
 
         using var forward = new HttpRequestMessage(HttpMethod.Post, target.EnvelopeEndpoint);
-        forward.Content = new StreamContent(request.BodyReader.AsStream(leaveOpen: true));
+        forward.Content = new EnvelopeContent(headerLine, request.BodyReader, options);
         forward.Content.Headers.ContentType = new MediaTypeHeaderValue("application/x-sentry-envelope");
         AddClientHeaders(context, forward);
 
         if (bufferBody)
         {
-            try
-            {
-                await forward.Content.LoadIntoBufferAsync().ConfigureAwait(false);
-            }
-            catch (HttpRequestException)
-            {
-                await RejectAsync(response, StatusCodes.Status400BadRequest, "Invalid envelope").ConfigureAwait(false);
-                return;
-            }
+            await forward.Content.LoadIntoBufferAsync().ConfigureAwait(false);
         }
         else
         {
@@ -129,42 +130,31 @@ internal static class TunnelForwarder
     }
 
     /// <summary>
-    /// Reads the DSN from the envelope header line, leaving everything read in the body for the forward.
+    /// Takes the envelope header line off the body. The line is empty if it's too long.
     /// </summary>
-    private static async Task<(string? Dsn, string? Error)> ReadEnvelopeDsnAsync(
-        PipeReader reader,
-        CancellationToken cancellationToken)
+    private static async Task<byte[]> ReadHeaderLineAsync(PipeReader body)
     {
         while (true)
         {
-            ReadResult result;
-            try
-            {
-                result = await reader.ReadAsync(cancellationToken).ConfigureAwait(false);
-            }
-            catch (Exception e) when (e is IOException or OperationCanceledException)
-            {
-                return (null, "Invalid envelope");
-            }
-
+            var result = await body.ReadAsync(CancellationToken.None).ConfigureAwait(false);
             var buffer = result.Buffer;
-            var newline = buffer.PositionOf((byte)'\n');
-            if (newline is null && !result.IsCompleted && buffer.Length <= MaxEnvelopeHeaderBytes)
+            if (buffer.PositionOf((byte)'\n') is { } newline)
             {
-                reader.AdvanceTo(buffer.Start, buffer.End);
+                buffer = buffer.Slice(0, newline);
+            }
+            else if (!result.IsCompleted && buffer.Length <= MaxEnvelopeHeaderBytes)
+            {
+                body.AdvanceTo(buffer.Start, buffer.End);
                 continue;
             }
 
-            var headerLine = newline is { } end ? buffer.Slice(0, end) : buffer;
-            var header = headerLine.Length <= MaxEnvelopeHeaderBytes
-                ? ReadDsn(headerLine)
-                : (null, "Invalid envelope");
-            reader.AdvanceTo(buffer.Start, buffer.End);
-            return header;
+            byte[] headerLine = buffer.Length <= MaxEnvelopeHeaderBytes ? buffer.ToArray() : [];
+            body.AdvanceTo(buffer.End);
+            return headerLine;
         }
     }
 
-    private static (string? Dsn, string? Error) ReadDsn(ReadOnlySequence<byte> headerLine)
+    private static (string? Dsn, string? Error) ReadDsn(byte[] headerLine)
     {
         try
         {
@@ -218,9 +208,52 @@ internal static class TunnelForwarder
         }
     }
 
+    private static bool IsCausedBy<T>(Exception? e) where T : Exception =>
+        e is T || (e is not null && IsCausedBy<T>(e.InnerException));
+
     private static Task RejectAsync(HttpResponse response, int statusCode, string message)
     {
         response.StatusCode = statusCode;
         return response.WriteAsync(message);
+    }
+
+    private sealed class EnvelopeContent(byte[] headerLine, PipeReader body, SentryOptions? options)
+        : StreamContent(body.AsStream(leaveOpen: true))
+    {
+        protected override async Task SerializeToStreamAsync(
+            Stream stream,
+            TransportContext? context,
+            CancellationToken cancellationToken)
+        {
+            // Kestrel logs an error if the token cancels a read, see https://github.com/dotnet/aspnetcore/issues/71037
+            using var registration = cancellationToken.Register(CancelPendingRead);
+            await stream.WriteAsync(headerLine, cancellationToken).ConfigureAwait(false);
+            await base.SerializeToStreamAsync(stream, context, CancellationToken.None).ConfigureAwait(false);
+        }
+
+        // StreamContent's own versions would leave out the header line.
+        protected override Stream CreateContentReadStream(CancellationToken cancellationToken) =>
+            CreateContentReadStreamAsync().GetAwaiter().GetResult();
+
+        protected override async Task<Stream> CreateContentReadStreamAsync()
+        {
+            var envelope = new MemoryStream();
+            await CopyToAsync(envelope).ConfigureAwait(false);
+            envelope.Position = 0;
+            return envelope;
+        }
+
+        private void CancelPendingRead()
+        {
+            try
+            {
+                body.CancelPendingRead();
+            }
+            catch (Exception e)
+            {
+                // Kestrel throws once the client has left. Uncaught in a timeout's callback, that ends the process.
+                options?.LogDebug("Sentry tunnel: failed to stop reading the request body: {0}", e.Message);
+            }
+        }
     }
 }

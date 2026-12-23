@@ -286,7 +286,7 @@ public class IntegrationsTests : IDisposable
         public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
         {
             var read = await base.ReadAsync(buffer, cancellationToken);
-            return read > 0 || buffer.IsEmpty ? read : throw new IOException("The browser left.");
+            return read > 0 || buffer.IsEmpty ? read : throw new BadHttpRequestException("Unexpected end of request content.");
         }
     }
 
