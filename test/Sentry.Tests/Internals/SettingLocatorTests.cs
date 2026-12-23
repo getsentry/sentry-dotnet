@@ -444,6 +444,37 @@ public class SettingLocatorTests
     }
 
     [Fact]
+    public void ResolveSpotlight_OptionsSetInCodeAndNotInConfiguration_KeepsOptions()
+    {
+        var options = new SentryOptions { EnableSpotlight = true, SpotlightUrl = "http://localhost:5678/stream" };
+        options.FakeSettings().EnvironmentVariables[SpotlightEnvironmentVariable] = "http://localhost:1234/stream";
+        new BindableSentryOptions().ApplyTo(options);
+
+        options.SettingLocator.ResolveSpotlight();
+
+        Assert.True(options.EnableSpotlight);
+        Assert.Equal("http://localhost:5678/stream", options.SpotlightUrl);
+    }
+
+    [Theory]
+    [InlineData("false")]
+    [InlineData("f")]
+    [InlineData("n")]
+    [InlineData("no")]
+    [InlineData("off")]
+    [InlineData("0")]
+    public void ResolveSpotlight_FalseValue_LogsNoWarning(string value)
+    {
+        var logger = new InMemoryDiagnosticLogger();
+        var options = new SentryOptions { Debug = true, DiagnosticLogger = logger };
+        options.FakeSettings().EnvironmentVariables[SpotlightEnvironmentVariable] = value;
+
+        options.SettingLocator.ResolveSpotlight();
+
+        Assert.DoesNotContain(logger.Entries, entry => entry.Level == SentryLevel.Warning);
+    }
+
+    [Fact]
     public void ResolveSpotlight_InvalidValue_LogsWarning()
     {
         var logger = new InMemoryDiagnosticLogger();
