@@ -74,6 +74,7 @@ public class DataCollectionConfigurationTests
             options.DataCollection!.UserInfo.Should().BeFalse();
             options.DataCollection.Cookies.Mode.Should().Be(KeyValueCollectionMode.DenyList);
             options.DataCollection.HttpHeaders.Request.Mode.Should().Be(KeyValueCollectionMode.DenyList);
+            options.DataCollection.HostName.Should().BeTrue();
         }
     }
 
@@ -117,6 +118,16 @@ public class DataCollectionConfigurationTests
         var request = options.DataCollection!.HttpHeaders.Request;
         request.Mode.Should().Be(KeyValueCollectionMode.DenyList);
         request.Terms.Should().Equal("forwarded");
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Bind_HostName_OverridesDefault(bool configured)
+    {
+        var options = Bind(("DataCollection:HostName", configured.ToString()));
+
+        options.DataCollection!.HostName.Should().Be(configured);
     }
 
     [Fact]

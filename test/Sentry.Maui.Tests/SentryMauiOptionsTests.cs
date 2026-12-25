@@ -22,6 +22,14 @@ public class SentryMauiOptionsTests
     }
 
     [Fact]
+    public void HostName_True_NoServerName()
+    {
+        var options = GetSut();
+        options.ConfigureDataCollection(dataCollection => dataCollection.HostName = true);
+        Assert.Null(options.ScopeDefaults.ServerName);
+    }
+
+    [Fact]
     public void IncludeTextInBreadcrumbs_Default()
     {
         var options = GetSut();

@@ -349,11 +349,12 @@ public class SentryOptions
     ///     dataCollection.HttpBodies = HttpBodyTypes.IncomingRequest;
     ///     dataCollection.GraphQL.Document = false;
     ///     dataCollection.GraphQL.Variables = false;
+    ///     dataCollection.HostName = false;
     /// });
-    /// options.AttachServerName = false;
     /// </code>
-    /// Leave out the last line in ASP.NET and ASP.NET Core apps, whose events include the machine name with
-    /// <c>SendDefaultPii = false</c> too.
+    /// <c>SendDefaultPii = false</c> still sent the machine name on ASP.NET Core events and transactions, and on
+    /// ASP.NET request events. <c>HostName = false</c> leaves it out of those too. Without that line, logs, metrics
+    /// and all other events include it as well.
     /// This still differs from <c>SendDefaultPii = false</c> in four ways. Failed HTTP request events include
     /// headers: <see cref="DataCollectionOptions.HttpHeaders"/> sets one behavior for those and for the headers of
     /// incoming requests, and <c>SendDefaultPii = false</c> collected only the latter. They also include the URL
@@ -421,6 +422,12 @@ public class SentryOptions
 
     internal DataCollectionOptions? DataCollection { get; set; }
 
+#if ANDROID || IOS || MACCATALYST
+    internal bool IsDeviceOnly { get; set; } = true;
+#else
+    internal bool IsDeviceOnly { get; set; }
+#endif
+
     internal DataCollectionResolver DataCollectionResolver { get; }
 
     /// <summary>
@@ -436,23 +443,10 @@ public class SentryOptions
     /// Gets or sets the name of the server running the application.
     /// </summary>
     /// <remarks>
-    /// Takes precedence over the machine name sent by <see cref="AttachServerName"/>.
+    /// Takes precedence over the machine name, and is sent whatever <see cref="DataCollectionOptions.HostName"/> is
+    /// set to.
     /// </remarks>
     public string? ServerName { get; set; }
-
-    /// <summary>
-    /// Whether to send <see cref="System.Environment.MachineName"/> as the <see cref="ServerName"/> when that isn't set.
-    /// </summary>
-    /// <remarks>
-    /// The default is <c>false</c> on Android and iOS, where the machine name is the name of the user's device, and
-    /// <c>true</c> elsewhere. Until <see cref="ConfigureDataCollection()"/> is called, events, logs and metrics only
-    /// include it when <see cref="SendDefaultPii"/> is also <c>true</c>, except for events in ASP.NET and ASP.NET Core.
-    /// </remarks>
-#if ANDROID || IOS
-    public bool AttachServerName { get; set; }
-#else
-    public bool AttachServerName { get; set; } = true;
-#endif
 
     /// <summary>
     /// Whether to send the stack trace of a event captured without an exception.

@@ -170,7 +170,7 @@ public partial class SentryMetricEmitterTests : IDisposable
     public void Emit_OptionsServerName_SetsServerAddress()
     {
         _fixture.Options.ServerName = "my-server";
-        _fixture.Options.AttachServerName = false;
+        _fixture.Options.ConfigureDataCollection(dataCollection => dataCollection.HostName = false);
 
         var metric = EmitAndCapture();
 
@@ -181,7 +181,7 @@ public partial class SentryMetricEmitterTests : IDisposable
     [Fact]
     public void Emit_SendDefaultPii_SetsServerAddressToMachineName()
     {
-        _fixture.Options.AttachServerName = true;
+        _fixture.Options.IsDeviceOnly = false;
         _fixture.Options.SendDefaultPii = true;
 
         var metric = EmitAndCapture();
@@ -191,11 +191,10 @@ public partial class SentryMetricEmitterTests : IDisposable
     }
 
     [Fact]
-    public void Emit_AttachServerNameFalse_OmitsServerAddress()
+    public void Emit_HostNameFalse_OmitsServerAddress()
     {
-        _fixture.Options.AttachServerName = false;
         _fixture.Options.SendDefaultPii = true;
-        _fixture.Options.ConfigureDataCollection();
+        _fixture.Options.ConfigureDataCollection(dataCollection => dataCollection.HostName = false);
 
         var metric = EmitAndCapture();
 
