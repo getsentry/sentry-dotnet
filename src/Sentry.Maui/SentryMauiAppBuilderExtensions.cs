@@ -81,6 +81,10 @@ public static class SentryMauiAppBuilderExtensions
         {
             eventBinder.Register(services);
         }
+        foreach (var configureLifecycleEvents in options.IntegrationLifecycleEvents)
+        {
+            builder.ConfigureLifecycleEvents(configureLifecycleEvents);
+        }
 
         // This is ultimately the class that enables all the MauiElementEventBinders above
         services.TryAddSingleton<IMauiEventsBinder, MauiEventsBinder>();
@@ -165,7 +169,7 @@ public static class SentryMauiAppBuilderExtensions
         });
     }
 
-    private static void HandleMauiEvents(this IPlatformApplication platformApplication, bool bind = true)
+    internal static void HandleMauiEvents(this IPlatformApplication platformApplication, bool bind = true)
     {
         // We need to resolve the application manually, because it's not necessarily
         // set on platformApplication.Application at this point in the lifecycle.

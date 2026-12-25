@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <Description>MAUI on Linux (GTK4) integration for Sentry - Open-source error tracking that helps developers monitor and fix crashes in real time.</Description>
+    <TargetFrameworks>$(LatestTfm);$(PreviousTfm)</TargetFrameworks>
+
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>Sentry.Maui.Linux</RootNamespace>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(EnableAot)' == 'true'">
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Maui.Platforms.Linux.Gtk4" Version="0.1.0-preview.16.26575.3" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Sentry.Maui\Sentry.Maui.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Sentry.Maui.Linux.Tests" PublicKey="$(SentryPublicKey)" />
+  </ItemGroup>
+</Project>
