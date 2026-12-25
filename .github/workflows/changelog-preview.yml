@@ -16,5 +16,5 @@ permissions:
 jobs:
   changelog-preview:
     if: false
-    uses: getsentry/craft/.github/workflows/changelog-preview.yml@354e856e32aa8e93553639cd4cc532cdaa03a6cb # 3.18.1
+    uses: getsentry/craft/.github/workflows/changelog-preview.yml@ba9fb340eadd3a14fb05f73167fef9d35e28ca66 # 3.22.0
     secrets: inherit
