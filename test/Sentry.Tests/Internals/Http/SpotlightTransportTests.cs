@@ -383,6 +383,73 @@ public class SpotlightTransportTests
         await fixture.Handler.ReceivedWithAnyArgs(1).VerifiableSendAsync(null!, CancellationToken.None);
     }
 
+    [Fact]
+    public async Task EnqueueForSpotlightOnly_SpotlightFailsOnce_SendsTheNextToSpotlightOnly()
+    {
+        // Arrange
+        var fixture = new Fixture();
+        fixture.ConfigureHandlerWithFlag(shouldFail: true);
+        var sut = fixture.GetSut();
+
+        // Act
+        sut.EnqueueForSpotlightOnly(Envelope.FromEvent(new SentryEvent()));
+        await sut.FlushAsync(TimeSpan.FromSeconds(10));
+        fixture.Clock.SetUtcNow(StartTime + TimeSpan.FromSeconds(2));
+        fixture.SetShouldFail(false);
+        sut.EnqueueForSpotlightOnly(Envelope.FromEvent(new SentryEvent()));
+        await sut.FlushAsync(TimeSpan.FromSeconds(10));
+
+        // Assert
+        await fixture.Handler.ReceivedWithAnyArgs(2).VerifiableSendAsync(null!, CancellationToken.None);
+        await fixture.InnerTransport.DidNotReceiveWithAnyArgs().SendEnvelopeAsync(null!, CancellationToken.None);
+        fixture.Options.ClientReportRecorder.GenerateClientReport().Should().BeNull();
+    }
+
+    [Fact]
+    public async Task EnqueueForSpotlightOnly_TooManyWaiting_DropsWithoutClientReport()
+    {
+        // Arrange
+        var fixture = new Fixture();
+        var release = new TaskCompletionSource<bool>();
+        fixture.Handler.VerifiableSendAsync(Arg.Any<HttpRequestMessage>(), Arg.Any<CancellationToken>())
+            .Returns(async _ =>
+            {
+                await release.Task;
+                return SentryResponses.GetOkResponse();
+            });
+        var sut = fixture.GetSut();
+
+        // Act
+        for (var i = 0; i < SpotlightHttpTransport.MaxSpotlightOnlyItems + 5; i++)
+        {
+            sut.EnqueueForSpotlightOnly(Envelope.FromEvent(new SentryEvent()));
+        }
+        release.SetResult(true);
+        await sut.FlushAsync(TimeSpan.FromSeconds(10));
+
+        // Assert
+        await fixture.Handler.ReceivedWithAnyArgs(SpotlightHttpTransport.MaxSpotlightOnlyItems)
+            .VerifiableSendAsync(null!, CancellationToken.None);
+        fixture.Options.ClientReportRecorder.GenerateClientReport().Should().BeNull();
+    }
+
+    [Fact]
+    public async Task FlushAsync_SpotlightHangs_StopsAtTimeout()
+    {
+        // Arrange
+        var fixture = new Fixture();
+        fixture.Handler.VerifiableSendAsync(Arg.Any<HttpRequestMessage>(), Arg.Any<CancellationToken>())
+            .Returns(new TaskCompletionSource<HttpResponseMessage>().Task);
+        var sut = fixture.GetSut();
+        sut.EnqueueForSpotlightOnly(Envelope.FromEvent(new SentryEvent()));
+
+        // Act
+        var flush = sut.FlushAsync(TimeSpan.FromMilliseconds(50));
+
+        // Assert
+        (await Task.WhenAny(flush, Task.Delay(TimeSpan.FromSeconds(30)))).Should().BeSameAs(flush);
+    }
+
     // Spec: "Spotlight transmission MUST never block normal Sentry operation."
     // Spec: Unreachable Server — SDKs "MUST continue normal Sentry operation without interruption"
     // Spec: "Spotlight failures MUST NOT affect event capture, transaction recording, or any

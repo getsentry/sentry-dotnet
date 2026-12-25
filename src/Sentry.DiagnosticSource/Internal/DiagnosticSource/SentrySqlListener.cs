@@ -79,14 +79,13 @@ internal class SentrySqlListener : IObserver<KeyValuePair<string, object?>>
 
     private void AddSpan(string operation, object? value)
     {
-        var transaction = _hub.GetTransactionIfSampled();
+        var transaction = _hub.GetTransactionIfRecorded();
         if (transaction == null)
         {
             return;
         }
 
-        var parent = transaction.GetDbParentSpan();
-        var span = parent.StartChild(operation);
+        var span = transaction.StartDbSpan(operation);
         span.SetOrigin(SqlListenerOrigin);
         span.SetExtra(OTelKeys.DbSystem, "sql");
         SetOperationId(span, value?.GetGuidProperty("OperationId", _options.DiagnosticLogger));
@@ -95,7 +94,7 @@ internal class SentrySqlListener : IObserver<KeyValuePair<string, object?>>
 
     private ISpan? GetSpan(SentrySqlSpanType type, object? value)
     {
-        var transaction = _hub.GetTransactionIfSampled();
+        var transaction = _hub.GetTransactionIfRecorded();
         if (transaction == null)
         {
             return null;
@@ -152,7 +151,7 @@ internal class SentrySqlListener : IObserver<KeyValuePair<string, object?>>
             return;
         }
 
-        var transaction = _hub.GetTransactionIfSampled();
+        var transaction = _hub.GetTransactionIfRecorded();
         if (transaction == null)
         {
             return;
@@ -202,7 +201,7 @@ internal class SentrySqlListener : IObserver<KeyValuePair<string, object?>>
         // the command span as well. This will be easier for users to read/identify than the
         // ConnectionId (which is a Guid)
         var connectionId = value.GetGuidProperty("ConnectionId", _options.DiagnosticLogger);
-        var transaction = _hub.GetTransactionIfSampled();
+        var transaction = _hub.GetTransactionIfRecorded();
         if (TryGetConnectionSpan(transaction!, connectionId) is { } connectionSpan)
         {
             if (connectionSpan.Extra.TryGetValue<string, string>(OTelKeys.DbName) is { } dbName)

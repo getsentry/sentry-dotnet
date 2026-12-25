@@ -153,6 +153,54 @@ public class SentrySqlListenerTests
         Assert.Empty(fixture.Tracer.Spans);
     }
 
+    private static Hub GetSpotlightHub(IClientReportRecorder recorder) => new(new SentryOptions
+    {
+        Dsn = ValidDsn,
+        EnableSpotlight = true,
+        AutoSessionTracking = false,
+        Transport = new RecordingTransport(),
+        ClientReportRecorder = recorder,
+        CreateHttpMessageHandler = () => new CallbackHttpClientHandler(_ => Task.CompletedTask)
+    });
+
+    [Fact]
+    public void OnNext_NotSampledButRecordedForSpotlight_SpanNotInClientReport()
+    {
+        // Arrange
+        var recorder = Substitute.For<IClientReportRecorder>();
+        using var hub = GetSpotlightHub(recorder);
+        var transaction = hub.StartTransaction("name", "operation");
+        hub.ConfigureScope(scope => scope.Transaction = transaction);
+        transaction.StartChild("manual").Finish();
+        var interceptor = new SentrySqlListener(hub, new SentryOptions());
+
+        // Act
+        interceptor.OnNext(new(SqlMicrosoftBeforeExecuteCommand, new { OperationId = Guid.NewGuid() }));
+        var operations = transaction.Spans.Select(s => s.Operation).ToList();
+        transaction.Finish();
+
+        // Assert
+        operations.Should().BeEquivalentTo("manual", "db.query");
+        recorder.Received(1).RecordDiscardedEvent(DiscardReason.SampleRate, DataCategory.Span, 2);
+    }
+
+    [Fact]
+    public void OnNext_SampledUpstreamButTracingOff_SpanNotCreated()
+    {
+        // Arrange
+        using var hub = GetSpotlightHub(Substitute.For<IClientReportRecorder>());
+        var transaction = hub.StartTransaction(new TransactionContext("name", "operation", isSampled: true));
+        hub.ConfigureScope(scope => scope.Transaction = transaction);
+        var interceptor = new SentrySqlListener(hub, new SentryOptions());
+
+        // Act
+        interceptor.OnNext(new(SqlMicrosoftBeforeExecuteCommand, new { OperationId = Guid.NewGuid() }));
+
+        // Assert
+        transaction.IsSampled.Should().BeTrue();
+        transaction.Spans.Should().BeEmpty();
+    }
+
     [Theory]
     [InlineData(SqlMicrosoftWriteConnectionOpenBeforeCommand, SqlMicrosoftWriteConnectionOpenAfterCommand,
         SqlMicrosoftWriteConnectionCloseAfterCommand, SqlMicrosoftBeforeExecuteCommand,
