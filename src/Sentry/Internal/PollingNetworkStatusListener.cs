@@ -6,6 +6,7 @@ internal class PollingNetworkStatusListener : INetworkStatusListener
 {
     private readonly Func<IPing> _pingFactory;
     private IPing? _ping;
+    private readonly int _initialDelayInMilliseconds;
     internal int _delayInMilliseconds;
     private readonly int _maxDelayInMilliseconds;
     private readonly Func<int, int> _backoffFunction;
@@ -20,6 +21,7 @@ internal class PollingNetworkStatusListener : INetworkStatusListener
         int maxDelayInMilliseconds = 32_000, Func<int, int>? backoffFunction = null)
     {
         _pingFactory = pingFactory;
+        _initialDelayInMilliseconds = initialDelayInMilliseconds;
         _delayInMilliseconds = initialDelayInMilliseconds;
         _maxDelayInMilliseconds = maxDelayInMilliseconds;
         _backoffFunction = backoffFunction ?? (x => x * 2);
@@ -48,6 +50,7 @@ internal class PollingNetworkStatusListener : INetworkStatusListener
                 var checkResult = await (_ping ??= _pingFactory()).IsAvailableAsync(cancellationToken).ConfigureAwait(false);
                 if (checkResult)
                 {
+                    _delayInMilliseconds = _initialDelayInMilliseconds;
                     Online = true;
                     return;
                 }
