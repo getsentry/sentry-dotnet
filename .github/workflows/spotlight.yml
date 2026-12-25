@@ -1,0 +1,51 @@
+name: spotlight
+
+on:
+  push:
+    branches:
+      - main
+      - release/*
+  pull_request:
+    paths-ignore:
+      - "**.md"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  spotlight:
+    name: Spotlight
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    env:
+      NO_MOBILE: true
+      # The test app needs no workloads, so this skips installing the version that global.json pins
+      MSBuildEnableWorkloadResolver: false
+      DOTNET_CLI_TELEMETRY_OPTOUT: 1
+      DOTNET_NOLOGO: 1
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - run: git submodule update --init --depth 1 modules/Ben.Demystifier
+
+      - name: Install .NET SDK
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      - name: Build the test app
+        run: dotnet build integration-test/spotlight --output integration-test/spotlight/out
+
+      # Checks the SDK against https://develop.sentry.dev/sdk/foundations/client/integrations/spotlight/
+      - uses: getsentry/github-workflows/spotlight@802543b8f18bf78629f9cb430064bcd2bf47a74c # https://github.com/getsentry/github-workflows/pull/194
+        with:
+          working-directory: integration-test/spotlight
+          command: dotnet out/spotlight.dll
+          known-gaps: known-gaps.json
