@@ -27,28 +27,7 @@ internal class DefaultSentryHttpClientFactory : ISentryHttpClientFactory
         var handler = options.CreateHttpMessageHandler?.Invoke() ?? CreateDefaultHandler(options);
         if (handler is HttpClientHandler httpClientHandler)
         {
-            if (options.HttpProxy is not null)
-            {
-                // [CA1416] This call site is reachable on: 'ios' 10.0 and later, 'maccatalyst' 10.0 and later. 'HttpClientHandler.Proxy' is unsupported on: 'ios' all versions, 'maccatalyst' all versions.
-#if NET6_0_OR_GREATER
-                if (!OperatingSystem.IsIOS() && !OperatingSystem.IsMacCatalyst())
-#endif
-                {
-                    httpClientHandler.Proxy = options.HttpProxy;
-                    options.LogInfo("Using Proxy: {0}", options.HttpProxy);
-                }
-            }
-
-            // If the platform supports automatic decompression
-            if (SupportsAutomaticDecompression(httpClientHandler))
-            {
-                // if the SDK is configured to accept compressed data
-                httpClientHandler.AutomaticDecompression = options.DecompressionMethods;
-            }
-            else
-            {
-                options.LogWarning("No response compression supported by HttpClientHandler.");
-            }
+            Configure(httpClientHandler, options);
         }
 #if IOS
         if (handler is System.Net.Http.NSUrlSessionHandler nsUrlSessionHandler)
@@ -134,6 +113,40 @@ internal class DefaultSentryHttpClientFactory : ISentryHttpClientFactory
         }
 
         return client;
+    }
+
+    internal static void Configure(HttpClientHandler handler, SentryOptions options)
+    {
+        try
+        {
+            if (options.HttpProxy is not null)
+            {
+                // [CA1416] This call site is reachable on: 'ios' 10.0 and later, 'maccatalyst' 10.0 and later. 'HttpClientHandler.Proxy' is unsupported on: 'ios' all versions, 'maccatalyst' all versions.
+#if NET6_0_OR_GREATER
+                if (!OperatingSystem.IsIOS() && !OperatingSystem.IsMacCatalyst())
+#endif
+                {
+                    handler.Proxy = options.HttpProxy;
+                    options.LogInfo("Using Proxy: {0}", options.HttpProxy);
+                }
+            }
+
+            // If the platform supports automatic decompression
+            if (SupportsAutomaticDecompression(handler))
+            {
+                // if the SDK is configured to accept compressed data
+                handler.AutomaticDecompression = options.DecompressionMethods;
+            }
+            else
+            {
+                options.LogWarning("No response compression supported by HttpClientHandler.");
+            }
+        }
+        catch (InvalidOperationException e)
+        {
+            // CreateHttpMessageHandler can return a handler that has sent a request, which can't be changed anymore.
+            options.LogWarning("The HttpClientHandler keeps its own proxy and decompression settings: {0}", e.Message);
+        }
     }
 
     private HttpMessageHandler CreateDefaultHandler(SentryOptions options)
