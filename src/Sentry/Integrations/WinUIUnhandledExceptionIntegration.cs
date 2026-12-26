@@ -126,7 +126,8 @@ internal class WinUIUnhandledExceptionIntegration : ISdkIntegration
             _options.StartupCrashMarker.WriteIfStartupCrash();
         }
 
-        exception.SetSentryMechanism("Microsoft.UI.Xaml.UnhandledException", description, handled);
+        exception.SetSentryMechanism("Microsoft.UI.Xaml.UnhandledException", description, handled,
+            terminal: handled ? null : true);
 
         // Call the internal implementation, so that we still capture even if the hub has been disabled.
         _hub.CaptureExceptionInternal(exception);
