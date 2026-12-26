@@ -1301,4 +1301,150 @@ public partial class HttpTransportTests
         // Assert
         requestCount.Should().Be(2);
     }
+    [Theory]
+    [InlineData("log_byte", EnvelopeItem.TypeValueLog)]
+    [InlineData("trace_metric_byte", EnvelopeItem.TypeValueTraceMetric)]
+    public async Task SendEnvelopeAsync_ByteRateLimited_StopsRequestsUntilLimitExpires(string category, string itemType)
+    {
+        // Arrange
+        var clock = new MockClock(DateTimeOffset.UtcNow);
+        using var httpHandler = new RecordingHttpMessageHandler(
+            new FakeHttpMessageHandler(
+                () => SentryResponses.GetRateLimitResponse($"60:{category}:organization:usage_exceeded")));
+
+        var options = new SentryOptions
+        {
+            Dsn = ValidDsn,
+            DiagnosticLogger = _testOutputLogger,
+            Debug = true,
+            CreateHttpMessageHandler = () => httpHandler
+        };
+
+        var httpTransport = new HttpTransport(
+            options,
+            new DefaultSentryHttpClientFactory().Create(options),
+            null,
+            clock: clock);
+
+        // Act & Assert
+        await httpTransport.SendEnvelopeAsync(CreateEnvelope(itemType));
+        httpHandler.GetRequests().Should().HaveCount(1);
+
+        await httpTransport.SendEnvelopeAsync(CreateEnvelope(itemType));
+        await httpTransport.SendEnvelopeAsync(CreateEnvelope(itemType));
+        httpHandler.GetRequests().Should().HaveCount(1);
+
+        clock.SetUtcNow(clock.GetUtcNow().AddSeconds(61));
+        await httpTransport.SendEnvelopeAsync(CreateEnvelope(itemType));
+        httpHandler.GetRequests().Should().HaveCount(2);
+    }
+
+    [Fact]
+    public async Task SendEnvelopeAsync_AllItemsRateLimited_AttachesClientReportToNextEnvelope()
+    {
+        // Arrange
+        using var httpHandler = new RecordingHttpMessageHandler(
+            new FakeHttpMessageHandler(
+                () => SentryResponses.GetRateLimitResponse("60:log_byte")));
+
+        var options = new SentryOptions
+        {
+            Dsn = ValidDsn,
+            DiagnosticLogger = _testOutputLogger,
+            Debug = true
+        };
+
+        var httpTransport = new HttpTransport(options, new HttpClient(httpHandler), null, clock: _fakeClock);
+
+        await httpTransport.SendEnvelopeAsync(CreateEnvelope(EnvelopeItem.TypeValueLog));
+
+        // Act
+        await httpTransport.SendEnvelopeAsync(CreateEnvelope(EnvelopeItem.TypeValueLog));
+        await httpTransport.SendEnvelopeAsync(CreateEnvelope(EnvelopeItem.TypeValueLog));
+        await httpTransport.SendEnvelopeAsync(Envelope.FromEvent(new SentryEvent()));
+
+        // Assert
+        var requests = httpHandler.GetRequests();
+        requests.Should().HaveCount(2);
+        var body = await requests.Last().Content!.ReadAsStringAsync();
+        body.Should().Contain("""{"reason":"ratelimit_backoff","category":"log_item","quantity":2}""");
+    }
+
+    [Fact]
+    public async Task SendEnvelopeAsync_OnlyClientReportLeftAfterRateLimit_RestoresCountsWithoutSending()
+    {
+        // Arrange
+        using var httpHandler = new RecordingHttpMessageHandler(
+            new FakeHttpMessageHandler(
+                () => SentryResponses.GetRateLimitResponse("60:log_byte")));
+
+        var options = new SentryOptions
+        {
+            Dsn = ValidDsn,
+            DiagnosticLogger = _testOutputLogger,
+            Debug = true
+        };
+
+        var httpTransport = new HttpTransport(options, new HttpClient(httpHandler), null, clock: _fakeClock);
+
+        await httpTransport.SendEnvelopeAsync(CreateEnvelope(EnvelopeItem.TypeValueLog));
+
+        var clientReport = new ClientReport(_fakeClock.GetUtcNow(),
+            new Dictionary<DiscardReasonWithCategory, int>
+            {
+                { DiscardReason.BeforeSend.WithCategory(DataCategory.Error), 3 }
+            });
+
+        // The CachingTransport attaches client reports before the envelope gets here
+        using var envelope = CreateEnvelope(EnvelopeItem.TypeValueLog)
+            .WithItem(EnvelopeItem.FromClientReport(clientReport));
+        using var stream = new MemoryStream();
+        await envelope.SerializeAsync(stream, _testOutputLogger);
+        stream.Position = 0;
+        using var cachedEnvelope = await Envelope.DeserializeAsync(stream);
+
+        // Act
+        await httpTransport.SendEnvelopeAsync(cachedEnvelope);
+
+        // Assert
+        httpHandler.GetRequests().Should().HaveCount(1);
+        var recorder = (ClientReportRecorder)options.ClientReportRecorder;
+        recorder.DiscardedEvents.Should().Contain(DiscardReason.BeforeSend.WithCategory(DataCategory.Error), 3);
+        recorder.DiscardedEvents.Should().Contain(DiscardReason.RateLimitBackoff.WithCategory(DataCategory.LogItem), 1);
+    }
+
+    [Fact]
+    public async Task SendEnvelopeAsync_StandaloneClientReport_IsSent()
+    {
+        // Arrange
+        using var httpHandler = new RecordingHttpMessageHandler(new FakeHttpMessageHandler());
+
+        var options = new SentryOptions
+        {
+            Dsn = ValidDsn,
+            DiagnosticLogger = _testOutputLogger,
+            Debug = true
+        };
+
+        var httpTransport = new HttpTransport(options, new HttpClient(httpHandler), null, clock: _fakeClock);
+
+        var clientReport = new ClientReport(_fakeClock.GetUtcNow(),
+            new Dictionary<DiscardReasonWithCategory, int>
+            {
+                { DiscardReason.BeforeSend.WithCategory(DataCategory.Error), 3 }
+            });
+        using var envelope = Envelope.FromClientReport(clientReport);
+
+        // Act
+        await httpTransport.SendEnvelopeAsync(envelope);
+
+        // Assert
+        httpHandler.GetRequests().Should().HaveCount(1);
+    }
+
+    private static Envelope CreateEnvelope(string itemType) =>
+        new(new Dictionary<string, object>(),
+        [
+            new EnvelopeItem(new Dictionary<string, object> { ["type"] = itemType }, new EmptySerializable())
+        ]);
 }
