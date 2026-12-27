@@ -1,7 +1,4 @@
-// SqlClient's DiagnosticSource integration is not supported on .NET Framework.
-// See: https://github.com/dotnet/SqlClient/issues/1529#issuecomment-1063166442
-#if !NETFRAMEWORK
-
+using System.Runtime.CompilerServices;
 using Sentry.Extensibility;
 using Sentry.Internal.DataCollection;
 using Sentry.Internal.Extensions;
@@ -10,12 +7,6 @@ namespace Sentry.Internal.DiagnosticSource;
 
 internal class SentrySqlListener : IObserver<KeyValuePair<string, object?>>
 {
-    private enum SentrySqlSpanType
-    {
-        Connection,
-        Execution
-    };
-
     internal const string SqlListenerOrigin = "auto.db.sql_listener";
 
     internal const string SqlDataWriteConnectionOpenBeforeCommand = "System.Data.SqlClient.WriteConnectionOpenBefore";
@@ -23,6 +14,9 @@ internal class SentrySqlListener : IObserver<KeyValuePair<string, object?>>
 
     internal const string SqlMicrosoftWriteConnectionOpenAfterCommand = "Microsoft.Data.SqlClient.WriteConnectionOpenAfter";
     internal const string SqlDataWriteConnectionOpenAfterCommand = "System.Data.SqlClient.WriteConnectionOpenAfter";
+
+    internal const string SqlMicrosoftWriteConnectionOpenErrorCommand = "Microsoft.Data.SqlClient.WriteConnectionOpenError";
+    internal const string SqlDataWriteConnectionOpenErrorCommand = "System.Data.SqlClient.WriteConnectionOpenError";
 
     internal const string SqlMicrosoftWriteConnectionCloseAfterCommand = "Microsoft.Data.SqlClient.WriteConnectionCloseAfter";
     internal const string SqlDataWriteConnectionCloseAfterCommand = "System.Data.SqlClient.WriteConnectionCloseAfter";
@@ -38,6 +32,10 @@ internal class SentrySqlListener : IObserver<KeyValuePair<string, object?>>
 
     private readonly IHub _hub;
     private readonly SentryOptions _options;
+
+    // SqlClient can end an operation on a thread that can't see the scope, so spans are kept with its own objects
+    private readonly ConditionalWeakTable<object, StrongBox<ISpan?>> _connectionSpans = new();
+    private readonly ConditionalWeakTable<object, StrongBox<ISpan?>> _commandSpans = new();
 
     public SentrySqlListener(IHub hub, SentryOptions options)
     {
@@ -77,7 +75,7 @@ internal class SentrySqlListener : IObserver<KeyValuePair<string, object?>>
 
     private static Guid? TryGetConnectionId(ISpan span) => span.Extra.TryGetValue<string, Guid?>(SqlKeys.DbConnectionId);
 
-    private void AddSpan(string operation, object? value)
+    private void AddSpan(string operation, object? value, ConditionalWeakTable<object, StrongBox<ISpan?>> spans, string owner)
     {
         var transaction = _hub.GetTransactionIfSampled();
         if (transaction == null)
@@ -91,44 +89,10 @@ internal class SentrySqlListener : IObserver<KeyValuePair<string, object?>>
         span.SetExtra(OTelKeys.DbSystem, "sql");
         SetOperationId(span, value?.GetGuidProperty("OperationId", _options.DiagnosticLogger));
         SetConnectionId(span, value?.GetGuidProperty("ConnectionId", _options.DiagnosticLogger));
-    }
 
-    private ISpan? GetSpan(SentrySqlSpanType type, object? value)
-    {
-        var transaction = _hub.GetTransactionIfSampled();
-        if (transaction == null)
+        if (value?.GetProperty(owner, _options.DiagnosticLogger) is { } key)
         {
-            return null;
-        }
-
-        switch (type)
-        {
-            case SentrySqlSpanType.Execution:
-                var operationId = value?.GetGuidProperty("OperationId", _options.DiagnosticLogger);
-                if (TryGetQuerySpan(transaction, operationId) is { } querySpan)
-                {
-                    return querySpan;
-                }
-
-                _options.LogWarning(
-                    "Trying to get an execution span with operation id {0}, but it was not found.",
-                    operationId);
-                return null;
-
-            case SentrySqlSpanType.Connection:
-                var connectionId = value?.GetGuidProperty("ConnectionId", _options.DiagnosticLogger);
-                if (TryGetConnectionSpan(transaction, connectionId) is { } connectionSpan)
-                {
-                    return connectionSpan;
-                }
-
-                _options.LogWarning(
-                    "Trying to get a connection span with connection id {0}, but it was not found.",
-                    connectionId);
-                return null;
-
-            default:
-                throw new ArgumentOutOfRangeException(nameof(type), type, null);
+            spans.GetValue(key, _ => new StrongBox<ISpan?>()).Value = span;
         }
     }
 
@@ -140,10 +104,29 @@ internal class SentrySqlListener : IObserver<KeyValuePair<string, object?>>
                     span is { IsFinished: false, Operation: "db.connection" } &&
                     TryGetConnectionId(span) == connectionId);
 
-    private static ISpan? TryGetQuerySpan(ITransactionTracer transaction, Guid? operationId) =>
-        operationId == null
-            ? null
-            : transaction.Spans.FirstOrDefault(span => TryGetOperationId(span) == operationId);
+    private static ISpan? GetSpan(ConditionalWeakTable<object, StrongBox<ISpan?>> spans, object? key) =>
+        key != null && spans.TryGetValue(key, out var box) ? box.Value : null;
+
+    private static ISpan? TakeSpan(ConditionalWeakTable<object, StrongBox<ISpan?>> spans, object? key) =>
+        key != null && spans.TryGetValue(key, out var box) ? Interlocked.Exchange(ref box.Value, null) : null;
+
+    private static ISpan? TakeCommandSpan(ConditionalWeakTable<object, StrongBox<ISpan?>> spans, object? command, Guid? operationId)
+    {
+        if (operationId == null || command == null || !spans.TryGetValue(command, out var box) || box.Value is not { } latest)
+        {
+            return null;
+        }
+
+        if (TryGetOperationId(latest) == operationId)
+        {
+            Interlocked.CompareExchange(ref box.Value, null, latest);
+            return latest;
+        }
+
+        // Before 7.0, SqlClient can start a reused command again before it ends the previous run
+        return latest.GetTransaction().Spans
+            .FirstOrDefault(span => !span.IsFinished && TryGetOperationId(span) == operationId);
+    }
 
     private void UpdateConnectionSpan(object? value)
     {
@@ -152,20 +135,9 @@ internal class SentrySqlListener : IObserver<KeyValuePair<string, object?>>
             return;
         }
 
-        var transaction = _hub.GetTransactionIfSampled();
-        if (transaction == null)
-        {
-            return;
-        }
-
         var operationId = value.GetGuidProperty("OperationId", _options.DiagnosticLogger);
-        if (operationId == null)
-        {
-            return;
-        }
-
-        var spans = transaction.Spans.Where(span => span.Operation is "db.connection").ToList();
-        if (spans.Find(span => !span.IsFinished && TryGetOperationId(span) == operationId) is { } connectionSpan)
+        if (GetSpan(_connectionSpans, value.GetProperty("Connection", _options.DiagnosticLogger)) is { } connectionSpan &&
+            TryGetOperationId(connectionSpan) == operationId)
         {
             if (value.GetGuidProperty("ConnectionId", _options.DiagnosticLogger) is { } connectionId)
             {
@@ -193,7 +165,8 @@ internal class SentrySqlListener : IObserver<KeyValuePair<string, object?>>
         }
 
 
-        if (GetSpan(SentrySqlSpanType.Execution, value) is not { } commandSpan)
+        var operationId = value.GetGuidProperty("OperationId", _options.DiagnosticLogger);
+        if (TakeCommandSpan(_commandSpans, value.GetProperty("Command", _options.DiagnosticLogger), operationId) is not { } commandSpan)
         {
             return;
         }
@@ -202,8 +175,7 @@ internal class SentrySqlListener : IObserver<KeyValuePair<string, object?>>
         // the command span as well. This will be easier for users to read/identify than the
         // ConnectionId (which is a Guid)
         var connectionId = value.GetGuidProperty("ConnectionId", _options.DiagnosticLogger);
-        var transaction = _hub.GetTransactionIfSampled();
-        if (TryGetConnectionSpan(transaction!, connectionId) is { } connectionSpan)
+        if (TryGetConnectionSpan(commandSpan.GetTransaction(), connectionId) is { } connectionSpan)
         {
             if (connectionSpan.Extra.TryGetValue<string, string>(OTelKeys.DbName) is { } dbName)
             {
@@ -218,6 +190,17 @@ internal class SentrySqlListener : IObserver<KeyValuePair<string, object?>>
         commandSpan.Finish(spanStatus);
     }
 
+    private void FinishConnectionSpan(object? value, SpanStatus spanStatus)
+    {
+        if (TakeSpan(_connectionSpans, value?.GetProperty("Connection", _options.DiagnosticLogger)) is not { } connectionSpan)
+        {
+            return;
+        }
+
+        TrySetConnectionStatistics(connectionSpan, value);
+        connectionSpan.Finish(spanStatus);
+    }
+
     public void OnCompleted() { }
 
     public void OnError(Exception error) { }
@@ -230,7 +213,7 @@ internal class SentrySqlListener : IObserver<KeyValuePair<string, object?>>
             {
                 // Query
                 case SqlMicrosoftBeforeExecuteCommand or SqlDataBeforeExecuteCommand:
-                    AddSpan("db.query", kvp.Value);
+                    AddSpan("db.query", kvp.Value, _commandSpans, "Command");
                     return;
                 case SqlMicrosoftAfterExecuteCommand or SqlDataAfterExecuteCommand:
                     FinishCommandSpan(kvp.Value, SpanStatus.Ok);
@@ -241,15 +224,16 @@ internal class SentrySqlListener : IObserver<KeyValuePair<string, object?>>
 
                 // Connection
                 case SqlMicrosoftWriteConnectionOpenBeforeCommand or SqlDataWriteConnectionOpenBeforeCommand:
-                    AddSpan("db.connection", kvp.Value);
+                    AddSpan("db.connection", kvp.Value, _connectionSpans, "Connection");
                     return;
                 case SqlMicrosoftWriteConnectionOpenAfterCommand or SqlDataWriteConnectionOpenAfterCommand:
                     UpdateConnectionSpan(kvp.Value);
                     return;
-                case SqlMicrosoftWriteConnectionCloseAfterCommand or SqlDataWriteConnectionCloseAfterCommand
-                    when GetSpan(SentrySqlSpanType.Connection, kvp.Value) is { } closeSpan:
-                    TrySetConnectionStatistics(closeSpan, kvp.Value);
-                    closeSpan.Finish(SpanStatus.Ok);
+                case SqlMicrosoftWriteConnectionOpenErrorCommand or SqlDataWriteConnectionOpenErrorCommand:
+                    FinishConnectionSpan(kvp.Value, SpanStatus.InternalError);
+                    return;
+                case SqlMicrosoftWriteConnectionCloseAfterCommand or SqlDataWriteConnectionCloseAfterCommand:
+                    FinishConnectionSpan(kvp.Value, SpanStatus.Ok);
                     return;
             }
         }
@@ -282,5 +266,3 @@ internal class SentrySqlListener : IObserver<KeyValuePair<string, object?>>
         }
     }
 }
-
-#endif

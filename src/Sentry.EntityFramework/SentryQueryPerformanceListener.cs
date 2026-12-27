@@ -25,24 +25,35 @@ internal class SentryQueryPerformanceListener : IDbCommandInterceptor
         => CreateSpan(DbReaderKey, command, interceptionContext);
 
     public void ReaderExecuted(DbCommand command, DbCommandInterceptionContext<DbDataReader> interceptionContext)
-        => Finish(DbReaderKey, interceptionContext);
+        => Finish(DbReaderKey, command, interceptionContext);
 
     public void NonQueryExecuting(DbCommand command, DbCommandInterceptionContext<int> interceptionContext)
         => CreateSpan(DbNonQueryKey, command, interceptionContext);
 
     public void NonQueryExecuted(DbCommand command, DbCommandInterceptionContext<int> interceptionContext)
-        => Finish(DbNonQueryKey, interceptionContext);
+        => Finish(DbNonQueryKey, command, interceptionContext);
 
     public void ScalarExecuting(DbCommand command, DbCommandInterceptionContext<object> interceptionContext)
         => CreateSpan(DbScalarKey, command, interceptionContext);
 
     public void ScalarExecuted(DbCommand command, DbCommandInterceptionContext<object> interceptionContext)
-        => Finish(DbScalarKey, interceptionContext);
+        => Finish(DbScalarKey, command, interceptionContext);
+
+    private bool IsTracedBySqlClientListener(DbCommand command) =>
+        _options.SqlClientListenerSubscribed && command.GetType().Namespace switch
+        {
+            "Microsoft.Data.SqlClient" => true,
+#if !NETFRAMEWORK
+            // System.Data.SqlClient raises no diagnostic events on .NET Framework
+            "System.Data.SqlClient" => true,
+#endif
+            _ => false
+        };
 
     private void CreateSpan<T>(string key, DbCommand command,
         DbCommandInterceptionContext<T> interceptionContext)
     {
-        if (_hub.GetSpan() is not { } parent)
+        if (_hub.GetSpan() is not { } parent || IsTracedBySqlClientListener(command))
         {
             return;
         }
@@ -60,8 +71,9 @@ internal class SentryQueryPerformanceListener : IDbCommandInterceptor
     /// </summary>
     /// <typeparam name="T">(unused) The TResult from the Interception.</typeparam>
     /// <param name="key">The key operation, used for logging.</param>
+    /// <param name="command">The command that was executed.</param>
     /// <param name="interceptionContext">The data that must contain a Span reference.</param>
-    private void Finish<T>(string key, DbCommandInterceptionContext<T> interceptionContext)
+    private void Finish<T>(string key, DbCommand command, DbCommandInterceptionContext<T> interceptionContext)
     {
         //Recover direct reference of the Span.
         if (interceptionContext.GetSpanFromContext() is { } span)
@@ -76,7 +88,7 @@ internal class SentryQueryPerformanceListener : IDbCommandInterceptor
             }
         }
         //Only log if there was a transaction on the Hub.
-        else if (_options.DiagnosticLevel == SentryLevel.Debug && _hub.GetSpan() is { })
+        else if (_options.DiagnosticLevel == SentryLevel.Debug && _hub.GetSpan() is { } && !IsTracedBySqlClientListener(command))
         {
             _options.DiagnosticLogger?.LogDebug("Span with key {0} was not found on interceptionContext.", key);
         }

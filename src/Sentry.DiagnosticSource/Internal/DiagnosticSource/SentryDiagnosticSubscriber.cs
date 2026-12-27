@@ -12,26 +12,24 @@ internal class SentryDiagnosticSubscriber : IObserver<DiagnosticListener>
     // We need to subscribe each time it does. However, we only need one instance of each of our listeners.
     // Thus, we will create the instances lazily.
 
+    private readonly SentryOptions _options;
     private readonly Lazy<SentryEFCoreListener> _efListener;
-#if !NETFRAMEWORK
     private readonly Lazy<SentrySqlListener> _sqlListener;
-#endif
 
     public SentryDiagnosticSubscriber(IHub hub, SentryOptions options)
     {
+        _options = options;
         _efListener = new Lazy<SentryEFCoreListener>(() =>
         {
             options.Log(SentryLevel.Debug, "Registering EF Core integration");
             return new SentryEFCoreListener(hub, options);
         });
 
-#if !NETFRAMEWORK
         _sqlListener = new Lazy<SentrySqlListener>(() =>
         {
             options.Log(SentryLevel.Debug, "Registering SQL Client integration.");
             return new SentrySqlListener(hub, options);
         });
-#endif
     }
 
     public void OnCompleted() { }
@@ -48,16 +46,14 @@ internal class SentryDiagnosticSubscriber : IObserver<DiagnosticListener>
                     break;
                 }
 
-#if !NETFRAMEWORK
             case "SqlClientDiagnosticListener":
                 {
                     listener.Subscribe(_sqlListener.Value);
+                    _options.SqlClientListenerSubscribed = true;
                     break;
                 }
-#endif
         }
 
-#if !NETFRAMEWORK
         // By default, the EF listener will duplicate spans already given by the SQL Client listener.
         // Thus, we should disable those parts of the EF listener when they are both registered.
         if (_efListener.IsValueCreated && _sqlListener.IsValueCreated)
@@ -66,6 +62,5 @@ internal class SentryDiagnosticSubscriber : IObserver<DiagnosticListener>
             efListener.DisableConnectionSpan();
             efListener.DisableQuerySpan();
         }
-#endif
     }
 }

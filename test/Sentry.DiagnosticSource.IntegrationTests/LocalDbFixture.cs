@@ -5,7 +5,9 @@ public sealed class LocalDbFixture : IDisposable
     public SqlInstance SqlInstance { get; }
 
     public static string InstanceName =>
-#if NETFRAMEWORK
+#if SQLCLIENT6
+        "SqlListenerTests4SqlClient6";
+#elif NETFRAMEWORK
         "SqlListenerTests4";
 #elif NET10_0
         "SqlListenerTests10";

@@ -66,6 +66,23 @@
       Spans: [
         {
           IsFinished: true,
+          Operation: db.connection,
+          Description: SqlListenerTests.verify_RecordsEfAsync,
+          Status: Ok,
+          IsSampled: true,
+          Data: {
+            bytes_received: 304,
+            bytes_sent : 704,
+            db.connection_id: Guid_2,
+            db.name: SqlListenerTests.verify_RecordsEfAsync,
+            db.operation_id: Guid_3,
+            db.server: (LocalDb)\SqlListenerTests,
+            db.system: sql,
+            rows_sent: 1
+          }
+        },
+        {
+          IsFinished: true,
           Operation: db.query,
           Description:
 SET NOCOUNT ON;
@@ -73,15 +90,16 @@ INSERT INTO [TestEntities] ([Property])
 VALUES (@p0);
 SELECT [Id]
 FROM [TestEntities]
-WHERE @@ROWCOUNT = 1 AND [Id] = scope_identity();,
+WHERE @@ROWCOUNT = 1 AND [Id] = scope_identity();
+
+,
           Status: Ok,
           IsSampled: true,
           Data: {
-            db.command_id: Guid_2,
-            db.connection_id: Guid_3,
+            db.connection_id: Guid_2,
             db.name: SqlListenerTests.verify_RecordsEfAsync,
-            db.server: (LocalDb)\SqlListenerTests,
-            db.system: mssql
+            db.operation_id: Guid_4,
+            db.system: sql
           }
         },
         {
@@ -93,11 +111,10 @@ FROM [TestEntities] AS [t],
           Status: Ok,
           IsSampled: true,
           Data: {
-            db.command_id: Guid_4,
-            db.connection_id: Guid_5,
+            db.connection_id: Guid_2,
             db.name: SqlListenerTests.verify_RecordsEfAsync,
-            db.server: (LocalDb)\SqlListenerTests,
-            db.system: mssql
+            db.operation_id: Guid_5,
+            db.system: sql
           }
         }
       ],
