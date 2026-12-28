@@ -1,5 +1,11 @@
 # Changelog
 
+## 7.1.1
+
+### Fixes 🐛
+
+- The SDK now stops sending logs and metrics while Sentry rate limits them by bytes. Envelopes that are fully rate limited no longer cause a request: their client reports are sent with the next envelope or on shutdown. by @bruno-garcia and @ric-oliv with @sentry-junior in [#6232](https://github.com/getsentry/sentry-dotnet/pull/6232)
+
 ## 7.1.0
 
 ### Features ✨
