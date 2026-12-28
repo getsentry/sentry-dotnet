@@ -5,7 +5,7 @@ The only changes to the code are:
 - Public types have been made internal
 - Nullability warnings have been disabled
 - Unused using directives have been removed, and ELF.cs has a using alias for SectionHeader
-- UImage.cs calls Enumerable.Reverse explicitly, to work around a C# 14 breaking change
+- The MachO and UImage readers, and Utilities/SubStream.cs that only MachO used, have been removed
 - The code has been reformatted: statements after if and for are on their own line, interface
   members are explicitly public, this. qualifiers and trailing whitespace are gone, one ///
   comment is now //, and the files are UTF-8 without a BOM, with LF line endings and a final
