@@ -38,19 +38,21 @@ public class ClientReportExtensionsTests
         recorder.Received(1).RecordDiscardedEvent(DiscardReason.SendError, DataCategory.TraceMetric, 2);
     }
 
-    [Fact]
-    public void RecordDiscardedEvents_CorruptItemCount_ReportsOne()
+    [Theory]
+    [InlineData(2L, 2)] // JsonExtensions.GetNumber returns a long on Unity IL2CPP
+    [InlineData("corrupt", 1)]
+    public void RecordDiscardedEvents_ItemCountFromCache_ReportsCountOrOne(object itemCount, int expectedQuantity)
     {
         // Arrange
         var recorder = Substitute.For<IClientReportRecorder>();
-        var header = new Dictionary<string, object> { ["type"] = EnvelopeItem.TypeValueLog, ["item_count"] = "corrupt" };
+        var header = new Dictionary<string, object> { ["type"] = EnvelopeItem.TypeValueLog, ["item_count"] = itemCount };
         using var item = new EnvelopeItem(header, new StreamSerializable(Stream.Null));
 
         // Act
         recorder.RecordDiscardedEvents(DiscardReason.CacheOverflow, item);
 
         // Assert
-        recorder.Received(1).RecordDiscardedEvent(DiscardReason.CacheOverflow, DataCategory.LogItem, 1);
+        recorder.Received(1).RecordDiscardedEvent(DiscardReason.CacheOverflow, DataCategory.LogItem, expectedQuantity);
     }
 
     private static SentryMetric<int> CreateMetric(int value) =>

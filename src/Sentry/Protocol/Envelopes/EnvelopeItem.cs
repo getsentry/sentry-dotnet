@@ -84,6 +84,7 @@ public sealed class EnvelopeItem : ISerializable, IDisposable
     internal int ItemCount => Header.GetValueOrDefault(ItemCountKey) switch
     {
         int count => count,
+        long count => (int)count,
         double count => (int)count,
         _ => 1
     };
