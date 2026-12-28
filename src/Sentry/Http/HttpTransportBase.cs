@@ -79,28 +79,22 @@ public abstract class HttpTransportBase
 
         var eventId = envelope.TryGetEventId(_options.DiagnosticLogger);
 
+        // Sending client reports on their own here would cost a request for every rate-limited envelope
+        if (envelopeItems.Count < envelope.Items.Count && envelopeItems.All(IsClientReport))
+        {
+            RestoreClientReports(envelopeItems);
+            _options.LogInfo("{0}: Envelope '{1}' was discarded because none of its items can be sent. " +
+                             "Any client reports will be sent with a later envelope.",
+                _typeName,
+                eventId);
+            return new Envelope(envelope.Header, []);
+        }
+
         var clientReport = _options.ClientReportRecorder.GenerateClientReport();
         if (clientReport != null)
         {
             envelopeItems.Add(EnvelopeItem.FromClientReport(clientReport));
             _options.LogDebug("{0}: Attached client report to envelope {1}.", _typeName, eventId);
-        }
-
-        if (envelopeItems.Count == 0)
-        {
-            if (_options.SendClientReports)
-            {
-                _options.LogInfo("{0}: Envelope '{1}' was discarded because all contained items are rate-limited " +
-                                 "and there are no client reports to send.",
-                    _typeName,
-                    eventId);
-            }
-            else
-            {
-                _options.LogInfo("{0}: Envelope '{1}' was discarded because all contained items are rate-limited.",
-                    _typeName,
-                    eventId);
-            }
         }
 
         return new Envelope(envelope.Header, envelopeItems);
@@ -503,13 +497,20 @@ public abstract class HttpTransportBase
         _options.ClientReportRecorder.RecordDiscardedEvents(DiscardReason.SendError, envelope);
 
         // Also restore any counts that were trying to be sent, so they are not lost.
-        var clientReportItems = envelope.Items.Where(x => x.TryGetType() == "client_report");
+        RestoreClientReports(envelope.Items.Where(IsClientReport));
+    }
+
+    private void RestoreClientReports(IEnumerable<EnvelopeItem> clientReportItems)
+    {
         foreach (var item in clientReportItems)
         {
             var clientReport = (ClientReport)((JsonSerializable)item.Payload).Source;
             _options.ClientReportRecorder.Load(clientReport);
         }
     }
+
+    private static bool IsClientReport(EnvelopeItem item) =>
+        item.TryGetType() == EnvelopeItem.TypeValueClientReport;
 
     private void LogFailure(string responseString, HttpStatusCode responseStatusCode, SentryId? eventId)
     {
