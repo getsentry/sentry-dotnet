@@ -34,8 +34,13 @@ public class SentrySerilogOptions
     /// </summary>
     /// <remarks>
     /// Log events with this level or higher will be sent to Sentry as logs. Events and breadcrumbs are not affected.
-    /// By default, every log event that reaches the sink is sent. To send none, use <c>LevelAlias.Off</c> (Serilog 3.0
-    /// and later), or pass <c>"Off"</c> as the <c>minimumLogLevel</c> argument of <c>WriteTo.Sentry</c>.
+    /// By default, every log event that reaches the sink is sent.
+    /// <para>To send no logs:</para>
+    /// <list type="bullet">
+    /// <item><description>With Serilog 3.0 and later, set this option to <c>LevelAlias.Off</c>.</description></item>
+    /// <item><description>With Serilog 2.x, which has no <c>LevelAlias.Off</c>, pass <c>"Off"</c> as the <c>minimumLogLevel</c> argument of <c>WriteTo.Sentry</c>.</description></item>
+    /// <item><description>In a configuration file, set the <c>minimumLogLevel</c> argument of the sink to <c>"Off"</c>, with any Serilog version.</description></item>
+    /// </list>
     /// </remarks>
     /// <value>
     /// The minimum log level.
