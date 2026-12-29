@@ -27,6 +27,11 @@ env:
   CONTAINER_BASE_IMAGE_GLIBC: 'mcr.microsoft.com/dotnet/runtime-deps:11.0-resolute-chiseled'
   CONTAINER_BASE_IMAGE_MUSL: ''
 
+# Only pull request runs cancel each other. Every other run gets its own group.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
   build-sentry-native:
     name: sentry-native (${{ matrix.rid }})
@@ -146,10 +151,6 @@ jobs:
             done
             sudo sed -i 's/ID=alpine/ID=unknown/' /usr/lib/os-release
           fi
-
-      - name: Cancel Previous Runs
-        if: github.ref_name != 'main' && !startsWith(github.ref_name, 'release/')
-        uses: styfle/cancel-workflow-action@d07a454dad7609a92316b57b23c9ccfd4f59af66 # 0.13.1
 
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

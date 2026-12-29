@@ -9,6 +9,11 @@ on:
   schedule:
     - cron: '22 5 * * 1'
 
+# Only pull request runs cancel each other. Every other run gets its own group.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
   analyze:
     name: Analyze
@@ -22,10 +27,6 @@ jobs:
       fail-fast: false
 
     steps:
-      - name: Cancel Previous Runs
-        if: github.ref_name != 'main' && !startsWith(github.ref_name, 'release/')
-        uses: styfle/cancel-workflow-action@d07a454dad7609a92316b57b23c9ccfd4f59af66 # 0.13.1
-
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
