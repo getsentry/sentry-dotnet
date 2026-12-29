@@ -96,6 +96,13 @@ internal sealed partial class SentrySink : ILogEventSink
             EnsureSerilogScopeEventProcessor(options);
         }
 
+        if (logEvent.Level < _options.MinimumEventLevel
+            && logEvent.Level < _options.MinimumBreadcrumbLevel
+            && logEvent.Level < _options.MinimumLogLevel)
+        {
+            return;
+        }
+
         var exception = logEvent.Exception;
         var template = logEvent.MessageTemplate.Text;
         var formatted = FormatLogEvent(logEvent);
