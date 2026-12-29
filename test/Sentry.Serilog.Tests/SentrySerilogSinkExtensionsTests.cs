@@ -77,14 +77,16 @@ public class SentrySerilogSinkExtensionsTests
         Assert.Equal(expected, sut.MinimumLogLevel);
     }
 
-    [Fact]
-    public void Sentry_WithInvalidMinimumLogLevel_Throws()
+    [Theory]
+    [InlineData("Warn")]
+    [InlineData("3")]
+    public void Sentry_WithInvalidMinimumLogLevel_Throws(string minimumLogLevel)
     {
         var exception = Assert.Throws<ArgumentException>(() =>
-            new LoggerConfiguration().WriteTo.Sentry(minimumLogLevel: "Warn"));
+            new LoggerConfiguration().WriteTo.Sentry(minimumLogLevel: minimumLogLevel));
 
         Assert.Equal("minimumLogLevel", exception.ParamName);
-        Assert.Contains("'Warn'", exception.Message);
+        Assert.Contains($"'{minimumLogLevel}'", exception.Message);
         Assert.Contains("Verbose, Debug, Information, Warning, Error, Fatal, Off", exception.Message);
     }
 

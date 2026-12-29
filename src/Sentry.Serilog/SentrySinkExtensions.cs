@@ -176,14 +176,15 @@ public static class SentrySinkExtensions
             return LogEventLevel.Fatal + 1;
         }
 
-        if (Enum.TryParse<LogEventLevel>(minimumLogLevel, ignoreCase: true, out var level))
+        var levelNames = Enum.GetNames(typeof(LogEventLevel));
+        if (levelNames.Contains(minimumLogLevel, StringComparer.OrdinalIgnoreCase))
         {
-            return level;
+            return (LogEventLevel)Enum.Parse(typeof(LogEventLevel), minimumLogLevel, ignoreCase: true);
         }
 
         throw new ArgumentException(
             $"'{minimumLogLevel}' is not a valid minimum log level for the Sentry sink. " +
-            $"Use one of: {string.Join(", ", Enum.GetNames(typeof(LogEventLevel)))}, Off.",
+            $"Use one of: {string.Join(", ", levelNames)}, Off.",
             nameof(minimumLogLevel));
     }
 
