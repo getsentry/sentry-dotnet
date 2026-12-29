@@ -55,6 +55,10 @@ public class Program
                     s.MinimumBreadcrumbLevel = LogEventLevel.Debug;
                     // Set the minimum level for messages to be sent out as events to Sentry
                     s.MinimumEventLevel = LogEventLevel.Error;
+                    // Set the minimum level for messages to be sent to Sentry Logs (every level by default).
+                    // This doesn't affect breadcrumbs and events. If you configure the sink in appsettings.json,
+                    // "minimumLogLevel": "Off" sends no logs.
+                    s.MinimumLogLevel = LogEventLevel.Information;
                 }));
 
         // Add the Sentry integration.

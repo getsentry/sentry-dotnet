@@ -30,6 +30,19 @@ public class SentrySerilogOptions
     public LogEventLevel MinimumBreadcrumbLevel { get; set; } = LogEventLevel.Information;
 
     /// <summary>
+    /// Minimum log level to send a structured log.
+    /// </summary>
+    /// <remarks>
+    /// Log events with this level or higher will be sent to Sentry as logs. Events and breadcrumbs are not affected.
+    /// By default, every log event that reaches the sink is sent. To send none, use <c>LevelAlias.Off</c> (Serilog 3.0
+    /// and later), or pass <c>"Off"</c> as the <c>minimumLogLevel</c> argument of <c>WriteTo.Sentry</c>.
+    /// </remarks>
+    /// <value>
+    /// The minimum log level.
+    /// </value>
+    public LogEventLevel MinimumLogLevel { get; set; } = LevelAlias.Minimum;
+
+    /// <summary>
     /// Optional <see cref="IFormatProvider"/>
     /// </summary>
     public IFormatProvider? FormatProvider { get; set; }

@@ -155,7 +155,7 @@ internal sealed partial class SentrySink : ILogEventSink
                 hint: exception.ToHint());
         }
 
-        if (options is not null)
+        if (options is not null && logEvent.Level >= _options.MinimumLogLevel)
         {
             CaptureStructuredLog(hub, options, logEvent, formatted, template);
         }

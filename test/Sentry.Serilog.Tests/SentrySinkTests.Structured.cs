@@ -60,6 +60,32 @@ public partial class SentrySinkTests
     }
 
     [Theory]
+    [InlineData(null, 6)]
+    [InlineData(LogEventLevel.Warning, 3)]
+    [InlineData(LogEventLevel.Fatal + 1, 0)]
+    public void Emit_MinimumLogLevel_FiltersOnlyLogs(LogEventLevel? minimumLogLevel, int expectedLogs)
+    {
+        InMemorySentryStructuredLogger capturer = new();
+        _fixture.Hub.Logger.Returns(capturer);
+        if (minimumLogLevel is { } level)
+        {
+            _fixture.Options.MinimumLogLevel = level;
+        }
+
+        var sut = _fixture.GetSut();
+        var logger = new LoggerConfiguration().WriteTo.Sink(sut).MinimumLevel.Verbose().CreateLogger();
+
+        for (var written = LogEventLevel.Verbose; written <= LogEventLevel.Fatal; written++)
+        {
+            logger.Write(written, "Message");
+        }
+
+        capturer.Logs.Should().HaveCount(expectedLogs);
+        _fixture.Scope.Breadcrumbs.Should().HaveCount(4);
+        _fixture.Hub.Received(2).CaptureEvent(Arg.Any<SentryEvent>());
+    }
+
+    [Theory]
     [InlineData(true)]
     [InlineData(false)]
     public void Emit_StructuredLogging_LogEvent(bool withActiveSpan)

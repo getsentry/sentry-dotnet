@@ -58,6 +58,7 @@ public static class SentrySinkExtensions
     /// <param name="textFormatter">The Serilog text formatter. <seealso cref="ITextFormatter"/></param>
     /// <param name="restrictedToMinimumLevel">The minimum level for events passed through the sink. Ignored when <paramref name="levelSwitch"/> is specified. <seealso cref="SentrySerilogOptions.RestrictedToMinimumLevel"/></param>
     /// <param name="levelSwitch">A switch allowing the pass-through minimum level to be changed at runtime. <seealso cref="SentrySerilogOptions.LevelSwitch"/></param>
+    /// <param name="minimumLogLevel">Minimum log level to send a structured log: the name of a <see cref="LogEventLevel"/>, or <c>Off</c> to send no logs. Not case-sensitive. <seealso cref="SentrySerilogOptions.MinimumLogLevel"/></param>
     /// <returns><see cref="LoggerConfiguration"/></returns>
     /// <example>This sample shows how each item may be set from within a configuration file:
     /// <code>
@@ -72,6 +73,7 @@ public static class SentrySinkExtensions
     ///                 "Args": {
     ///                     "minimumEventLevel": "Error",
     ///                     "minimumBreadcrumbLevel": "Verbose",
+    ///                     "minimumLogLevel": "Warning",
     ///                     "outputTemplate": "{Timestamp:o} [{Level:u3}] ({Application}/{MachineName}/{ThreadId}) {Message}{NewLine}{Exception}"
     ///                 }
     ///             }
@@ -87,7 +89,8 @@ public static class SentrySinkExtensions
         IFormatProvider? formatProvider = null,
         ITextFormatter? textFormatter = null,
         LogEventLevel restrictedToMinimumLevel = LevelAlias.Minimum,
-        LoggingLevelSwitch? levelSwitch = null)
+        LoggingLevelSwitch? levelSwitch = null,
+        string? minimumLogLevel = null)
     {
         return loggerConfiguration.Sentry(o => ConfigureSentrySerilogOptions(o,
             minimumEventLevel,
@@ -95,8 +98,37 @@ public static class SentrySinkExtensions
             formatProvider,
             textFormatter,
             restrictedToMinimumLevel,
-            levelSwitch));
+            levelSwitch,
+            minimumLogLevel));
     }
+
+    /// <summary>
+    /// Adds a Sentry Sink for Serilog, with the default <see cref="SentrySerilogOptions.MinimumLogLevel"/>.
+    /// </summary>
+    /// <param name="loggerConfiguration">The logger configuration. <seealso cref="LoggerSinkConfiguration"/></param>
+    /// <param name="minimumEventLevel">Minimum log level to send an event. <seealso cref="SentrySerilogOptions.MinimumEventLevel"/></param>
+    /// <param name="minimumBreadcrumbLevel">Minimum log level to record a breadcrumb. <seealso cref="SentrySerilogOptions.MinimumBreadcrumbLevel"/></param>
+    /// <param name="formatProvider">The Serilog format provider. <seealso cref="IFormatProvider"/></param>
+    /// <param name="textFormatter">The Serilog text formatter. <seealso cref="ITextFormatter"/></param>
+    /// <param name="restrictedToMinimumLevel">The minimum level for events passed through the sink. <seealso cref="SentrySerilogOptions.RestrictedToMinimumLevel"/></param>
+    /// <param name="levelSwitch">A switch allowing the pass-through minimum level to be changed at runtime. <seealso cref="SentrySerilogOptions.LevelSwitch"/></param>
+    /// <returns><see cref="LoggerConfiguration"/></returns>
+    public static LoggerConfiguration Sentry(
+        this LoggerSinkConfiguration loggerConfiguration,
+        LogEventLevel? minimumEventLevel,
+        LogEventLevel? minimumBreadcrumbLevel,
+        IFormatProvider? formatProvider,
+        ITextFormatter? textFormatter,
+        LogEventLevel restrictedToMinimumLevel,
+        LoggingLevelSwitch? levelSwitch)
+        => loggerConfiguration.Sentry(
+            minimumEventLevel,
+            minimumBreadcrumbLevel,
+            formatProvider,
+            textFormatter,
+            restrictedToMinimumLevel,
+            levelSwitch,
+            minimumLogLevel: null);
 
     internal static void ConfigureSentrySerilogOptions(
         SentrySerilogOptions sentrySerilogOptions,
@@ -105,7 +137,8 @@ public static class SentrySinkExtensions
         IFormatProvider? formatProvider = null,
         ITextFormatter? textFormatter = null,
         LogEventLevel restrictedToMinimumLevel = LevelAlias.Minimum,
-        LoggingLevelSwitch? levelSwitch = null)
+        LoggingLevelSwitch? levelSwitch = null,
+        string? minimumLogLevel = null)
     {
         if (minimumEventLevel.HasValue)
         {
@@ -115,6 +148,11 @@ public static class SentrySinkExtensions
         if (minimumBreadcrumbLevel.HasValue)
         {
             sentrySerilogOptions.MinimumBreadcrumbLevel = minimumBreadcrumbLevel.Value;
+        }
+
+        if (!string.IsNullOrEmpty(minimumLogLevel))
+        {
+            sentrySerilogOptions.MinimumLogLevel = ParseMinimumLogLevel(minimumLogLevel!);
         }
 
         if (formatProvider != null)
@@ -129,6 +167,24 @@ public static class SentrySinkExtensions
 
         sentrySerilogOptions.RestrictedToMinimumLevel = restrictedToMinimumLevel;
         sentrySerilogOptions.LevelSwitch = levelSwitch;
+    }
+
+    private static LogEventLevel ParseMinimumLogLevel(string minimumLogLevel)
+    {
+        if (minimumLogLevel.Equals("Off", StringComparison.OrdinalIgnoreCase))
+        {
+            return LogEventLevel.Fatal + 1;
+        }
+
+        if (Enum.TryParse<LogEventLevel>(minimumLogLevel, ignoreCase: true, out var level))
+        {
+            return level;
+        }
+
+        throw new ArgumentException(
+            $"'{minimumLogLevel}' is not a valid minimum log level for the Sentry sink. " +
+            $"Use one of: {string.Join(", ", Enum.GetNames(typeof(LogEventLevel)))}, Off.",
+            nameof(minimumLogLevel));
     }
 
     /// <summary>
