@@ -79,6 +79,14 @@ public abstract class HttpTransportBase
 
         var eventId = envelope.TryGetEventId(_options.DiagnosticLogger);
 
+        if (envelope.Items.Count == 0)
+        {
+            _options.LogInfo("{0}: Envelope '{1}' was discarded because it contained no items.",
+                _typeName,
+                eventId);
+            return new Envelope(envelope.Header, []);
+        }
+
         // Sending client reports on their own here would cost a request for every rate-limited envelope
         if (envelopeItems.Count < envelope.Items.Count && envelopeItems.All(IsClientReport))
         {

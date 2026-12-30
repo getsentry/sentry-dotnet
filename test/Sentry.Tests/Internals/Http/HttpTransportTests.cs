@@ -946,6 +946,35 @@ public partial class HttpTransportTests
     }
 
     [Fact]
+    public void ProcessEnvelope_EmptyEnvelope_DoesNotLogRateLimiting()
+    {
+        var logger = new InMemoryDiagnosticLogger();
+        var options = new SentryOptions
+        {
+            Dsn = ValidDsn,
+            Debug = true,
+            DiagnosticLogger = logger
+        };
+
+        var httpTransport = Substitute.For<HttpTransportBase>(options, null, null);
+        var envelope = new Envelope(
+            new Dictionary<string, object> { ["event_id"] = "11111111111111111111111111111111" },
+            []);
+
+        var processedEnvelope = httpTransport.ProcessEnvelope(envelope);
+
+        processedEnvelope.Items.Should().BeEmpty();
+        logger.Entries.Should().NotContain(e =>
+            e.Message.Contains("rate-limit", StringComparison.OrdinalIgnoreCase) ||
+            e.Message.Contains("rate limited", StringComparison.OrdinalIgnoreCase) ||
+            (e.Args != null && e.Args.Any(a =>
+                a != null &&
+                (a.ToString()!.Contains("rate-limit", StringComparison.OrdinalIgnoreCase) ||
+                 a.ToString()!.Contains("rate limited", StringComparison.OrdinalIgnoreCase)))));
+        logger.Entries.Should().Contain(e => e.Message.Contains("contained no items"));
+    }
+
+    [Fact]
     public void ProcessEnvelope_SendClientReportsDisabled_ShouldNotAttachClientReport()
     {
         var options = new SentryOptions

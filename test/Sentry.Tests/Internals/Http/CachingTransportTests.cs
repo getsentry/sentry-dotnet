@@ -300,6 +300,73 @@ public class CachingTransportTests : IDisposable
     }
 
     [Fact]
+    public async Task Handle_HeaderOnly_Envelopes_Gracefully()
+    {
+        // Arrange
+        var cacheDirectoryPath =
+            _options.TryGetProcessSpecificCacheDirectoryPath() ??
+            throw new InvalidOperationException("Cache directory or DSN is not set.");
+        var fileName = $"{Guid.NewGuid()}.envelope";
+        var filePath = Path.Combine(cacheDirectoryPath, fileName);
+
+        _options.FileSystem.CreateDirectory(cacheDirectoryPath);
+        _options.FileSystem.CreateFileForWriting(filePath, out var file);
+        var header = Encoding.UTF8.GetBytes("{\"event_id\":\"11111111111111111111111111111111\"}\n");
+        file.Write(header, 0, header.Length);
+        file.Dispose();
+        _options.FileSystem.FileExists(filePath).Should().BeTrue();
+
+        var requestCount = 0;
+        var innerTransport = new HttpTransport(_options, new HttpClient(new CallbackHttpClientHandler(_ =>
+        {
+            requestCount++;
+            return Task.CompletedTask;
+        })));
+
+        // Act
+        await using var transport = CachingTransport.Create(innerTransport, _options, startWorker: false);
+        await transport.FlushAsync();
+
+        // Assert
+        _options.FileSystem.FileExists(filePath).Should().BeFalse();
+        requestCount.Should().Be(0);
+        _logger.Entries.Should().NotContain(x =>
+            x.Message.Contains("rate-limit", StringComparison.OrdinalIgnoreCase) ||
+            x.Message.Contains("rate limited", StringComparison.OrdinalIgnoreCase));
+        _logger.Entries.Should().Contain(x => x.Message.Contains("contained no items"));
+    }
+
+    [Fact]
+    public async Task Initialize_LeftoverTempEnvelopeFiles_AreDeleted()
+    {
+        // Arrange
+        var cacheDirectoryPath =
+            _options.TryGetProcessSpecificCacheDirectoryPath() ??
+            throw new InvalidOperationException("Cache directory or DSN is not set.");
+        _options.FileSystem.CreateDirectory(cacheDirectoryPath);
+
+        var tempFilePath = Path.Combine(cacheDirectoryPath, $"{Guid.NewGuid()}.envelope.tmp");
+        var envelopeFilePath = Path.Combine(cacheDirectoryPath, $"{Guid.NewGuid()}.envelope");
+
+        _options.FileSystem.CreateFileForWriting(tempFilePath, out var tempFile);
+        tempFile.Dispose();
+        _options.FileSystem.CreateFileForWriting(envelopeFilePath, out var envelopeFile);
+        envelopeFile.Dispose();
+
+        _options.FileSystem.FileExists(tempFilePath).Should().BeTrue();
+        _options.FileSystem.FileExists(envelopeFilePath).Should().BeTrue();
+
+        // Act
+        using var innerTransport = new FakeTransport();
+        await using var transport = CachingTransport.Create(innerTransport, _options, startWorker: false);
+
+        // Assert
+        _options.FileSystem.FileExists(tempFilePath).Should().BeFalse();
+        _options.FileSystem.FileExists(envelopeFilePath).Should().BeTrue();
+        transport.GetCacheLength().Should().Be(1);
+    }
+
+    [Fact]
     public async Task Handle_Oversized_Malformed_Envelopes_Gracefully()
     {
         // Arrange

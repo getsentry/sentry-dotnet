@@ -17,6 +17,7 @@ namespace Sentry.Internal.Http;
 internal class CachingTransport : ITransport, IDisposable
 {
     private const string EnvelopeFileExt = "envelope";
+    private const string TempEnvelopeFileExt = "envelope.tmp";
     private const string ProcessingFolder = "__processing";
 
     internal static readonly TimeSpan StartupCrashFlushDuration = TimeSpan.FromSeconds(5);
@@ -96,6 +97,8 @@ internal class CachingTransport : ITransport, IDisposable
         // Ensure directories exist
         _fileSystem.CreateDirectory(_isolatedCacheDirectoryPath);
         _fileSystem.CreateDirectory(_processingDirectoryPath);
+
+        DeleteTempCacheFiles();
 
         // Start a worker, if one is needed
         if (startWorker)
@@ -509,6 +512,7 @@ internal class CachingTransport : ITransport, IDisposable
             $"{envelope.TryGetEventId(_options.DiagnosticLogger)}_" + // event ID (may be empty)
             $"{envelope.GetHashCode()}" + // envelope hash code
             $".{EnvelopeFileExt}");
+        var tempFilePath = envelopeFilePath + ".tmp";
 
         _options.LogDebug("Storing file {0}.", envelopeFilePath);
 
@@ -516,24 +520,64 @@ internal class CachingTransport : ITransport, IDisposable
 
         EnsureFreeSpaceInCache();
 
-        if (!_options.FileSystem.CreateFileForWriting(envelopeFilePath, out var stream))
+        if (!_fileSystem.CreateFileForWriting(tempFilePath, out var stream))
         {
             _options.LogDebug("Failed to store to cache.");
             return;
         }
 
-#if NETFRAMEWORK || NETSTANDARD2_0
-        using(stream)
-#else
-        await using (stream.ConfigureAwait(false))
-#endif
+        try
         {
-            await envelope.SerializeAsync(stream, _options.DiagnosticLogger, cancellationToken).ConfigureAwait(false);
+#if NETFRAMEWORK || NETSTANDARD2_0
+            using(stream)
+#else
+            await using (stream.ConfigureAwait(false))
+#endif
+            {
+                await envelope.SerializeAsync(stream, _options.DiagnosticLogger, cancellationToken).ConfigureAwait(false);
+            }
+
+            if (!_fileSystem.MoveFile(tempFilePath, envelopeFilePath))
+            {
+                _options.LogDebug("Failed to store to cache.");
+                TryDeleteCacheFile(tempFilePath);
+                return;
+            }
+        }
+        catch
+        {
+            TryDeleteCacheFile(tempFilePath);
+            throw;
         }
 
         // Tell the worker that there is work available
         // (file stream MUST BE DISPOSED prior to this)
         _workerSignal.Release();
+    }
+
+    private void DeleteTempCacheFiles()
+    {
+        if (!_fileSystem.DirectoryExists(_isolatedCacheDirectoryPath))
+        {
+            return;
+        }
+
+        foreach (var filePath in _fileSystem.EnumerateFiles(_isolatedCacheDirectoryPath, $"*.{TempEnvelopeFileExt}"))
+        {
+            TryDeleteCacheFile(filePath);
+        }
+    }
+
+    private void TryDeleteCacheFile(string filePath)
+    {
+        try
+        {
+            _fileSystem.DeleteFile(filePath);
+        }
+        catch (Exception ex)
+        {
+            _options.LogError(ex, "Failed to delete cached file {0}.", filePath);
+        }
     }
 
     // Used locally and in tests
