@@ -1359,15 +1359,15 @@ public partial class HttpTransportTests
         await httpTransport.SendEnvelopeAsync(CreateEnvelope(EnvelopeItem.TypeValueLog));
 
         // Act
-        await httpTransport.SendEnvelopeAsync(CreateEnvelope(EnvelopeItem.TypeValueLog));
-        await httpTransport.SendEnvelopeAsync(CreateEnvelope(EnvelopeItem.TypeValueLog));
+        await httpTransport.SendEnvelopeAsync(CreateLogEnvelope(count: 3));
+        await httpTransport.SendEnvelopeAsync(CreateLogEnvelope(count: 2));
         await httpTransport.SendEnvelopeAsync(Envelope.FromEvent(new SentryEvent()));
 
         // Assert
         var requests = httpHandler.GetRequests();
         requests.Should().HaveCount(2);
         var body = await requests.Last().Content!.ReadAsStringAsync();
-        body.Should().Contain("""{"reason":"ratelimit_backoff","category":"log_item","quantity":2}""");
+        body.Should().Contain("""{"reason":"ratelimit_backoff","category":"log_item","quantity":5}""");
     }
 
     [Fact]
@@ -1396,7 +1396,7 @@ public partial class HttpTransportTests
             });
 
         // The CachingTransport attaches client reports before the envelope gets here
-        using var envelope = CreateEnvelope(EnvelopeItem.TypeValueLog)
+        using var envelope = CreateLogEnvelope(count: 3)
             .WithItem(EnvelopeItem.FromClientReport(clientReport));
         using var stream = new MemoryStream();
         await envelope.SerializeAsync(stream, _testOutputLogger);
@@ -1410,7 +1410,7 @@ public partial class HttpTransportTests
         httpHandler.GetRequests().Should().HaveCount(1);
         var recorder = (ClientReportRecorder)options.ClientReportRecorder;
         recorder.DiscardedEvents.Should().Contain(DiscardReason.BeforeSend.WithCategory(DataCategory.Error), 3);
-        recorder.DiscardedEvents.Should().Contain(DiscardReason.RateLimitBackoff.WithCategory(DataCategory.LogItem), 1);
+        recorder.DiscardedEvents.Should().Contain(DiscardReason.RateLimitBackoff.WithCategory(DataCategory.LogItem), 3);
     }
 
     [Fact]
@@ -1447,4 +1447,11 @@ public partial class HttpTransportTests
         [
             new EnvelopeItem(new Dictionary<string, object> { ["type"] = itemType }, new EmptySerializable())
         ]);
+
+    private static Envelope CreateLogEnvelope(int count) =>
+        Envelope.FromLog(new StructuredLog(
+        [
+            .. Enumerable.Range(0, count).Select(i =>
+                new SentryLog(DateTimeOffset.MinValue, SentryId.Empty, SentryLogLevel.Info, $"log {i}"))
+        ]));
 }
