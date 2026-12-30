@@ -117,6 +117,11 @@ public class SentryTransaction : ITransactionData, ISentryJsonSerializable
         }
     }
 
+    /// <summary>
+    /// Whether sampling dropped this transaction, so that only Spotlight gets it.
+    /// </summary>
+    internal bool IsForSpotlightOnly { get; }
+
     /// <inheritdoc />
     public double? SampleRate { get; internal set; }
 
@@ -270,6 +275,7 @@ public class SentryTransaction : ITransactionData, ISentryJsonSerializable
         // Some items are not on the interface, but we only ever pass in a TransactionTracer anyway.
         if (tracer is TransactionTracer transactionTracer)
         {
+            IsForSpotlightOnly = transactionTracer.DiscardReason is not null;
             SampleRate = transactionTracer.SampleRate;
             DynamicSamplingContext = transactionTracer.DynamicSamplingContext;
             TransactionProfiler = transactionTracer.TransactionProfiler;

@@ -614,10 +614,21 @@ public static class HubExtensions
         return transaction;
     }
 
-    internal static ITransactionTracer? GetTransactionIfSampled(this IHub hub)
+    /// <summary>
+    /// Gets the transaction if it's sampled, or recorded for Spotlight.
+    /// </summary>
+    internal static ITransactionTracer? GetTransactionIfRecorded(this IHub hub)
     {
         var transaction = hub.GetTransaction();
-        return transaction?.IsSampled == true ? transaction : null;
+        if (transaction?.IsSampled == true)
+        {
+            // With tracing off, the caller only runs for Spotlight, so it must not add spans to what Sentry gets
+            return hub.GetSentryOptions() is { RecordUnsampledTransactions: true, IsPerformanceMonitoringEnabled: false }
+                ? null
+                : transaction;
+        }
+
+        return transaction as TransactionTracer;
     }
 
     internal static Scope? GetScope(this IHub hub)

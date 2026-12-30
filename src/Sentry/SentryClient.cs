@@ -177,7 +177,8 @@ public class SentryClient : ISentryClient, IDisposable
         Debug.Assert(transaction.IsSampled is not null, "Attempt to capture transaction without sampling decision.");
 
         var spanCount = transaction.Spans.Count + 1; // 1 for each span + 1 for the transaction itself
-        if (transaction.IsSampled is false)
+        var isForSpotlightOnly = transaction.IsForSpotlightOnly;
+        if (transaction.IsSampled is false && !isForSpotlightOnly)
         {
             _options.ClientReportRecorder.RecordDiscardedEvent(DiscardReason.SampleRate, DataCategory.Transaction);
             _options.ClientReportRecorder.RecordDiscardedEvent(DiscardReason.SampleRate, DataCategory.Span, spanCount);
@@ -192,8 +193,7 @@ public class SentryClient : ISentryClient, IDisposable
         // user's BeforeSendTransaction callback.
         if (_options.IgnoreTransactions.MatchesSubstringOrRegex(transaction.Name))
         {
-            _options.ClientReportRecorder.RecordDiscardedEvent(DiscardReason.EventProcessor, DataCategory.Transaction);
-            _options.ClientReportRecorder.RecordDiscardedEvent(DiscardReason.EventProcessor, DataCategory.Span, spanCount);
+            RecordDiscardedTransaction(DiscardReason.EventProcessor, spanCount, isForSpotlightOnly);
             _options.LogInfo("Transaction dropped by IgnoreTransactions option.");
             return;
         }
@@ -222,22 +222,20 @@ public class SentryClient : ISentryClient, IDisposable
             }
             catch (Exception e)
             {
-                _options.ClientReportRecorder.RecordDiscardedEvent(DiscardReason.CallbackError, DataCategory.Transaction);
-                _options.ClientReportRecorder.RecordDiscardedEvent(DiscardReason.CallbackError, DataCategory.Span, spanCount);
+                RecordDiscardedTransaction(DiscardReason.CallbackError, spanCount, isForSpotlightOnly);
                 _options.LogError(e, "Transaction processor {0} threw an exception. The transaction will be dropped.", processor.GetType().Name);
                 return;
             }
 
             if (processedTransaction == null) // Rejected transaction
             {
-                _options.ClientReportRecorder.RecordDiscardedEvent(DiscardReason.EventProcessor, DataCategory.Transaction);
-                _options.ClientReportRecorder.RecordDiscardedEvent(DiscardReason.EventProcessor, DataCategory.Span, spanCount);
+                RecordDiscardedTransaction(DiscardReason.EventProcessor, spanCount, isForSpotlightOnly);
                 _options.LogInfo("Event dropped by processor {0}", processor.GetType().Name);
                 return;
             }
         }
 
-        processedTransaction = BeforeSendTransaction(processedTransaction, hint, spanCount);
+        processedTransaction = BeforeSendTransaction(processedTransaction, hint, spanCount, isForSpotlightOnly);
         if (processedTransaction is null) // Rejected transaction
         {
             return;
@@ -251,10 +249,29 @@ public class SentryClient : ISentryClient, IDisposable
         // Keep null entries so the null-attachment guard in Envelope.FromTransaction handles them
         // (consistent with the event/feedback capture paths); dereferencing them here would throw.
         var attachments = hint.Attachments.Where(a => a is null || a.AddToTransactions).ToList();
-        CaptureEnvelope(Envelope.FromTransaction(processedTransaction, attachments, _options.DiagnosticLogger));
+        var envelope = Envelope.FromTransaction(processedTransaction, attachments, _options.DiagnosticLogger);
+        if (isForSpotlightOnly)
+        {
+            _options.SpotlightTransport?.EnqueueForSpotlightOnly(envelope);
+            return;
+        }
+
+        CaptureEnvelope(envelope);
     }
 
-    private SentryTransaction? BeforeSendTransaction(SentryTransaction transaction, SentryHint hint, int spanCount)
+    private void RecordDiscardedTransaction(DiscardReason reason, int spanCount, bool isForSpotlightOnly)
+    {
+        if (isForSpotlightOnly)
+        {
+            return; // Already counted when sampling dropped it
+        }
+
+        _options.ClientReportRecorder.RecordDiscardedEvent(reason, DataCategory.Transaction);
+        _options.ClientReportRecorder.RecordDiscardedEvent(reason, DataCategory.Span, spanCount);
+    }
+
+    private SentryTransaction? BeforeSendTransaction(SentryTransaction transaction, SentryHint hint, int spanCount,
+        bool isForSpotlightOnly)
     {
         if (_options.BeforeSendTransactionInternal is null)
         {
@@ -268,8 +285,7 @@ public class SentryClient : ISentryClient, IDisposable
             var processedTransaction = _options.BeforeSendTransactionInternal.Invoke(transaction, hint);
             if (processedTransaction is null) // Rejected transaction
             {
-                _options.ClientReportRecorder.RecordDiscardedEvent(DiscardReason.BeforeSend, DataCategory.Transaction);
-                _options.ClientReportRecorder.RecordDiscardedEvent(DiscardReason.BeforeSend, DataCategory.Span, spanCount);
+                RecordDiscardedTransaction(DiscardReason.BeforeSend, spanCount, isForSpotlightOnly);
                 _options.LogInfo("Transaction dropped by BeforeSendTransaction callback.");
             }
 
@@ -277,8 +293,7 @@ public class SentryClient : ISentryClient, IDisposable
         }
         catch (Exception e)
         {
-            _options.ClientReportRecorder.RecordDiscardedEvent(DiscardReason.CallbackError, DataCategory.Transaction);
-            _options.ClientReportRecorder.RecordDiscardedEvent(DiscardReason.CallbackError, DataCategory.Span, spanCount);
+            RecordDiscardedTransaction(DiscardReason.CallbackError, spanCount, isForSpotlightOnly);
             _options.LogError(e, "The BeforeSendTransaction callback threw an exception. The transaction will be dropped.");
             return null;
         }
@@ -331,7 +346,9 @@ public class SentryClient : ISentryClient, IDisposable
     /// </summary>
     /// <param name="timeout">How long to wait for flush to finish.</param>
     /// <returns>A task to await for the flush operation.</returns>
-    public Task FlushAsync(TimeSpan timeout) => Worker.FlushAsync(timeout);
+    public Task FlushAsync(TimeSpan timeout) => _options.SpotlightTransport is { } spotlight
+        ? Task.WhenAll(Worker.FlushAsync(timeout), spotlight.FlushAsync(timeout))
+        : Worker.FlushAsync(timeout);
 
     private SentryId DoSendEvent(SentryEvent @event, SentryHint? hint, Scope? scope)
     {
@@ -432,6 +449,7 @@ public class SentryClient : ISentryClient, IDisposable
                 var reason = sampleRand < sampleRate ? DiscardReason.Backpressure : DiscardReason.SampleRate;
                 _options.ClientReportRecorder.RecordDiscardedEvent(reason, DataCategory.Error);
                 _options.LogDebug("Event sampled out.");
+                SendToSpotlightOnly(processedEvent, hint);
                 return SentryId.Empty;
             }
         }
@@ -457,6 +475,22 @@ public class SentryClient : ISentryClient, IDisposable
             return processedEvent.EventId;
         }
         return SentryId.Empty;
+    }
+
+    private void SendToSpotlightOnly(SentryEvent @event, SentryHint hint)
+    {
+        if (_options.SpotlightTransport is not { } spotlight)
+        {
+            return;
+        }
+
+        if (_options.DataCollectionResolver.RedactUrlCredentialsWithLegacyPiiGate)
+        {
+            @event.Redact();
+        }
+
+        var attachments = hint.Attachments.ToList();
+        spotlight.EnqueueForSpotlightOnly(Envelope.FromEvent(@event, attachments, logger: _options.DiagnosticLogger));
     }
 
     // The DSC cached on the propagation context only has the replay that was active when it was created.
@@ -603,7 +637,7 @@ public class SentryClient : ISentryClient, IDisposable
         try
         {
             // Worker should empty its queue until SentryOptions.ShutdownTimeout
-            Worker.FlushAsync(_options.ShutdownTimeout).ConfigureAwait(false).GetAwaiter().GetResult();
+            FlushAsync(_options.ShutdownTimeout).ConfigureAwait(false).GetAwaiter().GetResult();
         }
         catch
         {

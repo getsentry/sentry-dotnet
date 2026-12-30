@@ -271,11 +271,18 @@ internal class Hub : IHub, IDisposable
             // If no DSC was provided, create one based on this transaction.
             // Must be done AFTER the sampling decision has been made (the DSC propagates sampling decisions).
             unsampledTransaction.DynamicSamplingContext ??= unsampledTransaction.CreateDynamicSamplingContext(_options, _replaySession, CurrentScope);
-            return unsampledTransaction;
+            if (!_options.RecordUnsampledTransactions)
+            {
+                return unsampledTransaction;
+            }
+
+            // Recording for Spotlight must not change the baggage header
+            dynamicSamplingContext = unsampledTransaction.DynamicSamplingContext;
         }
 
         var transaction = new TransactionTracer(this, context)
         {
+            DiscardReason = discardReason, // Only set if it's sampled out, and recorded for Spotlight
             SampleRate = sampleRate,
             SampleRand = sampleRand,
             DynamicSamplingContext = dynamicSamplingContext // Default to the provided DSC
@@ -284,7 +291,8 @@ internal class Hub : IHub, IDisposable
         // Must be done AFTER the sampling decision has been made (the DSC propagates sampling decisions).
         transaction.DynamicSamplingContext ??= transaction.CreateDynamicSamplingContext(_options, _replaySession, CurrentScope);
 
-        if (_options.TransactionProfilerFactory is { } profilerFactory &&
+        if (isSampled is true &&
+            _options.TransactionProfilerFactory is { } profilerFactory &&
             _randomValuesFactory.NextBool(_options.ProfilesSampleRate ?? 0.0))
         {
             // TODO cancellation token based on Hub being closed?

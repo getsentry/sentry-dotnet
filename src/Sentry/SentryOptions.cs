@@ -1528,6 +1528,22 @@ public class SentryOptions
 
     internal bool? ConfiguredEnableSpotlight { get; set; }
 
+    /// <summary>
+    /// Set while the SDK creates its transport, if Spotlight is on.
+    /// </summary>
+    internal SpotlightHttpTransport? SpotlightTransport { get; set; }
+
+    /// <summary>
+    /// Whether to record transactions that sampling drops, because Spotlight gets those too.
+    /// All code that depends on this has to use this property.
+    /// </summary>
+    /// <remarks>
+    /// Not with OpenTelemetry. There, an unsampled Sentry transaction doesn't become the parent of activities, so
+    /// recording it would change which transactions Sentry gets.
+    /// </remarks>
+    internal bool RecordUnsampledTransactions =>
+        SpotlightTransport is not null && Instrumenter == Instrumenter.Sentry;
+
     internal SettingLocator SettingLocator { get; set; }
 
     internal ScopeDefaults ScopeDefaults

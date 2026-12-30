@@ -7,7 +7,7 @@ internal class SentryDiagnosticListenerIntegration : ISdkIntegration, ISentryTra
 {
     public void Register(IHub hub, SentryOptions options)
     {
-        if (!options.IsPerformanceMonitoringEnabled)
+        if (!options.IsPerformanceMonitoringEnabled && !options.RecordUnsampledTransactions)
         {
             options.Log(SentryLevel.Info, "DiagnosticSource Integration is disabled because tracing is disabled.");
             return;

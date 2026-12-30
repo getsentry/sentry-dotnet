@@ -704,6 +704,47 @@ public class SentryTracingMiddlewareTests
     }
 
     [Fact]
+    public async Task Unsampled_transaction_recorded_for_Spotlight_is_named_and_finished()
+    {
+        // Arrange
+        var spotlight = new List<string>();
+        var sentry = new RecordingTransport();
+        using var hub = new Hub(new SentryAspNetCoreOptions
+        {
+            Dsn = ValidDsn,
+            TracesSampleRate = 0,
+            EnableSpotlight = true,
+            AutoSessionTracking = false,
+            Transport = sentry,
+            RequestBodyCompressionLevel = System.IO.Compression.CompressionLevel.NoCompression,
+            CreateHttpMessageHandler = () => new CallbackHttpClientHandler(async request =>
+                spotlight.Add(await request.Content!.ReadAsStringAsync()))
+        });
+
+        using var host = TestServerHost.Start(web => web
+            .UseSentry()
+            .ConfigureServices(services =>
+            {
+                services.RemoveAll(typeof(Func<IHub>));
+                services.AddSingleton<Func<IHub>>(() => hub);
+                services.AddRouting();
+            }).Configure(app =>
+            {
+                app.UseRouting();
+                app.UseEndpoints(routes => routes.Map("/person/{id}", _ => Task.CompletedTask));
+            }));
+
+        // Act
+        await host.GetTestClient().GetStringAsync("/person/13");
+        await hub.FlushAsync(TimeSpan.FromSeconds(10));
+
+        // Assert
+        spotlight.Should().ContainSingle(e => e.Contains("\"type\":\"transaction\""))
+            .Which.Should().Contain("\"transaction\":\"GET /person/{id}\"");
+        sentry.Envelopes.SelectMany(e => e.Items).Should().NotContain(i => i.TryGetType() == "transaction");
+    }
+
+    [Fact]
     public async Task ExceptionThrownAsync_DoesNotCrashKestrel()
     {
         var sentryClient = Substitute.For<ISentryClient>();

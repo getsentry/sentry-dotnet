@@ -87,7 +87,13 @@ public sealed class TransactionTracer : IBaseTracer, ITransactionTracer
     }
 
     /// <inheritdoc />
-    public bool? IsSampled => true; // Implicitly if we instantiate this class then the transaction is sampled in
+    public bool? IsSampled => DiscardReason is null;
+
+    /// <summary>
+    /// Why sampling dropped this transaction. Such a transaction is only recorded for Spotlight.
+    /// See <see cref="SentryOptions.RecordUnsampledTransactions"/>.
+    /// </summary>
+    internal DiscardReason? DiscardReason { get; init; }
 
     /// <summary>
     /// The sample rate used for this transaction.
@@ -166,6 +172,7 @@ public sealed class TransactionTracer : IBaseTracer, ITransactionTracer
     public IReadOnlyDictionary<string, string> Tags => _tags;
 
     private readonly ConcurrentBagLite<ISpan> _spans = new();
+    private int _startedSpanCount;
 
     /// <inheritdoc />
     public IReadOnlyCollection<ISpan> Spans => _spans;
@@ -290,8 +297,18 @@ public sealed class TransactionTracer : IBaseTracer, ITransactionTracer
         return span;
     }
 
+    /// <summary>
+    /// Leaves one span out of the client report, if this transaction is only recorded for Spotlight.
+    /// </summary>
+    internal void ExcludeSpanFromClientReport() => Interlocked.Decrement(ref _startedSpanCount);
+
     private void AddChildSpan(SpanTracer span)
     {
+        if (DiscardReason is not null)
+        {
+            Interlocked.Increment(ref _startedSpanCount); // For the client report, so it includes spans over the limit
+        }
+
         // Limit spans to 1000
         var isOutOfLimit = _spans.Count >= 1000;
         span.IsSampled = isOutOfLimit ? false : IsSampled;
@@ -381,7 +398,22 @@ public sealed class TransactionTracer : IBaseTracer, ITransactionTracer
 
         // Clear the transaction from the scope and regenerate the Propagation Context
         // We do this so new events don't have a trace context that is "older" than the transaction that just finished
-        _hub.ConfigureScope(static (scope, transactionTracer) => scope.ResetTransaction(transactionTracer), this);
+        _hub.ConfigureScope(static (scope, transactionTracer) =>
+        {
+            scope.ResetTransaction(transactionTracer);
+            if (transactionTracer.DiscardReason is not null)
+            {
+                // An UnsampledTransaction starts a new trace even if it isn't on the scope
+                scope.SetPropagationContext(new SentryPropagationContext());
+            }
+        }, this);
+
+        // Counted like an UnsampledTransaction, so that Spotlight doesn't change the client reports
+        if (DiscardReason is { } discardReason)
+        {
+            _options?.ClientReportRecorder.RecordDiscardedEvent(discardReason, DataCategory.Transaction);
+            _options?.ClientReportRecorder.RecordDiscardedEvent(discardReason, DataCategory.Span, _startedSpanCount + 1);
+        }
 
         // Client decides whether to discard this transaction based on sampling
         _hub.CaptureTransaction(new SentryTransaction(this));

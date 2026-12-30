@@ -80,7 +80,9 @@ internal class SdkComposer
             {
                 throw new InvalidOperationException("Invalid option for SpotlightUrl: " + _options.SpotlightUrl);
             }
-            transport = new SpotlightHttpTransport(transport, _options, _options.GetHttpClient(), spotlightUrl, SystemClock.Clock);
+            var spotlightTransport = new SpotlightHttpTransport(transport, _options, _options.GetHttpClient(), spotlightUrl, SystemClock.Clock);
+            _options.SpotlightTransport = spotlightTransport;
+            transport = spotlightTransport;
         }
 
         // Always persist the transport on the options, so other places can pick it up where necessary.

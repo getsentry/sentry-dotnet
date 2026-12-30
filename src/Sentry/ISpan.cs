@@ -114,4 +114,15 @@ public static class SpanExtensions
                    .FirstOrDefault(s => !s.IsFinished && !s.Operation.StartsWith("db."))
                ?? transaction;
     }
+
+    /// <summary>
+    /// Starts a span for a database operation, for integrations that ignore an <see cref="UnsampledTransaction"/>.
+    /// </summary>
+    internal static ISpan StartDbSpan(this ITransactionTracer transaction, string operation, string? description = null)
+    {
+        // Without Spotlight, this span wouldn't exist if the transaction is unsampled, so client reports don't count it
+        (transaction as TransactionTracer)?.ExcludeSpanFromClientReport();
+
+        return transaction.GetDbParentSpan().StartChild(operation, description);
+    }
 }
