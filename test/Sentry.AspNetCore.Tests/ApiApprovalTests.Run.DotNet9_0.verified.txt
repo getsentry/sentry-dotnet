@@ -57,6 +57,8 @@ namespace Sentry.AspNetCore
         public Sentry.Extensibility.RequestSize MaxRequestBodySize { get; set; }
         public bool PreferTransactionNameProvider { get; set; }
         public Sentry.AspNetCore.TransactionNameProvider? TransactionNameProvider { get; set; }
+        [System.Diagnostics.CodeAnalysis.Experimental("SENTRY0001")]
+        public void ConfigureTunnel(System.Action<Sentry.AspNetCore.SentryTunnelOptions> configure) { }
     }
     public static class SentryBuilderExtensions
     {
@@ -71,6 +73,14 @@ namespace Sentry.AspNetCore
     {
         public SentryTunnelMiddleware(string[] allowedHosts) { }
         public System.Threading.Tasks.Task InvokeAsync(Microsoft.AspNetCore.Http.HttpContext context, Microsoft.AspNetCore.Http.RequestDelegate next) { }
+    }
+    [System.Diagnostics.CodeAnalysis.Experimental("SENTRY0001")]
+    public class SentryTunnelOptions
+    {
+        public SentryTunnelOptions() { }
+        public System.Collections.Generic.IList<string> AllowedDsns { get; set; }
+        public string? BasePath { get; set; }
+        public bool Enabled { get; set; }
     }
     public delegate string? TransactionNameProvider(Microsoft.AspNetCore.Http.HttpContext context);
 }

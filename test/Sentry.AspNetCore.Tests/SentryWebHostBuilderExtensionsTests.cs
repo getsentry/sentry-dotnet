@@ -76,6 +76,14 @@ public class SentryWebHostBuilderExtensionsTests
         yield return new object[] {
             new Action<IServiceCollection>(c =>
                 Assert.Single(c, d => d.ImplementationType == typeof(SentryStartupFilter)))};
+        yield return new object[] {
+            new Action<IServiceCollection>(c =>
+            {
+                var startupFilters = c.Select(d => d.ImplementationType).ToList();
+                startupFilters.IndexOf(typeof(Sentry.AspNetCore.Tunnel.SentryTunnelStartupFilter))
+                    .Should().BeInRange(0, startupFilters.IndexOf(typeof(SentryStartupFilter)) - 1,
+                        "the tunnel answers before SentryMiddleware, so that tunnel requests get no scope, flush or buffered body");
+            })};
     }
 
     [Fact]

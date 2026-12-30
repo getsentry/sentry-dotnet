@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Sentry.Extensibility;
 using Sentry.Extensions.Logging;
+using Sentry.Infrastructure;
 
 namespace Sentry.AspNetCore;
 
@@ -108,6 +109,34 @@ public class SentryAspNetCoreOptions : SentryHostOptions
     /// </para>
     /// </summary>
     public bool AutoRegisterTracing { get; set; } = true;
+
+    /// <summary>
+    /// Configures the managed tunnel, which forwards the envelopes of a browser SDK configured with
+    /// <c>tunnel: true</c> to Sentry. It's off until <see cref="SentryTunnelOptions.Enabled"/> is set.
+    /// </summary>
+    /// <param name="configure">Sets the options of the tunnel. Repeated calls build on the same options.</param>
+    /// <remarks>
+    /// This API is experimental and may change in a minor release.
+    /// </remarks>
+    /// <example>
+    /// <code>
+    /// options.ConfigureTunnel(tunnel =>
+    /// {
+    ///     tunnel.Enabled = true;
+    ///     tunnel.AllowedDsns.Add("https://examplePublicKey@o0.ingest.sentry.io/0");
+    /// });
+    /// </code>
+    /// </example>
+    [Experimental(DiagnosticId.ExperimentalFeature)]
+    public void ConfigureTunnel(Action<SentryTunnelOptions> configure)
+    {
+        ArgumentNullException.ThrowIfNull(configure);
+
+        configure(Tunnel);
+    }
+
+    // Not public: an [Experimental] property breaks the build of apps that source-generate the binding of these options.
+    internal SentryTunnelOptions Tunnel { get; } = new();
 
     /// <summary>
     /// Creates a new instance of <see cref="SentryAspNetCoreOptions"/>.
