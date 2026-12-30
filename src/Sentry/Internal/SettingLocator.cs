@@ -135,4 +135,31 @@ internal class SettingLocator
         _options.Release = release;
         return release;
     }
+
+    public void ResolveSpotlight()
+    {
+        var value = GetEnvironmentVariable(Constants.SpotlightEnvironmentVariable)?.Trim();
+        if (string.IsNullOrEmpty(value))
+        {
+            return;
+        }
+
+        switch (value.ToLowerInvariant())
+        {
+            case "true" or "t" or "y" or "yes" or "on" or "1":
+                _options.ConfiguredEnableSpotlight ??= true;
+                break;
+            case "false" or "f" or "n" or "no" or "off" or "0":
+                _options.ConfiguredEnableSpotlight ??= false;
+                break;
+            case var _ when Uri.TryCreate(value, UriKind.Absolute, out var url) && url.Scheme is "http" or "https":
+                _options.ConfiguredEnableSpotlight ??= true;
+                _options.ConfiguredSpotlightUrl ??= value;
+                break;
+            default:
+                _options.LogWarning("Ignoring {0}, because it's neither a boolean nor a URL: {1}",
+                    Constants.SpotlightEnvironmentVariable, value);
+                break;
+        }
+    }
 }

@@ -5,8 +5,10 @@ using Sentry.Protocol.Envelopes;
 
 namespace Sentry.Http;
 
-internal class SpotlightHttpTransport : HttpTransport
+internal class SpotlightHttpTransport : ITransport
 {
+    private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(2);
+
     private readonly ITransport _inner;
     private readonly SentryOptions _options;
     private readonly HttpClient _httpClient;
@@ -15,7 +17,6 @@ internal class SpotlightHttpTransport : HttpTransport
     private readonly ExponentialBackoff _backoff;
 
     public SpotlightHttpTransport(ITransport inner, SentryOptions options, HttpClient httpClient, Uri spotlightUrl, ISystemClock clock)
-        : base(options, httpClient)
     {
         _options = options;
         _httpClient = httpClient;
@@ -25,18 +26,9 @@ internal class SpotlightHttpTransport : HttpTransport
         _backoff = new ExponentialBackoff(clock);
     }
 
-    protected internal override HttpRequestMessage CreateRequest(Envelope envelope)
-    {
-        return new HttpRequestMessage
-        {
-            RequestUri = _spotlightUrl,
-            Method = HttpMethod.Post,
-            Content = new EnvelopeHttpContent(envelope, _options.DiagnosticLogger, _clock)
-            { Headers = { ContentType = MediaTypeHeaderValue.Parse("application/x-sentry-envelope") } }
-        };
-    }
+    public Action<string> WriteToStandardError { get; set; } = Console.Error.WriteLine;
 
-    public override async Task SendEnvelopeAsync(Envelope envelope, CancellationToken cancellationToken = default)
+    public async Task SendEnvelopeAsync(Envelope envelope, CancellationToken cancellationToken = default)
     {
         var sentryTask = _inner.SendEnvelopeAsync(envelope, cancellationToken);
 
@@ -44,30 +36,46 @@ internal class SpotlightHttpTransport : HttpTransport
         {
             try
             {
-                // Send to spotlight
-                // Caller to dispose
-                var processedEnvelope = ProcessEnvelope(envelope);
-                if (processedEnvelope.Items.Count > 0)
-                {
-                    using var request = CreateRequest(processedEnvelope);
-                    using var response = await _httpClient.SendAsync(request, cancellationToken).ConfigureAwait(false);
-                    await HandleResponseAsync(response, processedEnvelope, cancellationToken).ConfigureAwait(false);
+                using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                timeout.CancelAfter(RequestTimeout);
 
-                    _backoff.RecordSuccess();
-                }
+                using var request = CreateRequest(envelope);
+                using var response = await _httpClient.SendAsync(request, timeout.Token).ConfigureAwait(false);
+                _options.LogDebug("Sent envelope to Spotlight. Status code: {0}", response.StatusCode);
+
+                _backoff.RecordSuccess();
             }
             catch (Exception e)
             {
                 int failureCount = _backoff.RecordFailure();
                 if (failureCount == 1)
                 {
-                    _options.LogError(e, "Failed sending envelope to Spotlight.");
+                    LogFailure(e);
                 }
             }
         }
 
         // await the Sentry request before returning
         await sentryTask.ConfigureAwait(false);
+    }
+
+    private HttpRequestMessage CreateRequest(Envelope envelope) => new()
+    {
+        RequestUri = _spotlightUrl,
+        Method = HttpMethod.Post,
+        Content = new EnvelopeHttpContent(envelope, _options.DiagnosticLogger, _clock)
+        { Headers = { ContentType = MediaTypeHeaderValue.Parse("application/x-sentry-envelope") } }
+    };
+
+    private void LogFailure(Exception e)
+    {
+        if (_options.DiagnosticLogger is null)
+        {
+            WriteToStandardError($"[Sentry] Failed sending envelope to Spotlight at {_spotlightUrl}: {e.Message}");
+            return;
+        }
+
+        _options.LogError(e, "Failed sending envelope to Spotlight.");
     }
 
     private class ExponentialBackoff

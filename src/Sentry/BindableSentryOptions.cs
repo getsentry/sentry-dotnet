@@ -112,8 +112,8 @@ internal partial class BindableSentryOptions
         options.UseAsyncFileIO = UseAsyncFileIO ?? options.UseAsyncFileIO;
         options.DisableSentryHttpMessageHandler = DisableSentryHttpMessageHandler ?? options.DisableSentryHttpMessageHandler;
         options.JsonPreserveReferences = JsonPreserveReferences ?? options.JsonPreserveReferences;
-        options.EnableSpotlight = EnableSpotlight ?? options.EnableSpotlight;
-        options.SpotlightUrl = SpotlightUrl ?? options.SpotlightUrl;
+        options.ConfiguredEnableSpotlight = EnableSpotlight ?? options.ConfiguredEnableSpotlight;
+        options.ConfiguredSpotlightUrl = SpotlightUrl ?? options.ConfiguredSpotlightUrl;
         if (DataCollection is not null)
         {
             options.DataCollection ??= new Sentry.DataCollectionOptions();

@@ -1503,17 +1503,30 @@ public class SentryOptions
     /// <see cref="EnableSpotlight"/>
     /// <see href="https://spotlightjs.com/"/>
     /// </summary>
-    public string SpotlightUrl { get; set; } = "http://localhost:8969/stream";
+    public string SpotlightUrl
+    {
+        get => ConfiguredSpotlightUrl ?? "http://localhost:8969/stream";
+        set => ConfiguredSpotlightUrl = value;
+    }
+
+    internal string? ConfiguredSpotlightUrl { get; set; }
 
     /// <summary>
     /// Whether to enable Spotlight for local development.
+    /// Defaults to the value of the SENTRY_SPOTLIGHT environment variable, which can also hold the Spotlight URL.
     /// </summary>
     /// <remarks>
     /// Only set this option to `true` while developing, not in production!
     /// </remarks>
     /// <see cref="SpotlightUrl"/>
     /// <see href="https://spotlightjs.com/"/>
-    public bool EnableSpotlight { get; set; }
+    public bool EnableSpotlight
+    {
+        get => ConfiguredEnableSpotlight ?? false;
+        set => ConfiguredEnableSpotlight = value;
+    }
+
+    internal bool? ConfiguredEnableSpotlight { get; set; }
 
     internal SettingLocator SettingLocator { get; set; }
 
