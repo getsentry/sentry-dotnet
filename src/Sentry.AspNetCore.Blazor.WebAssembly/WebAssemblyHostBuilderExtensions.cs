@@ -86,6 +86,7 @@ public class SentryBlazorOptions : SentryHostOptions
     /// </summary>
     public SentryBlazorOptions()
     {
+        IsDeviceOnly = true;
         SetSdk(Sentry.AspNetCore.Blazor.WebAssembly.Constants.SdkName, typeof(SentryBlazorOptions).Assembly.GetNameAndVersion());
     }
 

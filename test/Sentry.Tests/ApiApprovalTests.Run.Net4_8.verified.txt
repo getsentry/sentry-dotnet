@@ -73,6 +73,7 @@ namespace Sentry
         public Sentry.KeyValueCollectionBehavior Cookies { get; set; }
         public Sentry.DataCollectionOptions.GenAIOptions GenAI { get; }
         public Sentry.DataCollectionOptions.GraphQLOptions GraphQL { get; }
+        public bool HostName { get; set; }
         public Sentry.HttpBodyTypes HttpBodies { get; set; }
         public Sentry.DataCollectionOptions.HttpHeaderOptions HttpHeaders { get; }
         public Sentry.KeyValueCollectionBehavior UrlQueryParams { get; set; }
@@ -871,7 +872,6 @@ namespace Sentry
         public SentryOptions() { }
         [System.CLSCompliant(false)]
         public System.Func<string, System.Reflection.PortableExecutable.PEReader?>? AssemblyReader { get; set; }
-        public bool AttachServerName { get; set; }
         public bool AttachStacktrace { get; set; }
         public bool AutoSessionTracking { get; set; }
         public System.TimeSpan AutoSessionTrackingInterval { get; set; }

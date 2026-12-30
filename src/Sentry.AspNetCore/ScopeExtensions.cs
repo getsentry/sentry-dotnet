@@ -141,7 +141,7 @@ internal static class ScopeExtensions
             scope.Request.Env["REMOTE_ADDR"] = ipAddress;
         }
 
-        if (options.AttachServerName)
+        if (dataCollection.HostName)
         {
             scope.Request.Env["SERVER_NAME"] = Environment.MachineName;
         }

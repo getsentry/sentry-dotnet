@@ -14,13 +14,13 @@ public partial class SentryOptionsTests
     }
 
     [Fact]
-    public void AttachServerName_Default_FalseOnlyOnMobile()
+    public void IsDeviceOnly_Default_TrueOnlyOnDevices()
     {
         var sut = new SentryOptions();
-#if ANDROID || IOS
-        Assert.False(sut.AttachServerName);
+#if ANDROID || IOS || MACCATALYST
+        Assert.True(sut.IsDeviceOnly);
 #else
-        Assert.True(sut.AttachServerName);
+        Assert.False(sut.IsDeviceOnly);
 #endif
     }
 

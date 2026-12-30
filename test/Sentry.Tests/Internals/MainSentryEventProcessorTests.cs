@@ -258,7 +258,7 @@ public class MainSentryEventProcessorTests
         var sut = _fixture.GetSut();
         var evt = new SentryEvent();
 
-        _fixture.SentryOptions.AttachServerName = true;
+        _fixture.SentryOptions.IsDeviceOnly = false;
         _fixture.SentryOptions.SendDefaultPii = true;
         _ = sut.Process(evt);
 
@@ -268,7 +268,7 @@ public class MainSentryEventProcessorTests
     [Fact]
     public void Process_DataCollectionConfigured_ServerNameSet()
     {
-        _fixture.SentryOptions.AttachServerName = true;
+        _fixture.SentryOptions.IsDeviceOnly = false;
         _fixture.SentryOptions.ConfigureDataCollection();
         var sut = _fixture.GetSut();
         var evt = new SentryEvent();
@@ -279,11 +279,10 @@ public class MainSentryEventProcessorTests
     }
 
     [Fact]
-    public void Process_AttachServerNameFalse_NoServerNameSet()
+    public void Process_HostNameFalse_NoServerNameSet()
     {
-        _fixture.SentryOptions.AttachServerName = false;
         _fixture.SentryOptions.SendDefaultPii = true;
-        _fixture.SentryOptions.ConfigureDataCollection();
+        _fixture.SentryOptions.ConfigureDataCollection(dataCollection => dataCollection.HostName = false);
         var sut = _fixture.GetSut();
         var evt = new SentryEvent();
 
@@ -293,9 +292,9 @@ public class MainSentryEventProcessorTests
     }
 
     [Fact]
-    public void Process_AttachServerNameFalseAndNameOnOption_ServerNameSetToOptionsValue()
+    public void Process_HostNameFalseAndNameOnOption_ServerNameSetToOptionsValue()
     {
-        _fixture.SentryOptions.AttachServerName = false;
+        _fixture.SentryOptions.ConfigureDataCollection(dataCollection => dataCollection.HostName = false);
         _fixture.SentryOptions.ServerName = "expected server name";
         var sut = _fixture.GetSut();
         var evt = new SentryEvent();

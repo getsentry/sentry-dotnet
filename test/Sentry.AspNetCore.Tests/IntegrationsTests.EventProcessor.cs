@@ -24,6 +24,31 @@ public partial class IntegrationsTests
         _ = processorsResolved[1].Received(1).Process(Arg.Any<SentryEvent>());
     }
 
+    [Theory]
+    [InlineData(null)]
+    [InlineData("my-server")]
+    public async Task CaptureException_HostNameFalse_SendsOnlyServerNameSet(string serverName)
+    {
+        SentryEvent sentEvent = null;
+        Configure = o =>
+        {
+            o.ServerName = serverName;
+            o.ConfigureDataCollection(dataCollection => dataCollection.HostName = false);
+            o.SetBeforeSend(e =>
+            {
+                sentEvent = e;
+                return e;
+            });
+        };
+
+        Build();
+        _ = await HttpClient.GetAsync("/throw");
+
+        Assert.NotNull(sentEvent);
+        Assert.Equal(serverName, sentEvent.ServerName);
+        Assert.False(sentEvent.Request.Env.ContainsKey("SERVER_NAME"));
+    }
+
     [Fact]
     public async Task SentryEventExceptionProcessor_Transient_LifetimeRespected()
     {

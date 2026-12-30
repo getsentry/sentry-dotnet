@@ -156,7 +156,8 @@ public class SentryLogTests
     [Fact]
     public void SetDefaultAttributes_OptionsServerName_SetsServerAddress()
     {
-        var options = new SentryOptions { ServerName = "my-server", AttachServerName = false };
+        var options = new SentryOptions { ServerName = "my-server" };
+        options.ConfigureDataCollection(dataCollection => dataCollection.HostName = false);
         var log = new SentryLog(Timestamp, TraceId, SentryLogLevel.Info, "message");
 
         log.SetDefaultAttributes(options, new Scope(options));
@@ -167,7 +168,7 @@ public class SentryLogTests
     [Fact]
     public void SetDefaultAttributes_SendDefaultPii_SetsServerAddressToMachineName()
     {
-        var options = new SentryOptions { AttachServerName = true, SendDefaultPii = true };
+        var options = new SentryOptions { IsDeviceOnly = false, SendDefaultPii = true };
         var log = new SentryLog(Timestamp, TraceId, SentryLogLevel.Info, "message");
 
         log.SetDefaultAttributes(options, new Scope(options));
@@ -176,10 +177,10 @@ public class SentryLogTests
     }
 
     [Fact]
-    public void SetDefaultAttributes_AttachServerNameFalse_OmitsServerAddress()
+    public void SetDefaultAttributes_HostNameFalse_OmitsServerAddress()
     {
-        var options = new SentryOptions { AttachServerName = false, SendDefaultPii = true };
-        options.ConfigureDataCollection();
+        var options = new SentryOptions { SendDefaultPii = true };
+        options.ConfigureDataCollection(dataCollection => dataCollection.HostName = false);
         var log = new SentryLog(Timestamp, TraceId, SentryLogLevel.Info, "message");
 
         log.SetDefaultAttributes(options, new Scope(options));

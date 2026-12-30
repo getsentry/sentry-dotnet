@@ -52,6 +52,16 @@ public class WebAssemblyHostBuilderExtensionsTests : IDisposable
     }
 
     [Fact]
+    public void AddSentryBlazor_HostNameTrue_EventHasNoServerName()
+    {
+        using var provider = GetSut(_ => { }, ("Sentry:DataCollection:HostName", "true"));
+
+        provider.GetRequiredService<IHub>().CaptureMessage("message");
+
+        _events.Should().ContainSingle().Which.ServerName.Should().BeNull();
+    }
+
+    [Fact]
     public void AddSentryBlazor_Configuration_DoesNotOverridePlatformDefaults()
     {
         var options = GetOptions(_ => { },

@@ -11,6 +11,10 @@ internal static class MauiDeviceData
 #endif
 
     public static void ApplyMauiDeviceData(this Device device, IDiagnosticLogger? logger,
+        INetworkStatusListener? networkStatusListener) =>
+        device.ApplyMauiDeviceData(DeviceInfo.Current, logger, networkStatusListener);
+
+    public static void ApplyMauiDeviceData(this Device device, IDeviceInfo deviceInfo, IDiagnosticLogger? logger,
         INetworkStatusListener? networkStatusListener)
     {
         try
@@ -18,13 +22,12 @@ internal static class MauiDeviceData
             // TODO: Add more device data where indicated
 
             // https://docs.microsoft.com/dotnet/maui/platform-integration/device/information
-            var deviceInfo = DeviceInfo.Current;
             if (deviceInfo.Platform == DevicePlatform.Unknown)
             {
                 // return early so we don't get NotImplementedExceptions (i.e., in unit tests, etc.)
                 return;
             }
-            device.Name ??= deviceInfo.Name;
+            // Leave out deviceInfo.Name: it often contains the owner's name
             device.Manufacturer ??= deviceInfo.Manufacturer;
             device.Model ??= deviceInfo.Model;
 #if ANDROID
@@ -86,7 +89,7 @@ internal static class MauiDeviceData
 #elif ANDROID
             device.ApplyAndroidDisplayInfo();
 #else
-            // Stryker disable once all : unit tests return early above, because DeviceInfo reports an unknown platform
+            // Stryker disable once all : unit tests don't get this far, because MAUI's battery API throws in the platform-neutral build
             device.ApplyDisplayInfo(DeviceDisplay.MainDisplayInfo);
 #endif
 

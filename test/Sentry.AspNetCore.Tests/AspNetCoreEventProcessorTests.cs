@@ -35,9 +35,9 @@ public class AspNetCoreEventProcessorTests
     }
 
     [Fact]
-    public void Process_AttachServerNameFalse_ServerNameNotSet()
+    public void Process_HostNameFalse_ServerNameNotSet()
     {
-        _options.AttachServerName = false;
+        _options.ConfigureDataCollection(dataCollection => dataCollection.HostName = false);
         var target = new SentryEvent();
 
         _ = _sut.Process(target);

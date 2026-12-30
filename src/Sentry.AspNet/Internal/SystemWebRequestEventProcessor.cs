@@ -99,7 +99,7 @@ internal class SystemWebRequestEventProcessor : ISentryEventProcessor, ISdkProce
             }
         }
 
-        if (_options.AttachServerName)
+        if (dataCollection.HostName)
         {
             @event.ServerName ??= Environment.MachineName;
         }
