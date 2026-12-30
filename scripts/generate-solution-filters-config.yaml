@@ -46,6 +46,7 @@ groupConfigs:
     - "**/Sentry.Samples.MacCatalyst.csproj"
     - "**/Sentry.Samples.MacOS.csproj"
     - "**/Sentry.Samples.Maui.csproj"
+    - "**/Sentry.Samples.Maui.Linux.csproj"
   # The packages the integration tests use, which the build workflow's integration-test job builds and packs
   integrationTestPackages:
     - "**/Sentry.csproj"
@@ -172,6 +173,7 @@ filterConfigs:
       patterns:
         - "**/Sentry.Samples.Android.csproj"
         - "**/Sentry.Samples.Maui.csproj"
+        - "**/Sentry.Samples.Maui.Linux.csproj"
 
   - outputPath: Sentry-CI-IntegrationTest-macOS.slnf
     include:

@@ -1,0 +1,41 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    A .NET MAUI app running on the GTK4 platform for Linux from maui-labs (https://github.com/dotnet/maui-labs).
+    It needs the GTK4 libraries at runtime, e.g. `sudo apt install libgtk-4-1` on Debian and Ubuntu.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <ApplicationId>io.sentry.dotnet.samples.maui.linux</ApplicationId>
+    <ApplicationTitle>Sentry.Samples.Maui.Linux</ApplicationTitle>
+    <PublishAot>true</PublishAot>
+  </PropertyGroup>
+
+  <!--
+    For this demo app, let's upload sources and symbols to Sentry on every build, regardless of configuration.
+    In a real app, you probably only want to do this on Release builds.
+  -->
+  <PropertyGroup>
+    <SentryOrg>sentry-sdks</SentryOrg>
+    <SentryProject>sentry-dotnet</SentryProject>
+    <SentryUploadSymbols>true</SentryUploadSymbols>
+    <SentryUploadSources>true</SentryUploadSources>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Maui.Platforms.Linux.Gtk4" Version="0.1.0-preview.16.26575.3" />
+  </ItemGroup>
+
+  <!--
+    In a real project, use the PackageReference and set the version to the latest release.
+    Use that instead of the ProjectReference.
+  -->
+  <ItemGroup>
+    <!-- <PackageReference Include="Sentry.Maui.Linux" Version="..." /> -->
+    <ProjectReference Include="..\..\src\Sentry.Maui.Linux\Sentry.Maui.Linux.csproj" />
+  </ItemGroup>
+
+</Project>
