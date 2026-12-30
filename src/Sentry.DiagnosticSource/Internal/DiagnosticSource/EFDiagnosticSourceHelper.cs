@@ -105,6 +105,11 @@ internal abstract class EFDiagnosticSourceHelper
 
     protected void LogTransactionSpans()
     {
+        if (Options.DiagnosticLogger?.IsEnabled(SentryLevel.Debug) != true)
+        {
+            return;
+        }
+
         if (Transaction == null)
         {
             Options.LogDebug($"(Sentry transaction is null)");
