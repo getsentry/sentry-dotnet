@@ -96,12 +96,21 @@ internal sealed partial class SentrySink : ILogEventSink
             EnsureSerilogScopeEventProcessor(options);
         }
 
+        var captureEvent = logEvent.Level >= _options.MinimumEventLevel;
+        var addBreadcrumb = logEvent.Level >= _options.MinimumBreadcrumbLevel;
+        var captureLog = logEvent.Level >= _options.MinimumLogLevel;
+
+        if (!captureEvent && !addBreadcrumb && !captureLog)
+        {
+            return;
+        }
+
         var exception = logEvent.Exception;
         var template = logEvent.MessageTemplate.Text;
         var formatted = FormatLogEvent(logEvent);
         var addedBreadcrumbForException = false;
 
-        if (logEvent.Level >= _options.MinimumEventLevel)
+        if (captureEvent)
         {
             var evt = new SentryEvent(exception)
             {
@@ -130,7 +139,7 @@ internal sealed partial class SentrySink : ILogEventSink
             }
         }
 
-        if (!addedBreadcrumbForException && logEvent.Level >= _options.MinimumBreadcrumbLevel)
+        if (addBreadcrumb && !addedBreadcrumbForException)
         {
             Dictionary<string, string>? data = null;
             if (exception != null && !string.IsNullOrWhiteSpace(formatted))
@@ -155,7 +164,7 @@ internal sealed partial class SentrySink : ILogEventSink
                 hint: exception.ToHint());
         }
 
-        if (options is not null)
+        if (captureLog && options is not null)
         {
             CaptureStructuredLog(hub, options, logEvent, formatted, template);
         }

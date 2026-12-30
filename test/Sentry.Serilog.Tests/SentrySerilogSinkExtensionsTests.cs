@@ -13,6 +13,7 @@ public class SentrySerilogSinkExtensionsTests
         public ITextFormatter TextFormatter { get; } = new MessageTemplateTextFormatter("[{MyTaskId}] {Message}");
         public LogEventLevel RestrictedToMinimumLevel { get; } = LogEventLevel.Warning;
         public LoggingLevelSwitch LevelSwitch { get; } = new(LogEventLevel.Error);
+        public string MinimumLogLevel { get; } = "Warning";
 
         public static SentrySerilogOptions GetSut() => new();
     }
@@ -52,7 +53,7 @@ public class SentrySerilogSinkExtensionsTests
 
         SentrySinkExtensions.ConfigureSentrySerilogOptions(sut, _fixture.MinimumEventLevel,
             _fixture.MinimumBreadcrumbLevel, _fixture.FormatProvider, _fixture.TextFormatter,
-            _fixture.RestrictedToMinimumLevel, _fixture.LevelSwitch);
+            _fixture.RestrictedToMinimumLevel, _fixture.LevelSwitch, _fixture.MinimumLogLevel);
 
         Assert.Equal(_fixture.MinimumEventLevel, sut.MinimumEventLevel);
         Assert.Equal(_fixture.MinimumBreadcrumbLevel, sut.MinimumBreadcrumbLevel);
@@ -60,6 +61,33 @@ public class SentrySerilogSinkExtensionsTests
         Assert.Same(_fixture.TextFormatter, sut.TextFormatter);
         Assert.Equal(_fixture.RestrictedToMinimumLevel, sut.RestrictedToMinimumLevel);
         Assert.Same(_fixture.LevelSwitch, sut.LevelSwitch);
+        Assert.Equal(LogEventLevel.Warning, sut.MinimumLogLevel);
+    }
+
+    [Theory]
+    [InlineData("", LogEventLevel.Verbose)]
+    [InlineData("error", LogEventLevel.Error)]
+    [InlineData("off", LogEventLevel.Fatal + 1)]
+    public void ConfigureSentrySerilogOptions_MinimumLogLevel_IsParsed(string minimumLogLevel, LogEventLevel expected)
+    {
+        var sut = Fixture.GetSut();
+
+        SentrySinkExtensions.ConfigureSentrySerilogOptions(sut, minimumLogLevel: minimumLogLevel);
+
+        Assert.Equal(expected, sut.MinimumLogLevel);
+    }
+
+    [Theory]
+    [InlineData("Warn")]
+    [InlineData("3")]
+    public void Sentry_WithInvalidMinimumLogLevel_Throws(string minimumLogLevel)
+    {
+        var exception = Assert.Throws<ArgumentException>(() =>
+            new LoggerConfiguration().WriteTo.Sentry(minimumLogLevel: minimumLogLevel));
+
+        Assert.Equal("minimumLogLevel", exception.ParamName);
+        Assert.Contains($"'{minimumLogLevel}'", exception.Message);
+        Assert.Contains("Verbose, Debug, Information, Warning, Error, Fatal, Off", exception.Message);
     }
 
     [Fact]

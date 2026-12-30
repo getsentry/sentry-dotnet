@@ -33,10 +33,12 @@ public class SentrySinkConfigurationBindingTests
         Assert.Contains("UseSerilog()", notSupported.Message);
     }
 
-    [Fact]
-    public void ReadFromConfiguration_WithDsnAndSinkArguments_Throws()
+    [Theory]
+    [InlineData("minimumEventLevel")]
+    [InlineData("minimumLogLevel")]
+    public void ReadFromConfiguration_WithDsnAndSinkArguments_Throws(string argument)
     {
-        var exception = CreateLogger(SinkConfiguration(("dsn", ValidDsn), ("minimumEventLevel", "Error")));
+        var exception = CreateLogger(SinkConfiguration(("dsn", ValidDsn), (argument, "Error")));
 
         Assert.IsType<NotSupportedException>(exception?.GetBaseException());
     }

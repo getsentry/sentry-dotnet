@@ -9,8 +9,9 @@ Everything is in `Program.cs`:
 - `SentrySdk.Init` runs before the web host is built, so a crash during startup is still captured.
   `builder.UseSentry(...)` takes over once the app is running.
 - `WriteTo.Sentry(...)` adds the Sentry sink to Serilog. Debug messages and above become breadcrumbs
-  (`MinimumBreadcrumbLevel`), errors and above are sent as events (`MinimumEventLevel`), and every message is also
-  sent as a [structured log](https://docs.sentry.io/platforms/dotnet/guides/serilog/logs/).
+  (`MinimumBreadcrumbLevel`), errors and above are sent as events (`MinimumEventLevel`), and information messages
+  and above are also sent as [structured logs](https://docs.sentry.io/platforms/dotnet/guides/serilog/logs/)
+  (`MinimumLogLevel`).
 - `o.UseSerilog()` copies properties from Serilog's `LogContext` onto Sentry events.
 - Logs written through the ASP.NET Core `ILogger` go to Serilog too, so they reach Sentry the same way.
 - The remaining options, such as `SendDefaultPii` and `AttachStackTrace`, are read from `appsettings.json`.

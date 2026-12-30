@@ -1,4 +1,5 @@
 #nullable enable
+using Serilog.Formatting;
 
 namespace Sentry.Serilog.Tests;
 
@@ -57,6 +58,50 @@ public partial class SentrySinkTests
         logger.Write(level, "Message");
 
         capturer.Logs.Should().ContainSingle().Which.Level.Should().Be(expected);
+    }
+
+    [Theory]
+    [InlineData(null, 6)]
+    [InlineData(LogEventLevel.Warning, 3)]
+    [InlineData(LogEventLevel.Fatal + 1, 0)]
+    public void Emit_MinimumLogLevel_FiltersOnlyLogs(LogEventLevel? minimumLogLevel, int expectedLogs)
+    {
+        InMemorySentryStructuredLogger capturer = new();
+        _fixture.Hub.Logger.Returns(capturer);
+        if (minimumLogLevel is { } level)
+        {
+            _fixture.Options.MinimumLogLevel = level;
+        }
+
+        var sut = _fixture.GetSut();
+        var logger = new LoggerConfiguration().WriteTo.Sink(sut).MinimumLevel.Verbose().CreateLogger();
+
+        for (var written = LogEventLevel.Verbose; written <= LogEventLevel.Fatal; written++)
+        {
+            logger.Write(written, "Message");
+        }
+
+        capturer.Logs.Should().HaveCount(expectedLogs);
+        _fixture.Scope.Breadcrumbs.Should().HaveCount(4);
+        _fixture.Hub.Received(2).CaptureEvent(Arg.Any<SentryEvent>());
+    }
+
+    [Theory]
+    [InlineData(LogEventLevel.Error, 0)]
+    [InlineData(LogEventLevel.Warning, 1)]
+    public void Emit_BelowBreadcrumbAndLogLevels_FormatsOnlyForEvents(LogEventLevel minimumEventLevel, int expected)
+    {
+        var formatter = Substitute.For<ITextFormatter>();
+        _fixture.Options.TextFormatter = formatter;
+        _fixture.Options.MinimumEventLevel = minimumEventLevel;
+        _fixture.Options.MinimumBreadcrumbLevel = LogEventLevel.Error;
+        _fixture.Options.MinimumLogLevel = LogEventLevel.Error;
+        var logger = new LoggerConfiguration().WriteTo.Sink(_fixture.GetSut()).CreateLogger();
+
+        logger.Warning("Message");
+
+        formatter.Received(expected).Format(Arg.Any<LogEvent>(), Arg.Any<TextWriter>());
+        _fixture.Hub.Received(expected).CaptureEvent(Arg.Any<SentryEvent>());
     }
 
     [Theory]
